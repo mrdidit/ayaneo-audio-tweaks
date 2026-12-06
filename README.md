@@ -8,6 +8,7 @@ Current version: 0.5.9.
 
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Supported devices](#supported-devices)
 - [Requirements](#requirements)
 - [Features](#features)
@@ -21,6 +22,26 @@ Current version: 0.5.9.
 - [Permissions and privacy](#permissions-and-privacy)
 - [Building from source](#building-from-source)
 - [Verification status](#verification-status)
+
+## Screenshots
+
+Taken from version 0.5.9 in an emulator at the Pocket DMG's screen size, with sample data. The first nine use the Dot Matrix theme.
+
+| Overview | Equalizer | Faders |
+| --- | --- | --- |
+| ![Overview page](screenshots/overview.png) | ![Equalizer page](screenshots/equalizer.png) | ![Equalizer faders](screenshots/equalizer-faders.png) |
+
+| Full-screen editor | Tweaks | Factory DSP |
+| --- | --- | --- |
+| ![Full-screen EQ editor](screenshots/equalizer-fullscreen.png) | ![Tweaks page](screenshots/tweaks.png) | ![Factory DSP switches](screenshots/tweaks-factory-dsp.png) |
+
+| Volume curve editor | Diagnostics | Settings |
+| --- | --- | --- |
+| ![Custom volume curve editor](screenshots/volume-curve-editor.png) | ![Diagnostics page](screenshots/diagnostics.png) | ![Settings page](screenshots/settings.png) |
+
+| Theme chooser | Captain theme |
+| --- | --- |
+| ![Theme chooser](screenshots/themes.png) | ![Equalizer page in the Captain theme](screenshots/equalizer-captain-theme.png) |
 
 ## Supported devices
 

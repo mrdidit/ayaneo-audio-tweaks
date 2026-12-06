@@ -90,9 +90,23 @@ class DmgSystemEqFixturesTest(unittest.TestCase):
             self.assertEqual(dmg.selected_parameters(dmg.Acdb(raw)), expected)
             self.assertTrue(row['all_graphs_and_module_identities_identical'])
 
-    def test_0303_is_compared_offline_without_adding_any_hash_to_header(self):
+    def test_0303_shares_the_tables_for_every_accepted_calibration_file(self):
         proof = self.proof['dmg0303_offline_comparison']
-        self.assertFalse(proof['eq_enabled_by_this_header'])
+        self.assertTrue(proof['eq_enabled'])
+        rows = proof['factory_variants']
+        self.assertEqual([row['mask'] for row in rows], list(range(32)))
+        accepted = (ROOT / 'tools/native/eq_factory_dsp_profiles.h').read_text()
+        for row in rows:
+            self.assertIn('{"0303", "%s", %du}' % (row['sha256_0303'], row['mask']), accepted)
+            self.assertIn('{"0708", "%s", %du}' % (row['sha256_0708'], row['mask']), accepted)
+            self.assertTrue(row['all_16_msiir_parameters_identical_to_0708_same_mask'])
+            self.assertTrue(row['all_graphs_and_module_identities_identical_to_0708_same_mask'])
+        # Independent of the generator: the bytes of the 16 parameters, read again.
+        for mask in (0, 7, 8, 16, 31):
+            ours, theirs = (dmg.selected_parameters(dmg.Acdb(dmg.factory_variant(p, mask).read_bytes()))
+                            for p in ('0708', '0303'))
+            self.assertEqual(ours, theirs)
+            self.assertEqual(len(theirs), 16)
         self.assertTrue(proof['all_16_msiir_parameters_identical_to_0708'])
         self.assertTrue(proof['all_694_graphs_identical_to_0708'])
         self.assertTrue(proof['all_2358_module_identities_identical_to_0708'])

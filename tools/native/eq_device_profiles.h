@@ -7,7 +7,14 @@
 /* Released EVO profile IDs 0..5 are journal ABI. Append DMG IDs, never remap. */
 #define EQ_DMG_PROFILE_BASE DMG_EQ_PROFILE_COUNT
 #define EQ_PROFILE_COUNT (DMG_EQ_PROFILE_COUNT+DMG0708_EQ_PROFILE_COUNT)
-enum {EQ_DEVICE_UNSELECTED,EQ_DEVICE_EVO0708,EQ_DEVICE_DMG0708};
+enum {EQ_DEVICE_UNSELECTED,EQ_DEVICE_EVO0708,EQ_DEVICE_DMG0708,EQ_DEVICE_DMG0303};
+/* Pocket DMG firmware 0303 carries the same four AGM libraries as 0708 (their
+ * hashes are pinned by support_guard) and a calibration whose filter
+ * parameters, graphs and module identities equal 0708's for every factory DSP
+ * variant (tools/eq_generate_dmg_fixtures.py proves it file by file). Both
+ * firmwares therefore share the DMG profile tables and profile IDs; they differ
+ * only in which calibration files are accepted. */
+static int eq_device_is_dmg(u32 device){return device==EQ_DEVICE_DMG0708 || device==EQ_DEVICE_DMG0303;}
 #ifdef DMG_EQ_HOST_TEST
 static u32 eq_device=EQ_DEVICE_EVO0708;
 #else
@@ -22,15 +29,15 @@ static u32 eq_factory_flags;
 static int eq_factory_profile_selected;
 static int eq_factory_flags_valid(u32 flags){
  if(flags&~(EQ_FACTORY_ULL_BASS_BYPASS|EQ_FACTORY_MEDIA_GAIN_UNITY))return 0;
- return !(flags&EQ_FACTORY_MEDIA_GAIN_UNITY) || eq_device==EQ_DEVICE_EVO0708 || eq_device==EQ_DEVICE_DMG0708;
+ return !(flags&EQ_FACTORY_MEDIA_GAIN_UNITY) || eq_device==EQ_DEVICE_EVO0708 || eq_device_is_dmg(eq_device);
 }
 static int select_eq_device(u32 candidate){
- if(candidate!=EQ_DEVICE_EVO0708 && candidate!=EQ_DEVICE_DMG0708)return 0;
+ if(candidate!=EQ_DEVICE_EVO0708 && !eq_device_is_dmg(candidate))return 0;
  if(eq_device!=EQ_DEVICE_UNSELECTED)return eq_device==candidate;
  eq_device=candidate;eq_factory_flags=0;eq_factory_profile_selected=0;return 1;
 }
 static int select_eq_factory_hash(const char *sha256){
- const char *profile=eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"0708":"";
+ const char *profile=eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"0708":eq_device==EQ_DEVICE_DMG0303?"0303":"";
  for(u32 i=0;i<EQ_FACTORY_DSP_HASH_COUNT;i++){
   const struct eq_factory_dsp_hash *entry=&eq_factory_dsp_hashes[i];
   if(strcmp(entry->profile,profile) || strcmp(entry->sha256,sha256))continue;
@@ -46,7 +53,7 @@ static const struct dmg_eq_profile *eq_profile(u32 profile){
 }
 static int eq_profile_allowed(u32 profile){
  if(eq_device==EQ_DEVICE_EVO0708)return profile<DMG_EQ_PROFILE_COUNT;
- if(eq_device==EQ_DEVICE_DMG0708)return profile>=EQ_DMG_PROFILE_BASE && profile<EQ_PROFILE_COUNT;
+ if(eq_device_is_dmg(eq_device))return profile>=EQ_DMG_PROFILE_BASE && profile<EQ_PROFILE_COUNT;
  return 0;
 }
 static int eq_profile_is_ull(u32 profile){
@@ -73,5 +80,5 @@ static const unsigned char *eq_baseline_pregain(u32 profile){
  }
  return p->baseline[2];
 }
-static const char *eq_device_name(void){return eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"dmg0708":"unknown";}
+static const char *eq_device_name(void){return eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"dmg0708":eq_device==EQ_DEVICE_DMG0303?"dmg0303":"unknown";}
 #endif

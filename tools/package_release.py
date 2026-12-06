@@ -55,6 +55,20 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
+- A small animated coffee shop at the end of the Settings page. Pressing it
+  asks "Saved your sanity? Ko-fi?"; only "Caffeine unlocked" opens the
+  developer's Ko-fi page in the browser. The app has no network permission.
+
+From 0.6.0
+- Speaker EQ on the Pocket DMG with firmware 0303. It has the same audio
+  libraries and the same filter calibration as 0708, so the EQ works the same
+  way there. Checked read-only on a 0303 device with nothing playing; no EQ
+  change has been written on 0303 yet and nothing has been heard there.
+- The preset rows no longer scroll sideways: on the Pocket DMG "V-shape" was
+  cut off and "Smooth" out of view. The built-in presets, your own presets
+  and the saved volume curves now go on in a second line.
+
+From 0.5.9
 - Fixed: the Speaker EQ went off with "Playback changed during the check" and
   Refresh EQ did not bring it back. When a Media stream starts while a Primary
   stream plays, the device reconnects the Primary stream and sets its filters
@@ -157,9 +171,9 @@ From 0.5.2
 - Attention text uses the theme's own colour and no longer amber.
 - A new icon: five equaliser faders with no frame, shaped by the launcher.
 
-Experimental speaker EQ: Pocket DMG 0708 and Pocket EVO 0708. Disable the
-Ayaneo Equalizer first (Tweaks page). Opening or installing never enables it.
-DMG 0303 keeps its existing fixes; the EQ stays unavailable there.
+Experimental speaker EQ: Pocket DMG 0708 and 0303, Pocket EVO 0708. Disable
+the Ayaneo Equalizer first (Tweaks page). Opening or installing never enables
+it. On DMG 0303 it is new in 0.6.0 and has not been heard yet.
 
 0.5.2 was installed on a Pocket DMG (0708), where its sounds switched the
 Speaker EQ off; the cause was read from that device. The fix for it (0.5.3)

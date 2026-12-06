@@ -462,8 +462,8 @@ class SystemEqBackendTest(unittest.TestCase):
         self.assertEqual(len((self.envdir / 'spawns').read_text().splitlines()), 1)
         self.assertEqual(self.tick(boot='boot-1').returncode, 1)
 
-    def test_dmg_and_evo_0708_allow_inspect_and_ten_band_enable(self):
-        for profile in ['0708', 'evo0708']:
+    def test_dmg_0708_0303_and_evo_0708_allow_inspect_and_ten_band_enable(self):
+        for profile in ['0708', '0303', 'evo0708']:
             with self.subTest(profile=profile):
                 (self.envdir / 'profile').write_text(profile)
                 process = self.run_backend('inspect')
@@ -475,7 +475,7 @@ class SystemEqBackendTest(unittest.TestCase):
                 self.assertEqual(self.calls()[-1], '--apply-v2 manual -7 12 -12 1 -1 2 -2 3 -3 0 4|0')
 
     def test_unsupported_profile_never_executes_or_stages_native(self):
-        for profile in ['unsupported', '0303', 'unknown', 'dmg0708', 'dmg0303', 'evo0303', '0708-extra']:
+        for profile in ['unsupported', 'unknown', 'dmg0708', 'dmg0303', 'evo0303', '0708-extra', '0303-extra']:
             for args in [('inspect',), ('set', 1, 0, 0, 0, 0, 0),
                          ('set-v2', 1, 'manual', 0, *([0] * 10))]:
                 with self.subTest(profile=profile, command=args[0]):
@@ -487,14 +487,14 @@ class SystemEqBackendTest(unittest.TestCase):
                     self.assertFalse(self.runtime.exists())
                     self.assertFalse((self.envdir / 'spawns').exists())
 
-    def test_0303_worker_rejection_retains_recovery_without_native_call(self):
+    def test_unsupported_firmware_worker_rejection_retains_recovery_without_native_call(self):
         (self.envdir / 'profile').write_text('0708')
         self.on_v2()
         journal = self.runtime / 'journal.bin'
         journal.write_bytes(b'baseline journal')
         journal.chmod(0o600)
         before = self.calls()
-        (self.envdir / 'profile').write_text('0303')
+        (self.envdir / 'profile').write_text('unsupported')
         process = self.tick()
         self.assertEqual(process.returncode, 1, process.stdout + process.stderr)
         self.assertEqual(self.result(process)['eq_enabled'], '0')
@@ -1250,7 +1250,7 @@ class SystemEqBackendTest(unittest.TestCase):
         self.assertEqual(self.calls(), [])
         self.assertFalse((self.runtime / 'config').exists())
         (self.envdir / 'share').write_text('0')
-        for profile in ['unsupported', '0303']:
+        for profile in ['unsupported', 'evo0303']:
             (self.envdir / 'profile').write_text(profile)
             process = self.run_backend('set-v3', 1, *self.v3_values(self.V3_PATHS))
             self.assertNotEqual(process.returncode, 0)

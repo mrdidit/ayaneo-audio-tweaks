@@ -1,0 +1,48 @@
+{
+  "scope": "Read from one Pocket DMG with firmware 0303 over adb on 2026-12-06. Reads only: properties, file checksums, and the EQ helper in --routes mode (reads the audio service memory, writes nothing). No DSP parameter was read or written and nothing was heard.",
+  "firmware": "01.00_20260303_private_user",
+  "model": "Pocket DMG",
+  "device_type": "AR02",
+  "fingerprint": "AYANEO/AYANEO_PocketDMG/PocketDMG:13/TKQ1.230811.002/eng.scm.20260303.175407:user/release-keys",
+  "kernel": "5.15.104-android13-8-g84cbe12a2420",
+  "libraries_pinned_by_the_helper": {
+    "/vendor/lib64/libagmclient.so": "211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb",
+    "/vendor/lib64/libagm.so": "e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374",
+    "/vendor/lib64/libar-gsl.so": "04ff78634b6c8b20a1284265638d046a03935fb7e63fa882370634f7ce686611",
+    "/vendor/lib64/vendor.qti.hardware.AGMIPC@1.0-impl.so": "00fd59b33a3027e6be2752df3cab4acea3d3df112e5e0dfed4e618cacdf88cba"
+  },
+  "other_audio_components": {
+    "/vendor/bin/hw/android.hardware.audio.service_64": "1cef8951c63878621cfa255ad00cbc3887fa81d4b546cc1ab46c6f12fe201a03",
+    "/vendor/lib64/libar-pal.so": "0481fe85df1eca5e0c98c1790ff8e472e8ad0a523255780d26590877ffc49887",
+    "/vendor/lib64/libar-acdb.so": "fb9006e6ba3d055c01de83e2ba5206d85fd3462ef411a13e50ab88c4ae4ef7e4",
+    "/vendor/lib64/libar-gpr.so": "7bdd658fd95778611d3cf1d96139bf30067c33f8d2e48f5cfdd0855eb8914223",
+    "/vendor/lib64/hw/audio.primary.kalama.so": "a61e1a95b7ffb9ef9748082a4e081b8b7eeb4cac6ffea3ab884d7db68a1275de"
+  },
+  "mounted_calibration": {
+    "path": "/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb",
+    "sha256": "202b766c193c70bd8eea278ff88829c399add9a8746d222a8530bb5ad9643bfd",
+    "note": "Variant 7 of profile 0303 (all three expander groups), mounted by the installed app 0.4.5."
+  },
+  "helper": {
+    "sha256": "32f23728ab51a9a1de9548109b91d3c933b01006626231a43273ae01bc2f707f",
+    "mode": "--routes",
+    "output": {
+      "eq_monitor": "1",
+      "eq_supported": "1",
+      "eq_device_profile": "dmg0303",
+      "eq_route_count": "0",
+      "eq_active_count": "0",
+      "eq_unknown_count": "0",
+      "eq_status": "idle",
+      "error": "none",
+      "success": "1"
+    },
+    "note": "Support check passed on the device (properties, the four libraries, the calibration file) and the session list was walked to its end; no stream was playing."
+  },
+  "not_established": [
+    "routes of a playing stream on 0303",
+    "filter parameters read back on 0303",
+    "any EQ write on 0303",
+    "how it sounds"
+  ]
+}

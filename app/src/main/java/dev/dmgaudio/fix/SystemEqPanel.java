@@ -69,6 +69,7 @@ final class SystemEqPanel extends LinearLayout {
     private final EqSpec[] specs = {new EqSpec(), new EqSpec(), new EqSpec()};
     private final RadioButton[] scopes = new RadioButton[SCOPE_NAMES.length];
     private final java.util.List<Button> customChips = new java.util.ArrayList<>();
+    /** The row of Save, Edit and the user's own preset chips. */
     private final LinearLayout customRow;
     private final Button savePreset;
     private final Button editPresets;
@@ -173,7 +174,8 @@ final class SystemEqPanel extends LinearLayout {
         curveParams.topMargin = dp(10);
         main.addView(curve, curveParams);
 
-        LinearLayout chips = Ui.row(activity);
+        // Seven presets do not fit one line on the Pocket DMG: the row goes on in a second line.
+        LinearLayout chips = Ui.flow(activity);
         for (int index = 0; index < presets.length; index++) {
             final int[] gains = PRESETS[index];
             presets[index] = Ui.chip(activity, PRESET_NAMES[index]);
@@ -181,19 +183,17 @@ final class SystemEqPanel extends LinearLayout {
             presets[index].setOnClickListener(view -> applyPreset(gains));
             Help.set(presets[index], PRESET_NAMES[index] + " preset", "Moves the faders to a ready-made curve and applies it "
                     + "like any other change. These presets only cut, so the overall level stays the same.");
-            LayoutParams chipParams = new LayoutParams(-2, -2);
-            if (index > 0) chipParams.setMarginStart(dp(8));
-            chips.addView(presets[index], chipParams);
+            chips.addView(presets[index]);
         }
-        Ui.add(main, Ui.scrollRow(activity, chips), 12);
-        // A second row for the user's own presets, with its two actions first so they are always in view.
-        LinearLayout mine = Ui.row(activity);
+        Ui.add(main, chips, 12);
+        // The user's own presets follow their two actions, and go on in further lines as they grow in number.
+        LinearLayout mine = Ui.flow(activity);
         savePreset = Ui.chip(activity, "+ Save");
         savePreset.setContentDescription("Save the faders as your own preset");
         savePreset.setOnClickListener(view -> {
             if (presetHost != null) presetHost.askPresetName(suggestedPresetName());
         });
-        mine.addView(savePreset, new LayoutParams(-2, -2));
+        mine.addView(savePreset);
         Help.set(savePreset, "Save preset", "Keeps what the faders show, with its preamp choice, under a name of your own. "
                 + "Saving changes no sound.");
         editPresets = Ui.chip(activity, "Edit");
@@ -201,13 +201,10 @@ final class SystemEqPanel extends LinearLayout {
         editPresets.setOnClickListener(view -> {
             if (presetHost != null) presetHost.managePresets();
         });
-        LayoutParams editParams = new LayoutParams(-2, -2);
-        editParams.setMarginStart(dp(8));
-        mine.addView(editPresets, editParams);
+        mine.addView(editPresets);
         Help.set(editPresets, "Edit presets", "Rename or delete your own presets. The built-in ones stay as they are.");
-        customRow = Ui.row(activity);
-        mine.addView(customRow, new LayoutParams(-2, -2));
-        Ui.add(main, Ui.scrollRow(activity, mine), 8);
+        customRow = mine;
+        Ui.add(main, mine, 8);
 
         LinearLayout bank = Ui.row(activity);
         for (int index = 0; index < sliders.length; index++) {
@@ -617,16 +614,14 @@ final class SystemEqPanel extends LinearLayout {
     }
 
     private void rebuildCustomChips() {
-        customRow.removeAllViews();
+        for (Button chip : customChips) customRow.removeView(chip);
         customChips.clear();
         for (int index = 0; index < library.size(); index++) {
             final int entry = index;
             Button chip = Ui.chip(activity, library.name(index));
             chip.setContentDescription(library.name(index) + ", your preset");
             chip.setOnClickListener(view -> applyCustom(entry));
-            LayoutParams chipParams = new LayoutParams(-2, -2);
-            chipParams.setMarginStart(dp(8));
-            customRow.addView(chip, chipParams);
+            customRow.addView(chip);
             customChips.add(chip);
         }
     }
@@ -917,7 +912,7 @@ final class SystemEqPanel extends LinearLayout {
     private String describe(Map<String, String> data, boolean failed, boolean timeout) {
         if (timeout) return "The update timed out. Refresh EQ before trying again.";
         if (failed) return friendlyError(data.get("error"));
-        if (!supported) return data.getOrDefault("error", "This EQ test supports Pocket DMG and EVO 0708 only.");
+        if (!supported) return data.getOrDefault("error", "This EQ test supports Pocket DMG 0708/0303 and Pocket EVO 0708 only.");
         if ("1".equals(data.get("eq_restore_required"))) {
             return "1".equals(data.get("eq_restore_waiting"))
                     ? "Off requested · Original filters will return when paused playback resumes."
@@ -968,7 +963,7 @@ final class SystemEqPanel extends LinearLayout {
         }
         switch (error) {
             case "unsupported_profile_or_libraries":
-                return "This EQ test requires Pocket DMG or EVO 0708 with supported audio files.";
+                return "This EQ test requires Pocket DMG 0708/0303 or Pocket EVO 0708 with supported audio files.";
             case "unsupported_active_speaker_route":
                 return "An active speaker route is not supported by this EQ test. See Diagnostics for coverage.";
             case "parameter_read_or_route_changed":

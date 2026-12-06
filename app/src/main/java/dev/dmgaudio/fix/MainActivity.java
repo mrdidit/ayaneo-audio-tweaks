@@ -49,6 +49,8 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     static final String APP_NAME = "Ayaneo Audio Tweaks";
+    /** Opened from the coffee shop card on the Settings page, after asking. */
+    private static final String KOFI_PAGE = "https://ko-fi.com/mrdidit";
     private static final int EXPORT_REPORT = 41;
     private static final int EXPORT_COMPATIBILITY = 42;
     private static final int OVERLAY_PERMISSION = 43;
@@ -1178,6 +1180,14 @@ public final class MainActivity extends Activity {
                 + "curves to yours. A setting you already have is skipped, and a name that is taken gets a number. "
                 + "Importing changes no sound: a preset only takes effect when you choose it.");
 
+        // A thank-you card. The scene plays by itself; a press asks first and opens nothing on its own.
+        KofiView kofi = new KofiView(this);
+        kofi.setContentDescription("Ko-fi coffee shop. Asks whether to open the developer's Ko-fi page");
+        kofi.setOnClickListener(v -> askKofi());
+        Ui.add(body, kofi, 12);
+        Help.set(kofi, "Ko-fi", "A way to say thanks to the developer with a coffee. A press asks first; "
+                + "only Caffeine unlocked opens the Ko-fi page, in your browser. The app itself stays offline.");
+
         TextView about = Ui.label(this, APP_NAME + (versionName.isEmpty() ? "" : " " + versionName), 12, Ui.FAINT);
         LinearLayout.LayoutParams aboutParams = new LinearLayout.LayoutParams(-1, -2);
         aboutParams.topMargin = dp(18);
@@ -1552,7 +1562,7 @@ public final class MainActivity extends Activity {
             }
             return csv.toString();
         };
-        final LinearLayout chipRow = Ui.row(this);
+        final LinearLayout chipRow = Ui.flow(this);
         final java.util.List<Button> saved = new java.util.ArrayList<>();
         final Button recommended = Ui.chip(this, "Recommended");
         final Button save = Ui.chip(this, "+ Save");
@@ -1571,7 +1581,7 @@ public final class MainActivity extends Activity {
         rebuild[0] = () -> {
             chipRow.removeAllViews();
             saved.clear();
-            chipRow.addView(recommended, new LinearLayout.LayoutParams(-2, -2));
+            chipRow.addView(recommended);
             for (int index = 0; index < curves.size(); index++) {
                 final String curve = curves.value(index);
                 Button chip = Ui.chip(this, curves.name(index));
@@ -1581,17 +1591,11 @@ public final class MainActivity extends Activity {
                     fill.accept(curve);
                     scroll.scrollTo(0, 0);
                 });
-                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, -2);
-                chipParams.setMarginStart(dp(8));
-                chipRow.addView(chip, chipParams);
+                chipRow.addView(chip);
                 saved.add(chip);
             }
-            LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-2, -2);
-            saveParams.setMarginStart(dp(8));
-            chipRow.addView(save, saveParams);
-            LinearLayout.LayoutParams deleteParams = new LinearLayout.LayoutParams(-2, -2);
-            deleteParams.setMarginStart(dp(8));
-            chipRow.addView(delete, deleteParams);
+            chipRow.addView(save);
+            chipRow.addView(delete);
             mark[0].run();
         };
         recommended.setOnClickListener(v -> {
@@ -1628,7 +1632,7 @@ public final class MainActivity extends Activity {
         rebuild[0].run();
         LinearLayout.LayoutParams chipsParams = new LinearLayout.LayoutParams(-1, -2);
         chipsParams.topMargin = dp(10);
-        body.addView(Ui.scrollRow(this, chipRow), 2, chipsParams);
+        body.addView(chipRow, 2, chipsParams);
 
         Button use = Ui.button(this, "Use curve", Ui.BUTTON_PRIMARY);
         Button cancel = Ui.cancel(this, "Cancel");
@@ -1759,6 +1763,25 @@ public final class MainActivity extends Activity {
         });
         stay.setOnClickListener(v -> dialog.dismiss());
         exitDialog = dialog;
+        present(dialog, 380);
+    }
+
+    /** The question behind the coffee shop card. The page is opened only by its first button. */
+    private void askKofi() {
+        LinearLayout body = dialogBody("Saved your sanity?", "Ko-fi?");
+        Button open = Ui.button(this, "Caffeine unlocked", Ui.BUTTON_PRIMARY);
+        Button stay = Ui.cancel(this, "Stay decaf");
+        Ui.add(body, dialogActions(open, stay), 16);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        open.setOnClickListener(v -> {
+            dialog.dismiss();
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(KOFI_PAGE)));
+            } catch (android.content.ActivityNotFoundException | SecurityException error) {
+                notice("Nothing on this device opens web pages. The page is " + KOFI_PAGE.substring(8));
+            }
+        });
+        stay.setOnClickListener(v -> dialog.dismiss());
         present(dialog, 380);
     }
 

@@ -20,7 +20,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -452,15 +451,71 @@ final class Ui {
         return view;
     }
 
-    static View scrollRow(Context context, LinearLayout content) {
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        // Only the chips take focus; a gamepad must never land on the strip that holds them.
-        scroll.setFocusable(false);
-        scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        scroll.addView(content, new ViewGroup.LayoutParams(-2, -2));
-        return scroll;
+    /** A row for chips that goes on in a new line when the screen is too narrow for all of them. */
+    static LinearLayout flow(Context context) {
+        return new Flow(context);
+    }
+
+    /**
+     * Lays its children out side by side and starts a new line where the next one would not fit. Every chip is
+     * in view whole and nothing scrolls sideways. A child wider than a whole line is given the line's width.
+     */
+    static final class Flow extends LinearLayout {
+        private final int gap;
+
+        Flow(Context context) {
+            super(context);
+            setOrientation(HORIZONTAL);
+            gap = dp(context, 8);
+        }
+
+        /** Places the children for a line of the given width; returns the height and, in size[0], the width used. */
+        private int place(int available, boolean layout, int[] size) {
+            int x = 0, y = 0, line = 0, widest = 0;
+            for (int index = 0; index < getChildCount(); index++) {
+                View child = getChildAt(index);
+                if (child.getVisibility() == GONE) continue;
+                int width = child.getMeasuredWidth(), height = child.getMeasuredHeight();
+                if (x > 0 && x + gap + width > available) {
+                    y += line + gap;
+                    x = 0;
+                    line = 0;
+                }
+                if (x > 0) x += gap;
+                if (layout) {
+                    int left = getPaddingLeft() + x, top = getPaddingTop() + y;
+                    child.layout(left, top, left + width, top + height);
+                }
+                x += width;
+                line = Math.max(line, height);
+                widest = Math.max(widest, x);
+            }
+            if (size != null) size[0] = widest;
+            return y + line;
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            boolean unbounded = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED;
+            int available = unbounded ? Integer.MAX_VALUE / 2
+                    : Math.max(0, MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight());
+            int childWidth = unbounded ? MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+                    : MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST);
+            int childHeight = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            for (int index = 0; index < getChildCount(); index++) {
+                View child = getChildAt(index);
+                if (child.getVisibility() != GONE) child.measure(childWidth, childHeight);
+            }
+            int[] size = new int[1];
+            int height = place(available, false, size);
+            setMeasuredDimension(resolveSize(size[0] + getPaddingLeft() + getPaddingRight(), widthSpec),
+                    resolveSize(height + getPaddingTop() + getPaddingBottom(), heightSpec));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            place(Math.max(0, right - left - getPaddingLeft() - getPaddingRight()), true, null);
+        }
     }
 
     /** A small filled square that carries a state colour. */

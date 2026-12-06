@@ -278,8 +278,8 @@ load_factory_dsp_profiles() {
     . "$PAYLOAD/factory_dsp_profiles.sh"
 }
 # The Media level option: on the EVO it sets three Media Gain blocks to 0 dB; on
-# the DMG with firmware 0708 the one Media Gain block (-4 dB) and the pregain of
-# the Media filter stage (-6 dB). DMG firmware 0303 has no such calibration here.
+# the DMG (firmware 0708 and 0303) the one Media Gain block (-4 dB) and the
+# pregain of the Media filter stage (-6 dB).
 media_gain_unity_supported() {
     [ "$DEVICE_PROFILE" = evo ] || [ "$FIRMWARE_PROFILE" = 0708 ] || [ "$FIRMWARE_PROFILE" = 0303 ]
 }

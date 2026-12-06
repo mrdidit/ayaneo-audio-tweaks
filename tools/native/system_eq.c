@@ -1,4 +1,4 @@
-/* Experimental root-only EVO/DMG 0708 speaker EQ. No route ownership or playback API.
+/* Experimental root-only speaker EQ for EVO 0708 and DMG 0708/0303. No route ownership or playback API.
  * Only recognized active stereo speaker graphs on the 48 kHz speaker device
  * (48 or 44.1 kHz PCM or music-codec streams; see eq_discovery.h), exact
  * library/profile hashes, and exact factory or locally journaled generated
@@ -9,8 +9,10 @@
 static const char *eq_error="none";
 static u32 active_count,changed_count,unknown_count,modified_count,pilot_active,failed_count,paths_mask,restore_pending_count;
 static int support_guard(void){
- if(getuid()!=0 || !property_is("ro.build.display.id","01.00_20250708_private_user"))return 0;
- u32 candidate=property_is("ro.product.model","Pocket EVO") && property_is("ro.product.device.type","AR07")?EQ_DEVICE_EVO0708:property_is("ro.product.model","Pocket DMG") && property_is("ro.product.device.type","AR02")?EQ_DEVICE_DMG0708:EQ_DEVICE_UNSELECTED;
+ int fw0708=property_is("ro.build.display.id","01.00_20250708_private_user"),fw0303=property_is("ro.build.display.id","01.00_20260303_private_user");
+ if(getuid()!=0 || (!fw0708 && !fw0303))return 0;
+ /* The libraries below are the same files on DMG 0303 as on 0708; EVO has 0708 only. */
+ u32 candidate=property_is("ro.product.model","Pocket EVO") && property_is("ro.product.device.type","AR07")?(fw0708?EQ_DEVICE_EVO0708:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket DMG") && property_is("ro.product.device.type","AR02")?(fw0708?EQ_DEVICE_DMG0708:EQ_DEVICE_DMG0303):EQ_DEVICE_UNSELECTED;
  if(!select_eq_device(candidate))return 0;
  static const char *commands[]={"/system/bin/sha256sum /vendor/lib64/libagmclient.so","/system/bin/sha256sum /vendor/lib64/libagm.so","/system/bin/sha256sum /vendor/lib64/libar-gsl.so","/system/bin/sha256sum /vendor/lib64/vendor.qti.hardware.AGMIPC@1.0-impl.so"};
  static const char *hashes[]={"211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb","e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374","04ff78634b6c8b20a1284265638d046a03935fb7e63fa882370634f7ce686611","00fd59b33a3027e6be2752df3cab4acea3d3df112e5e0dfed4e618cacdf88cba"};char actual[65];

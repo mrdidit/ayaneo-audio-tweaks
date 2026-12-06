@@ -4,7 +4,7 @@ A root Android app for the built-in speakers of the AYANEO Pocket DMG and Pocket
 
 The project is unofficial and is not affiliated with AYANEO. Formerly released as "DMG Audio Fix"; the package name (`dev.dmgaudio.fix`) and the Magisk module (`dmg_audio_fix`) are unchanged, so newer releases install over older ones and keep saved selections.
 
-Current version: 0.5.9.
+Current version: 0.6.1.
 
 ## Contents
 
@@ -25,7 +25,7 @@ Current version: 0.5.9.
 
 ## Screenshots
 
-Taken from version 0.5.9 in an emulator at the Pocket DMG's screen size, with sample data. The first nine use the Dot Matrix theme.
+Taken from version 0.6.0 in an emulator at the Pocket DMG's screen size, with sample data. The first nine use the Dot Matrix theme.
 
 | Overview | Equalizer | Faders |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Changes are applied only on an exact match of model, device type, firmware build
 | Device | Type | Firmware build | Tweaks | Speaker EQ |
 | --- | --- | --- | --- | --- |
 | Pocket DMG | AR02 | `01.00_20250708_private_user` (0708) | Yes | Yes |
-| Pocket DMG | AR02 | `01.00_20260303_private_user` (0303) | Yes | No |
+| Pocket DMG | AR02 | `01.00_20260303_private_user` (0303) | Yes | Yes |
 | Pocket EVO | AR07 | `01.00_20250708_private_user` (0708) | Yes (testing) | Yes |
 
 All profiles require the GameWindow system app in version 1.5.66 (code 186). On other firmware and on other devices the app can still export a compatibility report (see [Diagnostics](#diagnostics)).
@@ -65,7 +65,7 @@ All profiles require the GameWindow system app in version 1.5.66 (code 186). On 
 
 ### Speaker EQ
 
-A live equaliser for the built-in speakers, on the Pocket DMG 0708 and Pocket EVO 0708. It works on the device's own DSP filter stage, so it applies to every app that plays through the speakers. Experimental.
+A live equaliser for the built-in speakers, on the Pocket DMG (0708 and 0303) and Pocket EVO 0708. It works on the device's own DSP filter stage, so it applies to every app that plays through the speakers. Experimental.
 
 - **Ten bands:** 31.5, 63, 125, 250 and 500 Hz, then 1, 2, 4, 8 and 16 kHz, each from −6 to +6 dB in 0.5 dB steps. A change is applied when the fader is released.
 - **On/off switch** for a direct comparison, and **Reset flat**.
@@ -205,6 +205,7 @@ The offline test suite covers the calibration generator byte for byte, the backe
 The app changes vendor audio processing on a small number of exact firmware builds. Parts of it have been used on hardware; other parts are verified offline only.
 
 - **Used on a Pocket DMG (0708):** the expander switches, the fixed volume curve, 24-bit output, the idle detector switch, the Ayaneo Equalizer fix, the Speaker EQ, the sample music, and controller navigation.
+- **Speaker EQ on the Pocket DMG 0303:** enabled because that firmware carries the same four audio libraries as 0708 (same checksums, read from a 0303 unit) and a calibration with the same filter parameters, graphs and modules for every variant the app can load. On that unit the EQ helper's support check and route discovery were run read-only with nothing playing. No EQ change has been written there and nothing has been heard.
 - **Verified offline or in an emulator only:** the sound of Remove Media volume reduction on the DMG (it has been loaded on a Pocket DMG 0708, not on 0303), the Pocket DMG 0303 profile, most of the Pocket EVO profile, compressed-offload routes, and the full Restore and restart cycle.
 - **Not measured:** no acoustic measurements were made. The response curve and the level figures come from the filter design and the calibration files.
 

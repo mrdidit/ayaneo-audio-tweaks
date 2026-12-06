@@ -176,7 +176,7 @@ static int parser_checks(void){
 }
 int main(void){
  int rc=parser_checks();if(rc)return rc;rc=status_checks();if(rc)return rc;
- rc=device_checks(EQ_DEVICE_EVO0708);if(rc)return rc;rc=device_checks(EQ_DEVICE_DMG0708);if(rc)return rc;
+ rc=device_checks(EQ_DEVICE_EVO0708);if(rc)return rc;rc=device_checks(EQ_DEVICE_DMG0708);if(rc)return rc;rc=device_checks(EQ_DEVICE_DMG0303);if(rc)return rc;
  CHECK(eq_profile_group(EQ_PROFILE_COUNT)==EQ_GROUP_COUNT && eq_profile_group(0xffffffffU)==EQ_GROUP_COUNT);
  puts("ALL_PATH_GROUP_CHECKS_PASSED");return 0;
 }

@@ -261,8 +261,8 @@ eq_save_config() {
 eq_supported() {
     support_check || return 1
     case "$FIRMWARE_PROFILE" in
-        0708|evo0708) return 0;;
-        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG and EVO 0708 profiles'; return 1;;
+        0708|0303|evo0708) return 0;;
+        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303 and Pocket EVO 0708'; return 1;;
     esac
 }
 

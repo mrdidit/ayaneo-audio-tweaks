@@ -1,5 +1,6 @@
 """DMG device isolation, native stereo wire format and transaction faults."""
 from fractions import Fraction
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -47,7 +48,24 @@ int main(void){
  for(u32 i=0;i<DMG0708_EQ_ACDB_HASH_COUNT;i++){test_hashes[4]=dmg0708_eq_supported_acdb_sha256[i];CHECK(support_guard() && eq_device==EQ_DEVICE_DMG0708);}
  test_hashes[4]=dmg_eq_supported_acdb_sha256[0];CHECK(!support_guard());test_hashes[4]=dmg0708_eq_supported_acdb_sha256[0];
  for(int i=0;i<4;i++){const char *saved=test_hashes[i];test_hashes[i]=test_hashes[4];CHECK(!support_guard());test_hashes[i]=saved;}
- test_build="01.00_20260303_private_user";CHECK(!support_guard());test_build="01.00_20250708_private_user";
+ /* Firmware 0303 is the same Pocket DMG with the same libraries: it is its own
+  * device kind, accepted with its own calibration files only. */
+ test_build="01.00_20260303_private_user";CHECK(!support_guard());
+ eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard() && eq_device==EQ_DEVICE_DMG0303);
+ {u32 files=0;for(u32 i=0;i<EQ_FACTORY_DSP_HASH_COUNT;i++){const struct eq_factory_dsp_hash *e=&eq_factory_dsp_hashes[i];if(strcmp(e->profile,"0303"))continue;files++;
+   test_hashes[4]=e->sha256;eq_device=EQ_DEVICE_UNSELECTED;CHECK(support_guard() && eq_device==EQ_DEVICE_DMG0303 && eq_factory_flags==(e->mask&24u));
+   CHECK(!strcmp(eq_device_name(),"dmg0303"));for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_DMG_PROFILE_BASE));
+   test_build="01.00_20250708_private_user";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_build="01.00_20260303_private_user";
+  }CHECK(files==32);}
+ for(int i=0;i<4;i++){const char *saved=test_hashes[i];test_hashes[i]=test_hashes[4];eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_hashes[i]=saved;}
+ for(u32 i=0;i<DMG0708_EQ_GRAPH_PATTERN_COUNT;i++){
+  const struct dmg_eq_graph_pattern *p=&dmg0708_eq_graph_patterns[i];struct eq_keys keys={0};keys.n=p->keycount;
+  for(u32 k=0;k<keys.n;k++){keys.key[k]=p->key[k];keys.value[k]=p->value[k];}
+  eq_device=EQ_DEVICE_DMG0303;CHECK(route_profile(&keys)==(int)(EQ_DMG_PROFILE_BASE+p->profile));
+ }
+ /* The EVO has no 0303 firmware. */
+ test_model="Pocket EVO";test_type="AR07";test_hashes[4]=dmg_eq_supported_acdb_sha256[0];eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard() && eq_device==EQ_DEVICE_UNSELECTED);
+ test_model="Pocket DMG";test_type="AR02";test_build="01.00_20250708_private_user";test_hashes[4]=dmg0708_eq_supported_acdb_sha256[0];eq_device=EQ_DEVICE_UNSELECTED;CHECK(support_guard() && eq_device==EQ_DEVICE_DMG0708);
  test_model="Pocket EVO";test_type="AR07";test_hashes[4]=dmg_eq_supported_acdb_sha256[0];CHECK(!support_guard());
  eq_device=EQ_DEVICE_UNSELECTED;CHECK(support_guard() && eq_device==EQ_DEVICE_EVO0708);test_type="AR02";CHECK(!support_guard());
  eq_device=EQ_DEVICE_UNSELECTED;CHECK(!select_eq_device(EQ_DEVICE_UNSELECTED));
@@ -109,6 +127,7 @@ JOURNAL_EXTRA = r'''
  bad=good;bad.record[0]=imported.record[0];bad.record[0].route.profile=7;bad.crc=0;bad.crc=crc32(&bad,sizeof(bad));
  eq_directory=fd;CHECK(raw_save(&bad,0));eq_directory=-1;
  CHECK(!journal_open(0));finish();eq_device=EQ_DEVICE_DMG0708;
+ CHECK(journal_open(0) && eq_journal.record[0].route.profile==7);finish();eq_device=EQ_DEVICE_DMG0303;
  CHECK(journal_open(0) && eq_journal.record[0].route.profile==7);finish();
  legacy_fixture(&old);eq_directory=fd;CHECK(raw_save_bytes(&old,sizeof(old),0));eq_directory=-1;
  CHECK(!journal_open(0));finish();eq_device=EQ_DEVICE_EVO0708;
@@ -142,11 +161,29 @@ class DmgNativeTests(unittest.TestCase):
         self.assertIn('ALL_JOURNAL_FILE_CHECKS_PASSED',self.run_harness(text,runtime=True))
 
     def test_appended_ull_ids_obey_same_bounded_discovery_rules(self):
-        for profile in (7,8):
-            text=DISCOVERY.replace('int main(void){','int main(void){\n eq_device=EQ_DEVICE_DMG0708;')
+        for profile,device in ((7,'DMG0708'),(8,'DMG0708'),(7,'DMG0303')):
+            text=DISCOVERY.replace('int main(void){','int main(void){\n eq_device=EQ_DEVICE_'+device+';')
             text=text.replace('?1:-1;',f'?{profile}:-1;')
             text=text.replace('good.routes[0].profile==1',f'good.routes[0].profile=={profile}')
             self.assertIn('INDEPENDENT_DISCOVERY_CHECKS_PASSED',self.run_harness(text))
+
+    def test_0303_unit_reports_what_the_helper_pins(self):
+        # Read from a Pocket DMG with firmware 0303; the record says what was and was not established.
+        record=json.loads((ROOT/'diagnostics/firmware/20260303/eq-transport-identity.json').read_text())
+        source=(ROOT/'tools/native/system_eq.c').read_text()
+        self.assertEqual(record['firmware'],'01.00_20260303_private_user')
+        self.assertEqual((record['model'],record['device_type']),('Pocket DMG','AR02'))
+        self.assertIn('"ro.build.display.id","'+record['firmware']+'"',source)
+        pinned=record['libraries_pinned_by_the_helper']
+        self.assertEqual(len(pinned),4)
+        for path,digest in pinned.items():
+            self.assertIn('"/system/bin/sha256sum '+path+'"',source)
+            self.assertIn('"'+digest+'"',source)
+        accepted=(ROOT/'tools/native/eq_factory_dsp_profiles.h').read_text()
+        self.assertIn('{"0303", "%s", 7u}'%record['mounted_calibration']['sha256'],accepted)
+        output=record['helper']['output']
+        self.assertEqual((output['eq_supported'],output['eq_device_profile'],output['success']),('1','dmg0303','1'))
+        self.assertIn('any EQ write on 0303',record['not_established'])
 
     def test_primary_compensation_has_no_gain_overshoot(self):
         pregain=67243082;compensation=2143197244

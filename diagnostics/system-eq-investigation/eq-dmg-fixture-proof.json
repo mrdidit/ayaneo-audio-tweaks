@@ -416,7 +416,8 @@
     "firmware": "01.00_20260303_private_user",
     "source": "diagnostics/firmware/20260303/compatibility-20261121-1930/vendor/QRD_DVT_acdb_cal.acdb",
     "sha256": "28d2e528e44bf9abb5167c6cc065f9e7ed1a9329b2c28a5288b9f35c72298a34",
-    "eq_enabled_by_this_header": false,
+    "eq_enabled": true,
+    "enabled_through": "tools/native/eq_factory_dsp_profiles.h (profile 0303); the DMG tables of this header are shared",
     "all_16_msiir_parameters_identical_to_0708": true,
     "all_694_graphs_identical_to_0708": true,
     "all_2358_module_identities_identical_to_0708": true,
@@ -464,6 +465,232 @@
         "all_graphs_and_module_identities_identical": true
       }
     ],
-    "limitation": "Offline comparison only. Live transport, firmware identity and output route support require separate verification."
+    "factory_variants": [
+      {
+        "mask": 0,
+        "sha256_0303": "28d2e528e44bf9abb5167c6cc065f9e7ed1a9329b2c28a5288b9f35c72298a34",
+        "sha256_0708": "5ea49e3636a83421e52a1eaaa201e59c4b915e9332924cbb283c6bb0da3eee1f",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 1,
+        "sha256_0303": "a94cdd8defee8713bb1a231fa70de2d9882cd9d77b4a0445d69e808d2c73e8fc",
+        "sha256_0708": "bdd200d0edff928c075122b02bc8ecf296c7e0adcb6824e24fcbf8660ba1d43a",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 2,
+        "sha256_0303": "f40bae0129eb2648899dc2f0bf6285842a05ce014584325072b35b98a31db504",
+        "sha256_0708": "c7368c945e592dc42cd8de5a4e67802cc726b6079eb0f4e0913968f47104fb78",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 3,
+        "sha256_0303": "8606b20b7a6db493559c88052eec90615ac1b22626171da2b88aaea1a41ac517",
+        "sha256_0708": "8dd36e2b81fc15c430685862b2a36112310094f35af7fa10e259f05c9af330f1",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 4,
+        "sha256_0303": "333340bde3cc107900fdbbf1a62c2668e0935253fd09cae3acafc6e8b9dc83e8",
+        "sha256_0708": "f9d8c4ada5ff0ed4e21110bf96c3624fb3f0c6e1770a974eef3cdeb3bb223431",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 5,
+        "sha256_0303": "5460a8e3dcede1e36d5226af1a4ecbf21fa98cc6778f7746e94587ada67424cd",
+        "sha256_0708": "f673d7eac85c8e6bbefbd705f7165260d6476e7efd229a51c69d9029abfe1d8c",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 6,
+        "sha256_0303": "6adae089272893a97fd6dfeccf0039cdbbd1b3425fbba69de72ce79d03802d63",
+        "sha256_0708": "639d3c8233054b839679871d27c3ef138a5435f97fef68fc00fc1b5670a14e81",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 7,
+        "sha256_0303": "202b766c193c70bd8eea278ff88829c399add9a8746d222a8530bb5ad9643bfd",
+        "sha256_0708": "0975ec027af37bc0224cadbf2e244cbbd3721575b10b42c28258b69435e9ae03",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 8,
+        "sha256_0303": "7b636dfaacc76fe2f6103c254b444ed6bc5b2c34c6a038c9aac6d3f39800eec2",
+        "sha256_0708": "1928c36e2d7b61203703b615084dc7394e8005afeb94f6570b03b4549fe160e6",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 9,
+        "sha256_0303": "a54d64f1537926ac7d02c780b3e6ef22940212930e6365c4896541bc817f19a2",
+        "sha256_0708": "f7f98e752d1d32bc34b6c54df553b3dddd45bd59294c64e2e045fb4a03a37a3a",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 10,
+        "sha256_0303": "c689c1d6d7b21823711c7243c8d66b640e493cd64a9c5695b3c876ca67ab2cf3",
+        "sha256_0708": "98db0a50e1479510e00fe5631e57d5b697f6b9f78b0b086ca78ae87a381d78c3",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 11,
+        "sha256_0303": "83419e56e6db1bde2004881205aed3d890a50fcda709185cc28bc2e6e797581b",
+        "sha256_0708": "988a8b77bdedb82900cfb0e885891622b72534cac559b9f9dae63f8b849d9d87",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 12,
+        "sha256_0303": "62711c3ed914ebee0ce1a5ea3964efb3b750d535cc22ff3f87f007ae5d09aba5",
+        "sha256_0708": "af501ea29b93d3ac52ca9fc7ca3917ab916e5416f861eaaf5983c18ce63bc030",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 13,
+        "sha256_0303": "32562be31da8def0d56e3f8ac615ccb9785c33fb8a466f41fad3b3aa9b8ea321",
+        "sha256_0708": "d90eceb15be91eff9e146676a4c0f449039b3c22d315eddcaf51f35d7e57ed6d",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 14,
+        "sha256_0303": "24f1436143e1a24ea2185aca7d4ada894f2c7ee9fec421d6dd14778ab7b1af6f",
+        "sha256_0708": "97286b4df611955fd6169504bcea5eceada6d6835c3ce3420ba24e810737791f",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 15,
+        "sha256_0303": "9a8b51eb623135c3ba06e9cb920670dce525e1e8aa4ad2b7fcc6475c26aa3559",
+        "sha256_0708": "7fbec9cd53d5826450c6b275715aae65ccd4adada79fb7eb6201eba8951b477b",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 16,
+        "sha256_0303": "c1412d5f9c2feaca03a18adf91ab68f5cd0dd08643c8b631aa5ca20433a533ab",
+        "sha256_0708": "449148759219431b3665a82961fe04379626d4a38713ea27ef5092a5ff45868f",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 17,
+        "sha256_0303": "139c70e6801ce44d68f6574239d56959d3bed949a6d6eed3482c4321af3903d0",
+        "sha256_0708": "9911c635c94dba2b74a885ff1cbee4263c08f6eae688d81ff1855d9cd078bab9",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 18,
+        "sha256_0303": "da7cd9533b542b8c87ef0298ba438e783d5c92d0a4412031f7fca78e93424963",
+        "sha256_0708": "6e23a0f6b5b4296ca2407a0693045b4b8c77f9cf1e3efab9e3d2e14220d7722c",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 19,
+        "sha256_0303": "6544c391488e33815b99b540be882016a3e4a1e37c3980ee691ac0853d8969bf",
+        "sha256_0708": "16710ab3b809f5250810b37d175bab2eabc1498248d1b3e610af3caa7ba4cecc",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 20,
+        "sha256_0303": "3243f6f82cc0431f211b67ff1c36d79c12d3f80b3c38ddbf5d802e8b6043ac21",
+        "sha256_0708": "2a37fc967ee01e35dba9f3c616fd15b2e919b33f615dcfd5dd48c11530ef95de",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 21,
+        "sha256_0303": "e4ec7c7fcd5da1a58a1b4e7b5989eb79fc4fb281426577e7fabe14039a8ee8e6",
+        "sha256_0708": "caec6d6c5d31cdc6e532b88475c1cbf0ad3b67c39de6befcdd5e6d79288ad2f3",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 22,
+        "sha256_0303": "cffcc72ed1b65973db09c7eb4b2981fe95a8624f945d300d9691d95430e410fc",
+        "sha256_0708": "637f0ba18170f40a705c1ffbaabcb50437506424c73564d9b0a6590a66b4f7ee",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 23,
+        "sha256_0303": "245a3440985d9efa4abab844b64d97249713610f3f94ece8dcdba438457daed4",
+        "sha256_0708": "bd412ee9b3ecaeede6aed0f65458bb943c60cb593df17650c1bcd3410ac315e1",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 24,
+        "sha256_0303": "cbd548db0f430436c8d6bcdc0f7892fb770728e4d356b62793b03ee07492307a",
+        "sha256_0708": "b51ca676acff1a9b4fd4b49d2b4d15b384d07dfcb1f0c02cbf8aab0d4c42a0c7",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 25,
+        "sha256_0303": "06143816c9742327415fb4f7c4744cb808151df681e1834f8b0e15236c33cfd5",
+        "sha256_0708": "b7534a8938adca81f3b47c3aea2195a3cd72173e98b38c2bc60faa7979a48c36",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 26,
+        "sha256_0303": "8245a5d1dee6e4fc49d544337dd060a4b0bb5504232a2bcdb43ec0e408888e87",
+        "sha256_0708": "881fbfc0fd7033013e89227ca9a4eb9cd16fe6ad17d6d3869ef2c1ebcd3d890d",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 27,
+        "sha256_0303": "8834c295777d80c6fdd9c5c050d99cfa25a7958d885c8c7080d150827836820e",
+        "sha256_0708": "33eb334e3d25e951dbdfc513c31a2e1f1223ac7926e4d4f13d3200caa2f23a60",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 28,
+        "sha256_0303": "77170099d2f904dd3f3ab7e45b521b1a8f30d50f99cc06aa3601d354c96ee32f",
+        "sha256_0708": "f5c2c3158773a1b71194ef0e863c149a874ecf69bb424fb7e8aed1d10c4ac1ba",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 29,
+        "sha256_0303": "4ea1a74bee2ad2c7dd1d15795bb0f6aa60b66f4cd3e3e8a9f96c1636a3f62e68",
+        "sha256_0708": "2bc04a0737815808faab213173da3b820c841a5f89a88854fa561aab977a36ec",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 30,
+        "sha256_0303": "67ccf7f05098b265c614dfff4cc1c4a098e3c24ed73f370405e07515564d017b",
+        "sha256_0708": "514152dea5cf088a0f8dd2d70a247fd69e52ce56f2fc9abb1b7de1e572c0aff5",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      },
+      {
+        "mask": 31,
+        "sha256_0303": "1dba13bd8df2bab18e1ab6f2c0610870bfa658683856e2151cfa9e6778cf766b",
+        "sha256_0708": "8c872acea40578691b29a2a493205c9c1ce45b15500ba1531a56b316ab13cbec",
+        "all_16_msiir_parameters_identical_to_0708_same_mask": true,
+        "all_graphs_and_module_identities_identical_to_0708_same_mask": true
+      }
+    ],
+    "limitation": "Calibration comparison is offline. The transport is bound by the four library hashes the helper pins, which a 0303 unit reports unchanged; no acoustic verification."
   }
 }

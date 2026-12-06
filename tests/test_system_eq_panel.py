@@ -50,7 +50,7 @@ STUBS = {
  public Resources getResources(){return new Resources();} }
 """,
 'android/widget/LinearLayout.java': r"""package android.widget; import android.view.*; import android.app.*; public class LinearLayout extends View {
- public static final int VERTICAL=1,HORIZONTAL=0; public LinearLayout(Activity a){} public void setOrientation(int x){} public void setGravity(int x){} public final java.util.List<View> children=new java.util.ArrayList<>(); public void addView(View v){children.add(v);} public void addView(View v,LayoutParams p){children.add(v);} public void removeAllViews(){children.clear();}
+ public static final int VERTICAL=1,HORIZONTAL=0; public LinearLayout(Activity a){} public void setOrientation(int x){} public void setGravity(int x){} public final java.util.List<View> children=new java.util.ArrayList<>(); public void addView(View v){children.add(v);} public void addView(View v,LayoutParams p){children.add(v);} public void removeAllViews(){children.clear();} public void removeView(View v){children.remove(v);}
  public static class LayoutParams { public int topMargin; public LayoutParams(int a,int b){} public LayoutParams(int a,int b,float c){} public void setMarginStart(int x){} }}
 """,
 'android/widget/TextView.java': r"""package android.widget; import android.app.*; import android.view.*; public class TextView extends View {
@@ -91,7 +91,7 @@ STUBS = {
  static Button chip(Activity a,String t){return button(a,t,0);} static SeekBar slider(Activity a,int max,boolean bipolar){SeekBar v=new SeekBar(a);v.setMax(max);return v;}
  static RadioButton segment(Activity a,String t){RadioButton v=new RadioButton(a);v.setId(View.generateViewId());v.setText(t);return v;} static RadioGroup segments(Activity a){return new RadioGroup(a);}
  static void addSegment(RadioGroup g,RadioButton b){g.addView(b,new LinearLayout.LayoutParams(0,0));} static View dot(Activity a,int c){return new View();} static void tintDot(View v,int c){}
- static View scrollRow(Activity a,LinearLayout l){return l;} static void add(LinearLayout p,View c,int top){p.addView(c);} }
+ static LinearLayout flow(Activity a){return new LinearLayout(a);} static void add(LinearLayout p,View c,int top){p.addView(c);} }
 """,
 # The explanations shown for Y are text only; the panel just registers them.
 'dev/dmgaudio/fix/Help.java': 'package dev.dmgaudio.fix; import android.view.*; final class Help { static int count; static void set(View v,String title,String text){ if(v==null||title.isEmpty()||text.isEmpty())throw new AssertionError("empty explanation"); count++; } }',

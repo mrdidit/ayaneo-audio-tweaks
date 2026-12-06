@@ -1,0 +1,469 @@
+{
+  "scope": "Offline source-bound DMG0708 fixtures. No live DSP writes or acoustic verification.",
+  "profile": "Pocket DMG / AR02 / 01.00_20250708_private_user",
+  "source": "diagnostics/precision-test/QRD_DVT_acdb_cal.acdb",
+  "source_sha256": "5ea49e3636a83421e52a1eaaa201e59c4b915e9332924cbb283c6bb0da3eee1f",
+  "supported_acdb_sha256": [
+    "5ea49e3636a83421e52a1eaaa201e59c4b915e9332924cbb283c6bb0da3eee1f",
+    "bdd200d0edff928c075122b02bc8ecf296c7e0adcb6824e24fcbf8660ba1d43a",
+    "c7368c945e592dc42cd8de5a4e67802cc726b6079eb0f4e0913968f47104fb78",
+    "8dd36e2b81fc15c430685862b2a36112310094f35af7fa10e259f05c9af330f1",
+    "f9d8c4ada5ff0ed4e21110bf96c3624fb3f0c6e1770a974eef3cdeb3bb223431",
+    "f673d7eac85c8e6bbefbd705f7165260d6476e7efd229a51c69d9029abfe1d8c",
+    "639d3c8233054b839679871d27c3ef138a5435f97fef68fc00fc1b5670a14e81",
+    "0975ec027af37bc0224cadbf2e244cbbd3721575b10b42c28258b69435e9ae03"
+  ],
+  "local_profile_indexes": true,
+  "expected_global_profile_indexes": [
+    6,
+    7,
+    8,
+    9
+  ],
+  "profiles": [
+    {
+      "local_index": 0,
+      "name": "primary",
+      "sg": "0xb0000025",
+      "miid": "0x40e6",
+      "module": "0x07001014",
+      "domain": 2,
+      "module_enabled": 0,
+      "ull": false,
+      "parameters": [
+        {
+          "pid": "0x8001026",
+          "bytes": 4,
+          "sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "payload_hex": "00000000"
+        },
+        {
+          "pid": "0x8001020",
+          "bytes": 28,
+          "sha256": "33f65bc9af1e60d7e8c90c32bc30a6cc56710e529c25f65d5256985f14234cd5",
+          "payload_hex": "02000000020000000000000001000000040000000000000000000000"
+        },
+        {
+          "pid": "0x8001021",
+          "bytes": 16,
+          "sha256": "668c41ddfb3fdea7ea76e1cd60ae43ea044c8070649c06c3ad754cbe68e3e7dc",
+          "payload_hex": "0100000006000000000000004a0c0204"
+        },
+        {
+          "pid": "0x8001022",
+          "bytes": 104,
+          "sha256": "d85323946f8985fc0ae3c320dc9709e448778549bff04d6fca5ee8e06cfa5167",
+          "payload_hex": "0100000006000000000000000000040000000040000000000000000000000000000000000000004000000000000000000000000000000000000000400000000000000000000000000000000000000040000000000000000000000000000000000200020002000200"
+        }
+      ]
+    },
+    {
+      "local_index": 1,
+      "name": "ull1",
+      "sg": "0xb000004c",
+      "miid": "0x42f6",
+      "module": "0x07001014",
+      "domain": 2,
+      "module_enabled": 1,
+      "ull": true,
+      "parameters": [
+        {
+          "pid": "0x8001026",
+          "bytes": 4,
+          "sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "payload_hex": "01000000"
+        },
+        {
+          "pid": "0x8001020",
+          "bytes": 16,
+          "sha256": "7949cfeabeee27bef559494c91cf00c50d4ad23b4a6e51727688977ad8a1df72",
+          "payload_hex": "01000000feffffff0700ffff01000000"
+        },
+        {
+          "pid": "0x8001021",
+          "bytes": 16,
+          "sha256": "d06e34e9b6e256081268080bf7b9bd331da69f4863f5d9ba8235a50db0f3f10a",
+          "payload_hex": "01000000feffffff0700ffff00000008"
+        },
+        {
+          "pid": "0x8001022",
+          "bytes": 40,
+          "sha256": "0159595ac48b7a46311c061ae13e5ea447e968096f9698fa251179316153d3c3",
+          "payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000"
+        }
+      ]
+    },
+    {
+      "local_index": 2,
+      "name": "ull2",
+      "sg": "0xb000004d",
+      "miid": "0x42f8",
+      "module": "0x07001014",
+      "domain": 2,
+      "module_enabled": 1,
+      "ull": true,
+      "parameters": [
+        {
+          "pid": "0x8001026",
+          "bytes": 4,
+          "sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "payload_hex": "01000000"
+        },
+        {
+          "pid": "0x8001020",
+          "bytes": 16,
+          "sha256": "7949cfeabeee27bef559494c91cf00c50d4ad23b4a6e51727688977ad8a1df72",
+          "payload_hex": "01000000feffffff0700ffff01000000"
+        },
+        {
+          "pid": "0x8001021",
+          "bytes": 16,
+          "sha256": "d06e34e9b6e256081268080bf7b9bd331da69f4863f5d9ba8235a50db0f3f10a",
+          "payload_hex": "01000000feffffff0700ffff00000008"
+        },
+        {
+          "pid": "0x8001022",
+          "bytes": 40,
+          "sha256": "0159595ac48b7a46311c061ae13e5ea447e968096f9698fa251179316153d3c3",
+          "payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000"
+        }
+      ]
+    },
+    {
+      "local_index": 3,
+      "name": "media_shared",
+      "sg": "0xb0000008",
+      "miid": "0x40e5",
+      "module": "0x07001014",
+      "domain": 2,
+      "module_enabled": 1,
+      "ull": false,
+      "parameters": [
+        {
+          "pid": "0x8001026",
+          "bytes": 4,
+          "sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+          "payload_hex": "01000000"
+        },
+        {
+          "pid": "0x8001020",
+          "bytes": 16,
+          "sha256": "9db85da4a03e5497bb9843732117e111da9b3270a98c7f3a47ab92115ba41777",
+          "payload_hex": "01000000060000000000000001000000"
+        },
+        {
+          "pid": "0x8001021",
+          "bytes": 16,
+          "sha256": "668c41ddfb3fdea7ea76e1cd60ae43ea044c8070649c06c3ad754cbe68e3e7dc",
+          "payload_hex": "0100000006000000000000004a0c0204"
+        },
+        {
+          "pid": "0x8001022",
+          "bytes": 52,
+          "sha256": "c6a2b761053a164666ef5d010f24ebf4923161ec72d0bced16ff0807da0cec54",
+          "payload_hex": "020000000200000000000000000000000400000000000000000001008570e33f6fe26781e273b73e0e75688107779b3e02000000"
+        }
+      ]
+    }
+  ],
+  "exact_graph_patterns": [
+    {
+      "profile": 0,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa100000e"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 0,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa100000e"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x2"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 0,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000018"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 1,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000011"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ]
+      ]
+    },
+    {
+      "profile": 2,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000011"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x2"
+        ]
+      ]
+    },
+    {
+      "profile": 3,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000001"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 3,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000001"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x2"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 3,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa100000a"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 3,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa100000f"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    }
+  ],
+  "expander_variants": [
+    {
+      "mask": 1,
+      "sha256": "bdd200d0edff928c075122b02bc8ecf296c7e0adcb6824e24fcbf8660ba1d43a",
+      "all_16_msiir_parameters_identical": true,
+      "all_graphs_and_module_identities_identical": true
+    },
+    {
+      "mask": 2,
+      "sha256": "c7368c945e592dc42cd8de5a4e67802cc726b6079eb0f4e0913968f47104fb78",
+      "all_16_msiir_parameters_identical": true,
+      "all_graphs_and_module_identities_identical": true
+    },
+    {
+      "mask": 3,
+      "sha256": "8dd36e2b81fc15c430685862b2a36112310094f35af7fa10e259f05c9af330f1",
+      "all_16_msiir_parameters_identical": true,
+      "all_graphs_and_module_identities_identical": true
+    },
+    {
+      "mask": 4,
+      "sha256": "f9d8c4ada5ff0ed4e21110bf96c3624fb3f0c6e1770a974eef3cdeb3bb223431",
+      "all_16_msiir_parameters_identical": true,
+      "all_graphs_and_module_identities_identical": true
+    },
+    {
+      "mask": 5,
+      "sha256": "f673d7eac85c8e6bbefbd705f7165260d6476e7efd229a51c69d9029abfe1d8c",
+      "all_16_msiir_parameters_identical": true,
+      "all_graphs_and_module_identities_identical": true
+    },
+    {
+      "mask": 6,
+      "sha256": "639d3c8233054b839679871d27c3ef138a5435f97fef68fc00fc1b5670a14e81",
+      "all_16_msiir_parameters_identical": true,
+      "all_graphs_and_module_identities_identical": true
+    },
+    {
+      "mask": 7,
+      "sha256": "0975ec027af37bc0224cadbf2e244cbbd3721575b10b42c28258b69435e9ae03",
+      "all_16_msiir_parameters_identical": true,
+      "all_graphs_and_module_identities_identical": true
+    }
+  ],
+  "dmg_primary_and_media_pregain": {
+    "q27": 67243082,
+    "linear": 0.5010000020265579,
+    "db": -6.003245447520438,
+    "primary_globally_disabled": true,
+    "media_globally_enabled": true
+  },
+  "primary_level_preservation": {
+    "dormant_pregain_q27": 67243082,
+    "reciprocal_q30_floor": 2143197244,
+    "scalar_rule": "floor(user_scalar_q30 * reciprocal_q30_floor / 2^30)",
+    "pregain_parameter_bytes_changed": false,
+    "maximum_combined_scalar_q30": 2143197244,
+    "unit_user_scalar_effective_gain_exact": "18014398502558251/18014398509481984",
+    "unit_user_scalar_effective_gain_db": -3.3383724699685042e-09,
+    "all_nonnegative_user_scalars_preserve_or_reduce_existing_response_bound": true,
+    "proof": "For P=67243082, C=floor(2^57/P), P*C<=2^57. For U>=0, floor(U*C/2^30)<=U*C/2^30; hence P*floor(U*C/2^30)/2^57<=U/2^30. Existing Auto response bounds remain conservative; Manual does not gain an extra Auto margin.",
+    "scope": "Fixed-point steady-state scalar only. This does not establish transient or acoustic behavior."
+  },
+  "dmg0303_offline_comparison": {
+    "firmware": "01.00_20260303_private_user",
+    "source": "diagnostics/firmware/20260303/compatibility-20261121-1930/vendor/QRD_DVT_acdb_cal.acdb",
+    "sha256": "28d2e528e44bf9abb5167c6cc065f9e7ed1a9329b2c28a5288b9f35c72298a34",
+    "eq_enabled_by_this_header": false,
+    "all_16_msiir_parameters_identical_to_0708": true,
+    "all_694_graphs_identical_to_0708": true,
+    "all_2358_module_identities_identical_to_0708": true,
+    "expander_variants": [
+      {
+        "mask": 1,
+        "sha256": "a94cdd8defee8713bb1a231fa70de2d9882cd9d77b4a0445d69e808d2c73e8fc",
+        "all_16_msiir_parameters_identical": true,
+        "all_graphs_and_module_identities_identical": true
+      },
+      {
+        "mask": 2,
+        "sha256": "f40bae0129eb2648899dc2f0bf6285842a05ce014584325072b35b98a31db504",
+        "all_16_msiir_parameters_identical": true,
+        "all_graphs_and_module_identities_identical": true
+      },
+      {
+        "mask": 3,
+        "sha256": "8606b20b7a6db493559c88052eec90615ac1b22626171da2b88aaea1a41ac517",
+        "all_16_msiir_parameters_identical": true,
+        "all_graphs_and_module_identities_identical": true
+      },
+      {
+        "mask": 4,
+        "sha256": "333340bde3cc107900fdbbf1a62c2668e0935253fd09cae3acafc6e8b9dc83e8",
+        "all_16_msiir_parameters_identical": true,
+        "all_graphs_and_module_identities_identical": true
+      },
+      {
+        "mask": 5,
+        "sha256": "5460a8e3dcede1e36d5226af1a4ecbf21fa98cc6778f7746e94587ada67424cd",
+        "all_16_msiir_parameters_identical": true,
+        "all_graphs_and_module_identities_identical": true
+      },
+      {
+        "mask": 6,
+        "sha256": "6adae089272893a97fd6dfeccf0039cdbbd1b3425fbba69de72ce79d03802d63",
+        "all_16_msiir_parameters_identical": true,
+        "all_graphs_and_module_identities_identical": true
+      },
+      {
+        "mask": 7,
+        "sha256": "202b766c193c70bd8eea278ff88829c399add9a8746d222a8530bb5ad9643bfd",
+        "all_16_msiir_parameters_identical": true,
+        "all_graphs_and_module_identities_identical": true
+      }
+    ],
+    "limitation": "Offline comparison only. Live transport, firmware identity and output route support require separate verification."
+  }
+}

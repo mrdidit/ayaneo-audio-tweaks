@@ -1,0 +1,44 @@
+package dev.dmgaudio.fix;
+
+/**
+ * Names of the app-side speaker EQ preferences, shared by the EQ page and the
+ * boot receiver. The EQ settings themselves are owned by the root backend; the
+ * app keeps only the user's intent and a record of the last restart restore.
+ */
+final class EqPrefs {
+    static final String FILE = "experimental_system_eq_v2";
+    /** True once the user has EQ switched on; false after they switch it off. */
+    static final String ON_INTENT = "eq_on_intent";
+    /** Whether EQ should be switched back on after a restart. Defaults to true. */
+    static final String RESTORE_ON_BOOT = "restore_on_boot";
+    static final String LAST_TIME = "boot_restore_time";
+    static final String LAST_OUTCOME = "boot_restore_outcome";
+    static final String LAST_DETAIL = "boot_restore_detail";
+    static final String LAST_ATTEMPTS = "boot_restore_attempts";
+
+    private EqPrefs() { }
+
+    /** Plain-language result of a restart restore; never claims more than the outcome. */
+    static String describeBootRestore(String outcome) {
+        if (outcome == null || outcome.isEmpty()) return "No restart restore has run yet";
+        switch (outcome) {
+            case "applied": return "Speaker EQ was switched back on";
+            case "failed": return "Not restored: the EQ could not be applied. Open Equalizer to check";
+            case "already_decided": return "Skipped: EQ had already been set in that boot";
+            case "nothing_saved": return "Skipped: no saved EQ settings";
+            case "not_ready": return "Not restored: audio or Ayaneo Equalizer was not ready";
+            case "busy": return "Not restored: another audio operation was running";
+            case "unsupported": return "Not restored: device or firmware unsupported";
+            case "root_unavailable": return "Not restored: root access was unavailable";
+            case "timed_out": return "Not confirmed: the restore timed out";
+            case "interrupted": return "Not restored: interrupted";
+            default: return "Not restored: see the saved details";
+        }
+    }
+
+    /** Whether the outcome is one the user should look at. */
+    static boolean bootRestoreNeedsAttention(String outcome) {
+        return outcome != null && !outcome.isEmpty() && !"applied".equals(outcome)
+                && !"already_decided".equals(outcome) && !"nothing_saved".equals(outcome);
+    }
+}

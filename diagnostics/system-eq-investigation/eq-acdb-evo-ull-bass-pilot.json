@@ -1,0 +1,271 @@
+{
+  "status": "OFFLINE BASS CANDIDATE ONLY. No device operations or production changes.",
+  "source": {
+    "path": "EVO/vendor/QRD_DVT_acdb_cal.acdb",
+    "sha256": "2567cbcdd251d3824b5136eb67e6ad685540bccf51703c87dd10f8409018f857",
+    "captured_live_baseline": "diagnostics/system-eq-investigation/evo-live/msiir-bass-live-baseline.json",
+    "captured_live_baseline_sha256": "5369a904d420b7773831458494b6ddaa28b4c458f522990e5a63ebbee0dded40"
+  },
+  "scope": {
+    "profile": "evo0708",
+    "subgraph": "0xb000004c",
+    "instance": "0x430f",
+    "sample_rate": 48000,
+    "channels": "Stereo L/R only",
+    "session_id_fixture": 125,
+    "graph_keys": {
+      "0xa1000000": "0xa1000011",
+      "0xab000000": "0x1",
+      "0xa2000000": "0xa2000001"
+    },
+    "filter": "250 Hz low shelf, S=1, +6 dB relative bass with -6 dB headroom folded into numerator",
+    "factory_filter_preserved": true,
+    "pregain_changed": false,
+    "enable_changed": false
+  },
+  "audition_interpretation": "Deep bass stays approximately unchanged; mids/treble become up to6 dB quieter. This is bass emphasis, not increased absolute bass output. Do not compensate volume automatically.",
+  "mandatory_live_guards": [
+    "Exact known current profile/ACDB; stable same active ULL speaker graph with48kHz stereoL/R.",
+    "Fresh bounded GET all4parameters; exact recognized baseline required before apply.",
+    "If any baseline differs, stop/rederive instead of writing these assumed bytes.",
+    "Save fresh captured baseline; restore only recognized candidate under unchanged guards.",
+    "User is ready for audition; do not change volume, playback, apps or boot state."
+  ],
+  "expected_baseline": [
+    {
+      "parameter": "0x8001026",
+      "size": 4,
+      "payload_hex": "01000000",
+      "apm_packet_hex": "0f4300002610000804000000000000000100000000000000"
+    },
+    {
+      "parameter": "0x8001020",
+      "size": 16,
+      "payload_hex": "01000000feffffff0700ffff01000000",
+      "apm_packet_hex": "0f43000020100008100000000000000001000000feffffff0700ffff01000000"
+    },
+    {
+      "parameter": "0x8001021",
+      "size": 16,
+      "payload_hex": "01000000feffffff0700ffff00000008",
+      "apm_packet_hex": "0f43000021100008100000000000000001000000feffffff0700ffff00000008"
+    },
+    {
+      "parameter": "0x8001022",
+      "size": 40,
+      "payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+      "apm_packet_hex": "0f43000022100008280000000000000001000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000"
+    }
+  ],
+  "proposed_apply_order": [
+    {
+      "parameter": "0x8001022",
+      "size": 96,
+      "payload_hex": "0200000006000000000000000000020079679c3d95e93288ab58483a459d6988d5731b38f4a855205cdb1bc1dbaa9a1e8aed7d82a1418e3d02000200f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+      "apm_packet_hex": "0f4300002210000860000000000000000200000006000000000000000000020079679c3d95e93288ab58483a459d6988d5731b38f4a855205cdb1bc1dbaa9a1e8aed7d82a1418e3d02000200f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000"
+    }
+  ],
+  "expected_restore_order": [
+    {
+      "parameter": "0x8001022",
+      "size": 40,
+      "payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+      "apm_packet_hex": "0f43000022100008280000000000000001000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000"
+    }
+  ],
+  "coefficient_convention": {
+    "order": [
+      "b0",
+      "b1",
+      "b2",
+      "a1",
+      "a2"
+    ],
+    "q": 30,
+    "numerator_shift": 2,
+    "feedback": "Store conventional a1/a2; recurrence subtracts their products with output."
+  },
+  "coefficients_q30": [
+    542484724,
+    -1055138980,
+    513452763,
+    -2105676406,
+    1032733089
+  ],
+  "factory_coefficients_q30": [
+    [
+      1033660281,
+      -2009929323,
+      977819819,
+      -2006344379,
+      941323221
+    ]
+  ],
+  "numeric_verification": {
+    "passed": 5,
+    "checks": [
+      "Exact integer Jury criteria and quantized pole radii establish stability.",
+      "Exact rational extrema prove magnitude never exceeds unity at any frequency; DC is exactly unity.",
+      "Independent 131,073-point sweep confirms no boost, -3 dB at250 Hz and -6 dB at Nyquist.",
+      "Independent time-domain recursion/DFT agrees and impulse decays; feedback sign is conventional.",
+      "Cascaded response retains factory transfer and never increases steady-state level relative to baseline."
+    ],
+    "pole_radii": [
+      0.9807179203716408,
+      0.9807179203716408
+    ],
+    "jury_integer_terms": [
+      798507,
+      4212151319,
+      41008735
+    ],
+    "no_boost_polynomial_integer_ABC": [
+      3321393721059687696,
+      -6642787442316118836,
+      3321393721256431140
+    ],
+    "minimum_polynomial_value": "0",
+    "grid_max_db": 0.0,
+    "response_comparison": [
+      {
+        "frequency_hz": 0,
+        "factory_db": -15.000006043259111,
+        "change_db": 0.0,
+        "candidate_total_db": -15.000006043259111
+      },
+      {
+        "frequency_hz": 50,
+        "factory_db": -14.996763686661247,
+        "change_db": -0.010357696384070953,
+        "candidate_total_db": -15.00712138304532
+      },
+      {
+        "frequency_hz": 100,
+        "factory_db": -14.948435454389761,
+        "change_db": -0.16093851574085274,
+        "candidate_total_db": -15.109373970130612
+      },
+      {
+        "frequency_hz": 150,
+        "factory_db": -14.745384812012405,
+        "change_db": -0.7253779721404889,
+        "candidate_total_db": -15.470762784152896
+      },
+      {
+        "frequency_hz": 200,
+        "factory_db": -14.24437575291642,
+        "change_db": -1.7831116162919152,
+        "candidate_total_db": -16.027487369208337
+      },
+      {
+        "frequency_hz": 250,
+        "factory_db": -13.356719368481615,
+        "change_db": -3.0000003211495563,
+        "candidate_total_db": -16.35671968963117
+      },
+      {
+        "frequency_hz": 350,
+        "factory_db": -10.69433255052065,
+        "change_db": -4.716228138640484,
+        "candidate_total_db": -15.410560689161137
+      },
+      {
+        "frequency_hz": 500,
+        "factory_db": -6.542279430938689,
+        "change_db": -5.623944417046807,
+        "candidate_total_db": -12.166223847985496
+      },
+      {
+        "frequency_hz": 1000,
+        "factory_db": -0.9509422416262486,
+        "change_db": -5.974910647943687,
+        "candidate_total_db": -6.925852889569937
+      },
+      {
+        "frequency_hz": 5000,
+        "factory_db": -0.0014892474252888859,
+        "change_db": -5.99996495815672,
+        "candidate_total_db": -6.001454205582009
+      },
+      {
+        "frequency_hz": 12000,
+        "factory_db": -1.9779221104823396e-05,
+        "change_db": -5.99999953533655,
+        "candidate_total_db": -6.0000193145576555
+      },
+      {
+        "frequency_hz": 24000,
+        "factory_db": -2.1599122317842026e-09,
+        "change_db": -6.000000000777941,
+        "candidate_total_db": -6.000000002937853
+      }
+    ],
+    "limitation": "Static linear-response proof; not a bit-exact DSP simulation, acoustic response or listening result."
+  },
+  "preservation_checks": {
+    "passed": 6,
+    "checks": [
+      "New L/R mask and remaining wildcard are disjoint and exactly cover the original mask.",
+      "Only L/R append the new stage; all original coefficients/shifts remain bit-exact for every configured channel.",
+      "Original40-byte config roundtrips byte-exactly for restoration.",
+      "All4previously captured live parameter payloads equal this fixture baseline; fresh guard/read still required before any write.",
+      "Only CONFIG is serialized for apply/restore; no pregain, channel enable or global enable changes.",
+      "APM packet identity, body lengths and8-byte padding verified for both apply and restore."
+    ],
+    "unchanged_nonLR_channels": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63
+    ]
+  },
+  "sources": [
+    "https://github.com/AudioReach/audioreach-engine/blob/d416046c2acc858400adcc605b86954c63c34cae/modules/processing/filters/multi_stage_iir/api/api_msiir.h",
+    "https://github.com/AudioReach/audioreach-engine/blob/d416046c2acc858400adcc605b86954c63c34cae/modules/cmn/common/utils/src/iir_tdf2.c",
+    "https://www.w3.org/TR/audio-eq-cookbook/"
+  ]
+}

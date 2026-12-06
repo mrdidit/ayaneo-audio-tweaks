@@ -1,0 +1,323 @@
+package dev.dmgaudio.fix;
+
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/** Presentation for a fresh, read-only route snapshot. It never asserts that EQ is applied. */
+public final class RouteOverlayStatus {
+    public enum State { SUPPORTED, UNSUPPORTED, MIXED, IDLE, BUSY, CHECKING, STALE, ERROR, UNCHECKED }
+
+    public final State state;
+    public final String title;
+    public final String detail;
+
+    private RouteOverlayStatus(State state, String title, String detail) {
+        this.state = state;
+        this.title = title;
+        this.detail = detail;
+    }
+
+    public static RouteOverlayStatus checking() {
+        return new RouteOverlayStatus(State.CHECKING, "Checking speaker route", "Waiting for a fresh check");
+    }
+
+    public static RouteOverlayStatus ready() {
+        return new RouteOverlayStatus(State.UNCHECKED, "Speaker route", "Not checked yet");
+    }
+
+    public static RouteOverlayStatus stale() {
+        return new RouteOverlayStatus(State.STALE, "Route status out of date", "Checking again");
+    }
+
+    public static RouteOverlayStatus busy() {
+        return new RouteOverlayStatus(State.BUSY, "Checking speaker route", "Another audio check is running; trying again");
+    }
+
+    /** Parse the native monitor protocol, with no Android, root, device or UI dependencies. */
+    public static RouteOverlayStatus parse(int exitCode, String output, boolean timedOut) {
+        if (timedOut) return new RouteOverlayStatus(State.STALE, "Route check timed out",
+                "The audio service did not answer in time");
+        if (output == null || output.length() > 128 * 1024) return unavailable();
+        try {
+            Map<String, String> fields = new HashMap<>();
+            for (String line : output.split("\\r?\\n")) {
+                int equals = line.indexOf('=');
+                if (equals <= 0) continue;
+                String key = line.substring(0, equals);
+                if (!relevant(key)) continue;
+                if (fields.put(key, line.substring(equals + 1)) != null) return unavailable();
+            }
+            if ("1".equals(fields.get("operation_busy"))) return busy();
+            String error = fields.get("error");
+            if (rootDenied(exitCode, output, error)) {
+                return new RouteOverlayStatus(State.ERROR, "Root access required",
+                        "Grant root access to check the speaker route");
+            }
+            if (exitCode != 0 || !"1".equals(fields.get("success"))) {
+                return failed(fields.get("eq_status"), error);
+            }
+            if (!"1".equals(fields.get("eq_monitor"))
+                    || !"1".equals(fields.get("eq_supported"))
+                    || !"none".equals(error)) return unavailable();
+            int count = number(fields, "eq_route_count", 80);
+            int accepted = number(fields, "eq_active_count", 16);
+            int rejected = number(fields, "eq_unknown_count", 64);
+            if (count != accepted + rejected) return unavailable();
+            // No hidden or extra indexed row may be omitted from the displayed result.
+            for (String key : fields.keySet()) {
+                if (!key.startsWith("route_")) continue;
+                int end = key.indexOf('_', 6);
+                if (end < 0) return unavailable();
+                int index = unsigned(key.substring(6, end), 79);
+                if (index >= count || !key.startsWith("route_" + index + "_")) return unavailable();
+            }
+            String status = fields.get("eq_status");
+            if (count == 0) {
+                if (!"idle".equals(status)) return unavailable();
+                return new RouteOverlayStatus(State.IDLE, "No speaker playback", "Start audio to check its route");
+            }
+            LinkedHashSet<String> paths = new LinkedHashSet<>();
+            LinkedHashSet<String> details = new LinkedHashSet<>();
+            Set<Integer> sessions = new LinkedHashSet<>();
+            int actualAccepted = 0;
+            for (int i = 0; i < count; i++) {
+                String prefix = "route_" + i + "_";
+                int session = number(fields, prefix + "session", Integer.MAX_VALUE);
+                if (!sessions.add(session)) return unavailable();
+                String path = fields.get(prefix + "path");
+                String family = family(path);
+                String label = routeLabel(path);
+                if (family == null) return unavailable();
+                int supported = number(fields, prefix + "supported", 1);
+                int reasons = number(fields, prefix + "reason_flags", 1023);
+                int sourceRate = number(fields, prefix + "source_rate", Integer.MAX_VALUE);
+                int sourceChannels = number(fields, prefix + "source_channels", Integer.MAX_VALUE);
+                int sourceFormat = number(fields, prefix + "source_format", Integer.MAX_VALUE);
+                int sourceData = number(fields, prefix + "source_data_format", Integer.MAX_VALUE);
+                int deviceRate = number(fields, prefix + "device_rate", Integer.MAX_VALUE);
+                int deviceChannels = number(fields, prefix + "device_channels", Integer.MAX_VALUE);
+                int deviceFormat = number(fields, prefix + "device_format", Integer.MAX_VALUE);
+                int deviceData = number(fields, prefix + "device_data_format", Integer.MAX_VALUE);
+                if (supported == 1) {
+                    // Reject contradictory records rather than showing a green label.
+                    // These mirror the native gates in tools/native/eq_discovery.h.
+                    if (reasons != 0 || "unknown".equals(path)
+                            || !sourceRateSupported(sourceRate) || sourceChannels != 2
+                            || !sourceFormatSupported(sourceFormat, sourceData)
+                            || deviceRate != DEVICE_RATE || deviceChannels != 2
+                            || !devicePcm(deviceFormat) || deviceData != FIXED_POINT)
+                        return unavailable();
+                    actualAccepted++;
+                    // The title already says the route is supported: describe the stream instead.
+                    // The EQ stage runs after the resampler, at the speaker's 48 kHz.
+                    details.add(label + ": " + kind(path) + "\n"
+                            + stream(sourceFormat, sourceRate, sourceChannels)
+                            + " → speaker " + frequency(deviceRate) + " " + sampleSize(deviceFormat));
+                } else {
+                    if (reasons == 0) return unavailable();
+                    details.add(label + ": " + rejection(reasons, sourceRate, sourceChannels,
+                            sourceFormat, sourceData, deviceRate, deviceChannels, deviceFormat, deviceData)
+                            + "\n" + stream(sourceFormat, sourceRate, sourceChannels));
+                }
+                paths.add(family);
+            }
+            if (actualAccepted != accepted) return unavailable();
+            State state;
+            String summary;
+            if (rejected == 0 && "routes_supported".equals(status)) {
+                state = State.SUPPORTED;
+                summary = "EQ supported";
+            } else if (accepted == 0 && "unsupported_active_route".equals(status)) {
+                state = State.UNSUPPORTED;
+                summary = "EQ unsupported";
+            } else if (accepted > 0 && rejected > 0 && "mixed_routes".equals(status)) {
+                state = State.MIXED;
+                summary = "Some routes unsupported";
+            } else return unavailable();
+            return new RouteOverlayStatus(state, join(paths, " + ") + " · " + summary,
+                    join(details, "\n"));
+        } catch (IllegalArgumentException malformed) {
+            return unavailable();
+        }
+    }
+
+    private static boolean relevant(String key) {
+        return key.startsWith("route_") || key.startsWith("eq_") || "error".equals(key)
+                || "success".equals(key) || "operation_busy".equals(key);
+    }
+
+    private static final int DEVICE_RATE = 48000;
+    private static final int FIXED_POINT = 1;
+
+    /** A source is resampled to the speaker rate before the EQ stage. */
+    private static boolean sourceRateSupported(int rate) {
+        return rate == 48000 || rate == 44100;
+    }
+
+    private static boolean pcm(int format) {
+        return format >= 2 && format <= 5;
+    }
+
+    /** AGM codecs 6 MP3, 7 AAC, 8 FLAC, 9 ALAC, 10 APE, 11/12 WMA, 13 Vorbis. */
+    private static boolean musicCodec(int format) {
+        return format >= 6 && format <= 13;
+    }
+
+    private static boolean sourceFormatSupported(int format, int data) {
+        if (pcm(format)) return data == 0;
+        return musicCodec(format) && (data == 0 || data == 5 || data == 6);
+    }
+
+    private static boolean devicePcm(int format) {
+        return pcm(format);
+    }
+
+    private static int number(Map<String, String> fields, String key, int maximum) {
+        return unsigned(fields.get(key), maximum);
+    }
+
+    private static int unsigned(String value, int maximum) {
+        if (value == null || value.isEmpty() || value.length() > 10) throw new IllegalArgumentException();
+        long result = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < '0' || c > '9') throw new IllegalArgumentException();
+            result = result * 10 + c - '0';
+            if (result > maximum) throw new IllegalArgumentException();
+        }
+        return (int) result;
+    }
+
+    private static String family(String path) {
+        if ("primary".equals(path)) return "Primary";
+        if ("ull1".equals(path)) return "ULL1";
+        if ("ull2".equals(path)) return "ULL2";
+        if ("media_shared".equals(path) || "media_deep_buffer".equals(path)
+                || "media_offload".equals(path)) return "Media";
+        if ("unknown".equals(path)) return "Unknown route";
+        return null;
+    }
+
+    /** What normally plays on a path. App names are examples; the path is chosen by Android. */
+    private static String kind(String path) {
+        if ("primary".equals(path)) return "game and system audio, low latency";
+        if ("ull1".equals(path) || "ull2".equals(path)) return "game audio, ultra-low latency (MMAP)";
+        if ("media_offload".equals(path)) return "music, decoded by the audio DSP";
+        if ("media_deep_buffer".equals(path)) return "music and video, deep buffer";
+        return "music and video";
+    }
+
+    /** AGM formats: 1..5 PCM of rising sample size, 6..13 music codecs. */
+    private static String formatName(int format) {
+        switch (format) {
+            case 1: return "8-bit PCM";
+            case 2: return "16-bit PCM";
+            case 3: return "24-bit PCM";
+            case 4: return "24-bit PCM (packed)";
+            case 5: return "32-bit PCM";
+            case 6: return "MP3";
+            case 7: return "AAC";
+            case 8: return "FLAC";
+            case 9: return "ALAC";
+            case 10: return "APE";
+            case 11: return "WMA";
+            case 12: return "WMA Pro";
+            case 13: return "Vorbis";
+            default: return "format " + format;
+        }
+    }
+
+    private static String sampleSize(int format) {
+        switch (format) {
+            case 2: return "16-bit";
+            case 3: case 4: return "24-bit";
+            case 5: return "32-bit";
+            default: return "format " + format;
+        }
+    }
+
+    private static String stream(int format, int rate, int channels) {
+        return formatName(format) + " · " + (rate == 0 ? "unknown rate" : frequency(rate)) + " · "
+                + (channels == 2 ? "stereo" : channels == 1 ? "mono" : channels + " channels");
+    }
+
+    private static String routeLabel(String path) {
+        if ("media_shared".equals(path)) return "Media";
+        if ("media_deep_buffer".equals(path)) return "Media / deep buffer";
+        if ("media_offload".equals(path)) return "Media / offload";
+        return family(path);
+    }
+
+    private static String rejection(int flags, int rate, int channels, int format, int data,
+                                    int deviceRate, int deviceChannels, int deviceFormat, int deviceData) {
+        LinkedHashSet<String> reasons = new LinkedHashSet<>();
+        if ((flags & 64) != 0) reasons.add(frequency(rate) + " source; needs 48 or 44.1 kHz");
+        if ((flags & 128) != 0) reasons.add(channels + " source channels; needs stereo");
+        if ((flags & 256) != 0) {
+            if (format == 1) reasons.add("8-bit source; needs 16/24/32-bit PCM or a music codec");
+            else if (pcm(format) || musicCodec(format))
+                reasons.add("Unsupported source data format " + data);
+            else if (format > 13) reasons.add("Speech or unknown codec source (format " + format + ")");
+            else reasons.add("Unknown source format; needs 16/24/32-bit PCM or a music codec");
+        }
+        if ((flags & 512) != 0) {
+            int before = reasons.size();
+            if (deviceRate != DEVICE_RATE) reasons.add(frequency(deviceRate) + " speaker path; needs 48 kHz");
+            if (deviceChannels != 2) reasons.add(deviceChannels + " speaker channels; needs stereo");
+            if (!devicePcm(deviceFormat))
+                reasons.add("Speaker path format " + deviceFormat + "; needs 16/24/32-bit PCM");
+            if (deviceData != FIXED_POINT) reasons.add("Unsupported speaker data format");
+            if (reasons.size() == before) reasons.add("Unsupported speaker format");
+        }
+        if ((flags & 32) != 0) reasons.add("Unsupported playback mode");
+        if ((flags & (4 | 8 | 16)) != 0) reasons.add("Unrecognized speaker configuration");
+        if ((flags & 2) != 0) reasons.add("Unsupported speaker output");
+        if ((flags & 1) != 0) reasons.add("Speaker route changing or unrecognized");
+        return join(reasons, "; ");
+    }
+
+    private static String frequency(int rate) {
+        if (rate == 0) return "Unknown-rate";
+        if (rate % 1000 == 0) return (rate / 1000) + " kHz";
+        if (rate % 100 == 0) return String.format(Locale.ROOT, "%.1f kHz", rate / 1000.0);
+        return rate + " Hz";
+    }
+
+    private static boolean rootDenied(int exitCode, String output, String error) {
+        if ("root_required".equals(error) || "root_denied".equals(error)) return true;
+        if (exitCode == 0) return false;
+        String lower = output.toLowerCase(Locale.ROOT);
+        return lower.contains("permission denied") || lower.contains("root access denied")
+                || lower.contains("su: not found") || lower.contains("su: inaccessible")
+                || lower.contains("cannot run program \"su\"");
+    }
+
+    private static RouteOverlayStatus failed(String status, String error) {
+        if ("busy".equals(status) || "operation_busy".equals(error)) return busy();
+        if ("unsupported".equals(status) || "unsupported_device_or_firmware".equals(error)) {
+            return new RouteOverlayStatus(State.UNSUPPORTED, "Device / firmware unsupported",
+                    "Speaker EQ support is unavailable on this build");
+        }
+        if ("waiting_for_stable_route".equals(status) || error != null && (error.contains("changed") || error.contains("discovery")
+                || error.contains("identity_or_maps"))) {
+            return new RouteOverlayStatus(State.CHECKING, "Speaker route changing", "Playback is starting or stopping");
+        }
+        return unavailable();
+    }
+
+    private static RouteOverlayStatus unavailable() {
+        return new RouteOverlayStatus(State.ERROR, "Route check unavailable", "No valid route status received");
+    }
+
+    private static String join(Iterable<String> values, String separator) {
+        StringBuilder text = new StringBuilder();
+        for (String value : values) {
+            if (text.length() != 0) text.append(separator);
+            text.append(value);
+        }
+        return text.toString();
+    }
+}

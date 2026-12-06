@@ -1,0 +1,3339 @@
+package dev.dmgaudio.fix;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Build;
+import android.provider.Settings;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.text.InputFilter;
+import android.view.inputmethod.EditorInfo;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class MainActivity extends Activity {
+    static final String APP_NAME = "Ayaneo Audio Tweaks";
+    private static final int EXPORT_REPORT = 41;
+    private static final int EXPORT_COMPATIBILITY = 42;
+    private static final int OVERLAY_PERMISSION = 43;
+    private static final int OVERLAY_NOTIFICATION_PERMISSION = 44;
+    private static final int EXPORT_PRESETS = 45;
+    private static final int IMPORT_PRESETS = 46;
+    private static final int PAGE_OVERVIEW = 0;
+    private static final int PAGE_EQUALIZER = 1;
+    private static final int PAGE_TWEAKS = 2;
+    private static final int PAGE_DIAGNOSTICS = 3;
+    private static final int PAGE_SETTINGS = 4;
+    private static final String[] PAGE_NAMES = {"Overview", "Equalizer", "Tweaks", "Diagnostics", "Settings"};
+    private static final String[] PAGE_HELP = {
+            "What the app found on this device, and the state of every tweak at a glance.",
+            "The ten-band Speaker EQ, its presets, the preamp and the floating route tile.",
+            "The fixes that are saved in the Magisk module and load when Android starts.",
+            "Checks to run while sound is playing, the system summary and the reports.",
+            "Theme, sounds, controller behaviour and sharing your presets."};
+    private static final int TILE_SPEAKER_EQ = 0;
+    private static final int TILE_AYA_EQ = 1;
+    private static final int TILE_VOLUME = 2;
+    private static final int TILE_PRECISION = 3;
+    private static final int TILE_EXPANDER_LL = 4;
+    private static final int TILE_EXPANDER_ULL = 5;
+    private static final int TILE_EXPANDER_MEDIA = 6;
+    private static final int TILE_GATE = 7;
+    private static final int TILE_ULL_BASS = 8;
+    private static final int TILE_MEDIA_GAIN = 9;
+    private static final String[] TILE_NAMES = {"Speaker EQ", "Ayaneo Equalizer", "Volume curve", "Output precision",
+            "Primary expander", "MMAP expander", "Media expander", "Speaker idle detector", "ULL bass cut", "Media gain"};
+    private static final String[] TILE_HELP = {
+            "The app's own ten-band equaliser for the built-in speakers. It works live and needs no restart.",
+            "AYANEO's own equaliser from the system settings. Speaker EQ needs it to be inactive.",
+            "The loudness of each of the fifteen speaker volume steps.",
+            "Whether the primary speaker output runs at 24 bits.",
+            "The factory expander on the low-latency path, which pushes quiet sounds down further.",
+            "The factory expander on the ultra-low-latency (MMAP) path.",
+            "The factory expander on the media paths used by music and video players.",
+            "The detector that mutes the speakers when it decides nothing is playing.",
+            "The factory bass cut on ultra-low-latency audio.",
+            "The factory volume reduction on the media paths, which plays music and video players quieter than games."};
+    private static final int LEVEL_NEUTRAL = 0;
+    private static final int LEVEL_ACTIVE = 1;
+    private static final int LEVEL_ATTENTION = 2;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Map<String, String> status = new LinkedHashMap<>();
+    private RootClient root;
+    private SystemEqPanel systemEqPanel;
+    private TextView headline;
+    private TextView explanation;
+    private TextView deviceLine;
+    private TextView diagnosticText;
+    private TextView volumeOptionDescription;
+    private TextView customCurveSummary;
+    private TextView expanderLlDescription;
+    private TextView expanderUllDescription;
+    private TextView expanderMediaDescription;
+    private TextView eqModeDescription;
+    private TextView tilesHint;
+    private TextView routeTitle;
+    private TextView routeDetail;
+    private TextView verifyDetail;
+    private TextView applyNote;
+    private Button themeButton;
+    private ProgressBar progress;
+    private View statusDot;
+    private Switch volumeSwitch;
+    private Switch gateSwitch;
+    private Switch precisionSwitch;
+    private Switch eqPeriodicSwitch;
+    private Switch expanderLlSwitch;
+    private Switch expanderUllSwitch;
+    private Switch expanderMediaSwitch;
+    private Switch ullBassBypassSwitch;
+    private Switch mediaGainUnitySwitch;
+    private LinearLayout mediaGainOption;
+    private TextView mediaGainDescription;
+    private TextView factoryDspSelectionSummary;
+    private Segmented eqModeControl;
+    private Segmented volumeModeControl;
+    private VolumeCurveView curvePreview;
+    private Button editCurveButton;
+    private Button inspectButton;
+    private Button verifyButton;
+    private Button applyButton;
+    private Button restoreButton;
+    private Button rebootButton;
+    private Ui.Mark railMark;
+    private Ui.Mark editorMark;
+    private TextView pendingTitle;
+    private TextView pendingText;
+    private Button exportButton;
+    private Button copyButton;
+    private Button diagnosticsButton;
+    private Button compatibilityButton;
+    private Button showOverlayButton;
+    private Button routeButton;
+    private boolean overlayPermissionPending;
+    private LinearLayout pendingCard;
+    private LinearLayout tileGrid;
+    private LinearLayout facts;
+    private final View[] tileDots = new View[TILE_NAMES.length];
+    private final TextView[] tileValues = new TextView[TILE_NAMES.length];
+    private final View[] tileViews = new View[TILE_NAMES.length];
+    private final View[] pages = new View[PAGE_NAMES.length];
+    private final ScrollView[] scrolls = new ScrollView[PAGE_NAMES.length];
+    private final View[] navigation = new View[PAGE_NAMES.length];
+    private int page = PAGE_OVERVIEW;
+    private int contentWidth;
+    private boolean railLayout;
+    private int statusLevel = LEVEL_NEUTRAL;
+    private boolean busy;
+    private boolean routeChecking;
+    private boolean configurationLoaded;
+    private boolean diagnosticsVisible;
+    private String versionName = "";
+    private String report = "";
+    private String pendingExport = "";
+    private String pendingCompatibility = "";
+    private String volumeMode = "recommended";
+    private String customVolumeCurve = "";
+    private TextView noticeView;
+    private boolean actionModeOpen;
+    private boolean verifyRunning;
+    private String pendingPresets = "";
+    private AlertDialog explainDialog;
+    private AlertDialog exitDialog;
+    private android.app.Dialog eqEditor;
+    private String verifySummary = "";
+    // These two survive the rebuild of the screen that a theme change causes.
+    private static boolean showThemeRow;
+    /** The screen is being rebuilt for a new look only: what is known about the device still holds. */
+    private static boolean keepStatus;
+    private final Runnable hideNotice = () -> {
+        if (noticeView != null) noticeView.setVisibility(View.GONE);
+    };
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        // The theme comes first: every view takes its colours from it while it is built.
+        Ui.loadTheme(this);
+        Options.load(this);
+        Sfx.start(this);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Ui.BACKGROUND));
+        getWindow().setStatusBarColor(Ui.BACKGROUND);
+        getWindow().setNavigationBarColor(Ui.BACKGROUND);
+        root = new RootClient(this);
+        versionName = installedVersion();
+        buildInterface();
+        boolean known = false;
+        if (state != null) {
+            restoreUiState(state);
+            showPage(state.getInt("page", PAGE_OVERVIEW));
+            known = keepStatus && restoreStatus(state);
+        }
+        keepStatus = false;
+        // A new theme changes no audio: the device is not checked again for it.
+        if (known) systemEqPanel.refresh();
+        else perform("inspect");
+    }
+
+    /** Puts back what the last check found, after the screen was rebuilt in another theme. */
+    private boolean restoreStatus(Bundle state) {
+        Map<String, String> saved = parseStatus(state.getString("status", ""));
+        if (!saved.containsKey("root")) return false;
+        status.clear();
+        status.putAll(saved);
+        headline.setText(state.getString("headline", ""));
+        headline.setTextColor(state.getBoolean("headlineAttention", false) ? Ui.ACCENT : Ui.TEXT);
+        explanation.setText(state.getString("explanation", ""));
+        deviceLine.setText(state.getString("deviceLine", ""));
+        statusLevel = state.getInt("statusLevel", LEVEL_NEUTRAL);
+        verifySummary = state.getString("verifySummary", "");
+        if (!verifySummary.isEmpty()) verifyDetail.setText(verifySummary);
+        renderTiles();
+        renderFacts();
+        updateControls();
+        return true;
+    }
+
+    private String installedVersion() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName == null ? "" : info.versionName;
+        } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
+            return "";
+        }
+    }
+
+    private void restoreUiState(Bundle state) {
+        customVolumeCurve = state.getString("customVolumeCurve", "");
+        volumeMode = "custom".equals(state.getString("volumeMode")) ? "custom" : "recommended";
+        volumeModeControl.setSelection("custom".equals(volumeMode) ? 1 : 0);
+        volumeSwitch.setChecked(state.getBoolean("volume", false));
+        gateSwitch.setChecked(state.getBoolean("gate", false));
+        precisionSwitch.setChecked(state.getBoolean("precision", false));
+        eqPeriodicSwitch.setChecked(state.getBoolean("eq_periodic", false));
+        expanderLlSwitch.setChecked(state.getBoolean("expander_ll",
+                state.getBoolean("expander", false)));
+        expanderUllSwitch.setChecked(state.getBoolean("expander_ull", false));
+        expanderMediaSwitch.setChecked(state.getBoolean("expander_media", false));
+        ullBassBypassSwitch.setChecked(state.getBoolean("ull_bass_bypass", false));
+        mediaGainUnitySwitch.setChecked(state.getBoolean("media_gain_unity", false));
+        eqModeControl.setSelection(state.getInt("eq", 1));
+        configurationLoaded = state.getBoolean("configurationLoaded", false);
+        report = state.getString("report", "");
+        pendingExport = state.getString("pendingExport", "");
+        pendingCompatibility = state.getString("pendingCompatibility", "");
+        pendingPresets = state.getString("pendingPresets", "");
+        overlayPermissionPending = state.getBoolean("overlayPermissionPending", false);
+        diagnosticText.setText(report);
+    }
+
+    // ---------------------------------------------------------------- layout
+
+    private void buildInterface() {
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        // Handhelds held sideways get a navigation rail; upright screens a bottom bar.
+        boolean rail = metrics.widthPixels > metrics.heightPixels;
+        railLayout = rail;
+        int navigationSize = rail ? dp(86) : dp(66);
+        // The navigation is a rounded panel like the cards, set in from the screen edge.
+        int navigationInset = dp(12);
+        contentWidth = Math.min(dp(700), rail ? metrics.widthPixels - navigationSize - navigationInset
+                : metrics.widthPixels);
+        LinearLayout frame = new LinearLayout(this);
+        frame.setOrientation(rail ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        frame.setBackgroundColor(Ui.BACKGROUND);
+        FrameLayout content = new FrameLayout(this);
+        LinearLayout bar = buildNavigation(rail);
+        if (rail) {
+            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(navigationSize, -1);
+            barParams.setMargins(navigationInset, dp(16), 0, dp(16));
+            frame.addView(bar, barParams);
+            frame.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
+        } else {
+            frame.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
+            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(-1, navigationSize);
+            barParams.setMargins(navigationInset, 0, navigationInset, navigationInset);
+            frame.addView(bar, barParams);
+        }
+        // Messages from the app appear in its own window, not as system toasts.
+        FrameLayout window = new FrameLayout(this);
+        window.addView(frame, new FrameLayout.LayoutParams(-1, -1));
+        noticeView = Ui.label(this, "", 14, Ui.TEXT);
+        noticeView.setBackground(new Ui.PixelBox(this, Ui.SURFACE_HIGH, Ui.ACCENT, 2, 4, false));
+        noticeView.setPadding(dp(14), dp(10), dp(18), dp(14));
+        noticeView.setVisibility(View.GONE);
+        noticeView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        FrameLayout.LayoutParams noticeParams = new FrameLayout.LayoutParams(-2, -2,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        noticeParams.setMargins(dp(20), 0, dp(20), rail ? dp(22) : navigationSize + navigationInset + dp(12));
+        window.addView(noticeView, noticeParams);
+        setContentView(window);
+        keepGamepadFocus(window);
+        pages[PAGE_OVERVIEW] = buildOverview();
+        pages[PAGE_EQUALIZER] = buildEqualizer();
+        pages[PAGE_TWEAKS] = buildTweaks();
+        pages[PAGE_DIAGNOSTICS] = buildDiagnostics();
+        pages[PAGE_SETTINGS] = buildSettings();
+        for (View view : pages) content.addView(view, new FrameLayout.LayoutParams(-1, -1));
+        showPage(PAGE_OVERVIEW);
+        renderTiles();
+        renderFacts();
+        updateControls();
+    }
+
+    private LinearLayout buildNavigation(boolean rail) {
+        LinearLayout bar = rail ? Ui.column(this) : Ui.row(this);
+        bar.setBackground(Ui.outlined(this, Ui.SURFACE, 20, Ui.STROKE));
+        bar.setGravity(rail ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER);
+        if (rail) {
+            ImageView logo = new ImageView(this);
+            railMark = new Ui.Mark();
+            logo.setImageDrawable(railMark);
+            logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(58), dp(42));
+            logoParams.topMargin = dp(8);
+            logoParams.bottomMargin = dp(2);
+            bar.addView(logo, logoParams);
+        }
+        int[] icons = {R.drawable.ic_nav_overview, R.drawable.ic_nav_equalizer,
+                R.drawable.ic_nav_tweaks, R.drawable.ic_nav_diagnostics, R.drawable.ic_nav_settings};
+        int[][] selection = {{android.R.attr.state_selected}, {}};
+        for (int index = 0; index < PAGE_NAMES.length; index++) {
+            final int target = index;
+            LinearLayout item = Ui.column(this);
+            item.setGravity(Gravity.CENTER);
+            item.setFocusable(true);
+            item.setContentDescription(PAGE_NAMES[index] + " page");
+            GradientDrawable ring = Ui.shape(Color.TRANSPARENT, dp(16));
+            ring.setStroke(dp(2), Ui.ACCENT);
+            StateListDrawable itemBackground = new StateListDrawable();
+            itemBackground.addState(new int[]{android.R.attr.state_focused}, ring);
+            itemBackground.addState(new int[]{}, Ui.shape(Color.TRANSPARENT, dp(16)));
+            item.setBackground(itemBackground);
+            ImageView icon = new ImageView(this);
+            icon.setImageResource(icons[index]);
+            icon.setImageTintList(new ColorStateList(selection, new int[]{Ui.ACCENT, Ui.MUTED}));
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            icon.setPadding(dp(16), dp(4), dp(16), dp(4));
+            icon.setDuplicateParentStateEnabled(true);
+            StateListDrawable pill = new StateListDrawable();
+            pill.addState(new int[]{android.R.attr.state_selected}, Ui.shape(Ui.ACCENT_WASH, dp(15)));
+            pill.addState(new int[]{}, Ui.shape(Color.TRANSPARENT, dp(15)));
+            icon.setBackground(pill);
+            item.addView(icon, new LinearLayout.LayoutParams(dp(56), dp(30)));
+            TextView label = Ui.label(this, PAGE_NAMES[index], 11, Ui.MUTED);
+            label.setTextColor(new ColorStateList(selection, new int[]{Ui.TEXT, Ui.MUTED}));
+            label.setDuplicateParentStateEnabled(true);
+            label.setGravity(Gravity.CENTER);
+            label.setSingleLine(true);
+            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-2, -2);
+            labelParams.topMargin = dp(3);
+            item.addView(label, labelParams);
+            item.setOnClickListener(view -> {
+                Sfx.play(Sfx.SELECT);
+                // With a gamepad, A opens the page at its top; a tap only shows it.
+                if (view.isInTouchMode()) showPage(target);
+                else enterPage(target);
+            });
+            Help.set(item, PAGE_NAMES[index], PAGE_HELP[index] + " A opens the page at its top, B comes back here, "
+                    + "and L1 and R1 step through the pages from anywhere.");
+            navigation[index] = item;
+            // The entries share the height of the rail, so all of them are in view on any screen.
+            LinearLayout.LayoutParams itemParams = rail ? new LinearLayout.LayoutParams(-1, 0, 1)
+                    : new LinearLayout.LayoutParams(0, -1, 1);
+            int inset = dp(4);
+            itemParams.setMargins(inset, rail ? dp(2) : inset, inset, rail ? dp(2) : inset);
+            bar.addView(item, itemParams);
+        }
+        return bar;
+    }
+
+    private String versionLabel() { return versionName.isEmpty() ? "" : "v" + versionName; }
+
+    private void showPage(int target) {
+        if (target < 0 || target >= pages.length || pages[target] == null) return;
+        page = target;
+        for (int index = 0; index < pages.length; index++) {
+            pages[index].setVisibility(index == target ? View.VISIBLE : View.GONE);
+            navigation[index].setSelected(index == target);
+        }
+        if (target == PAGE_DIAGNOSTICS) renderFacts();
+        if (target == PAGE_EQUALIZER && systemEqPanel != null) systemEqPanel.updateBootResult();
+    }
+
+    /** Shows a page from its top and puts focus on its first control, as A on the menu does. */
+    private void enterPage(final int target) {
+        showPage(target);
+        final ScrollView scroll = scrolls[target];
+        if (scroll == null) return;
+        // The page was hidden until now, so it has to be laid out before a control in it can take focus.
+        final android.view.ViewTreeObserver observer = scroll.getViewTreeObserver();
+        observer.addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override public void onGlobalLayout() {
+                if (scroll.getViewTreeObserver().isAlive()) scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                if (page != target) return;
+                scroll.scrollTo(0, 0);
+                View first = android.view.FocusFinder.getInstance().findNextFocus(scroll, null, View.FOCUS_DOWN);
+                if (first != null) first.requestFocus();
+            }
+        });
+        scroll.requestLayout();
+    }
+
+    private boolean isMenu(View view) {
+        for (View item : navigation) if (item == view) return true;
+        return false;
+    }
+
+    private final Pad.Host padHost = new Pad.Host() {
+        @Override public boolean inMenu(View view) { return isMenu(view); }
+        @Override public View menuEntry() { return navigation[page]; }
+        @Override public void explain(String title, String text) { MainActivity.this.explain(title, text); }
+    };
+
+    /** For dialogs, which have no page menu. */
+    private final Pad.Host dialogHost = new Pad.Host() {
+        @Override public boolean inMenu(View view) { return false; }
+        @Override public View menuEntry() { return null; }
+        @Override public void explain(String title, String text) { MainActivity.this.explain(title, text); }
+    };
+
+    /**
+     * L1 and R1 step through the pages, as tabs do on a console. B goes from a page back to the
+     * menu, and from the menu asks before leaving the app. The D-pad and Y follow {@link Pad}.
+     */
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        boolean pressed = event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0;
+        if (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1) {
+            if (pressed) {
+                int step = code == KeyEvent.KEYCODE_BUTTON_R1 ? 1 : pages.length - 1;
+                showPage((page + step) % pages.length);
+                navigation[page].requestFocusFromTouch(); // A shoulder button does not end touch mode by itself.
+                Sfx.play(Sfx.PAGE);
+            }
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
+            View focus = getCurrentFocus();
+            // A slider that is picked up is put down first, and a text selection is closed first.
+            if (Pad.isHeld(focus) || actionModeOpen) return super.dispatchKeyEvent(event);
+            if (pressed) {
+                boolean onPage = focus != null && !isMenu(focus);
+                // After a touch nothing is in focus. A controller's B (which some modes send as Back) still
+                // goes to the menu first; only the system's own Back gesture asks to leave straight away.
+                boolean fromPad = code == KeyEvent.KEYCODE_BUTTON_B
+                        || (event.getDevice() != null && !event.getDevice().isVirtual());
+                if (onPage || (focus == null && fromPad)) {
+                    navigation[page].requestFocusFromTouch();
+                    Sfx.play(Sfx.BACK);
+                } else {
+                    confirmExit();
+                }
+            }
+            return true;
+        }
+        if (Pad.dispatch(getWindow(), event, padHost)) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public void onActionModeStarted(android.view.ActionMode mode) {
+        super.onActionModeStarted(mode);
+        actionModeOpen = true;
+    }
+
+    @Override public void onActionModeFinished(android.view.ActionMode mode) {
+        super.onActionModeFinished(mode);
+        actionModeOpen = false;
+    }
+
+    /** Recolours the header picture, which is drawn in the original greens, for another theme. */
+    private static android.graphics.ColorFilter heroTint() {
+        int tint = Palette.mix(Ui.ACCENT, Ui.TEXT, 0.45f);
+        float red = Color.red(tint) / 255f, green = Color.green(tint) / 255f, blue = Color.blue(tint) / 255f;
+        float top = Math.max(red, Math.max(green, blue));
+        // Brightness of the picture (it is mostly green) times the theme's tint.
+        float[] grey = {0.25f, 0.65f, 0.10f};
+        float[] matrix = new float[20];
+        float[] scale = {red / top, green / top, blue / top};
+        for (int channel = 0; channel < 3; channel++) {
+            for (int source = 0; source < 3; source++) matrix[channel * 5 + source] = grey[source] * scale[channel] * 1.25f;
+        }
+        matrix[18] = 1;
+        return new android.graphics.ColorMatrixColorFilter(matrix);
+    }
+
+    /** A vertically scrolling page whose content keeps a readable width on wide screens. */
+    private ScrollView scrolling(LinearLayout body, int page) {
+        ScrollView scroll = new ScrollView(this);
+        scrolls[page] = scroll;
+        scroll.setBackgroundColor(Color.TRANSPARENT);
+        scroll.setVerticalScrollBarEnabled(false);
+        // The page itself is never a focus stop: with a gamepad, focus goes straight to a control.
+        scroll.setFocusable(false);
+        scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        body.setPadding(dp(16), dp(16), dp(16), dp(28));
+        scroll.addView(body, new FrameLayout.LayoutParams(contentWidth, -2, Gravity.CENTER_HORIZONTAL));
+        return scroll;
+    }
+
+    private View buildOverview() {
+        LinearLayout body = Ui.column(this);
+        FrameLayout hero = new FrameLayout(this);
+        hero.setBackground(Ui.outlined(this, Ui.SURFACE, 20, Ui.STROKE));
+        hero.setClipToOutline(true);
+        ImageView art = new ImageView(this);
+        art.setImageResource(R.drawable.app_wallpaper);
+        if (Ui.palette() != Palette.ALL[0]) art.setColorFilter(heroTint());
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        hero.addView(art, new FrameLayout.LayoutParams(-1, -1));
+        View scrim = new View(this);
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Palette.alpha(Ui.BACKGROUND, 245), Palette.alpha(Ui.BACKGROUND, 175),
+                        Palette.alpha(Ui.BACKGROUND, 50)}));
+        hero.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        View lines = new View(this);
+        lines.setBackground(Ui.scanlines(this));
+        lines.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        hero.addView(lines, new FrameLayout.LayoutParams(-1, -1));
+        // The picture covers the box's own border, so the frame is drawn again on top.
+        hero.setForeground(Ui.box(this, Color.TRANSPARENT, Ui.STROKE));
+        LinearLayout heroText = Ui.column(this);
+        heroText.setGravity(Gravity.BOTTOM);
+        heroText.setPadding(dp(18), dp(14), dp(18), dp(16));
+        heroText.addView(Ui.caption(this, "Ayaneo"));
+        TextView name = Ui.label(this, "Audio Tweaks", 30, Ui.TEXT);
+        name.setTypeface(Ui.font(this, true));
+        heroText.addView(name);
+        deviceLine = Ui.label(this, "Checking device…", 13, Ui.MUTED);
+        Ui.add(heroText, deviceLine, 2);
+        hero.addView(heroText, new FrameLayout.LayoutParams(-1, -1));
+        if (!railLayout) {
+            // The navigation rail already shows the version; without a rail it goes here.
+            TextView versionChip = Ui.label(this, versionLabel(), 12, Ui.ACCENT);
+            versionChip.setTypeface(Ui.font(this, true));
+            versionChip.setPadding(dp(10), dp(4), dp(10), dp(4));
+            versionChip.setBackground(Ui.box(this, Palette.alpha(Ui.BACKGROUND, 225), Ui.ACCENT));
+            versionChip.setContentDescription("Version " + versionName);
+            FrameLayout.LayoutParams versionParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            versionParams.setMargins(dp(14), dp(14), dp(14), dp(14));
+            hero.addView(versionChip, versionParams);
+        }
+        // The header is part of the page and scrolls away with it.
+        body.addView(hero, new LinearLayout.LayoutParams(-1, railLayout ? dp(118) : dp(138)));
+
+        LinearLayout stateCard = Ui.card(this);
+        Ui.add(body, stateCard, 12);
+        LinearLayout statusRow = Ui.row(this);
+        progress = new ProgressBar(this);
+        progress.setIndeterminateTintList(ColorStateList.valueOf(Ui.ACCENT));
+        statusRow.addView(progress, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        statusDot = Ui.dot(this, Ui.IDLE);
+        statusRow.addView(statusDot, new LinearLayout.LayoutParams(dp(10), dp(10)));
+        headline = Ui.title(this, "Checking this device…", 19);
+        LinearLayout.LayoutParams headlineParams = new LinearLayout.LayoutParams(0, -2, 1);
+        headlineParams.setMarginStart(dp(12));
+        statusRow.addView(headline, headlineParams);
+        stateCard.addView(statusRow);
+        explanation = Ui.label(this, "Allow root access in Magisk when prompted.", 14, Ui.MUTED);
+        Ui.add(stateCard, explanation, 8);
+        inspectButton = Ui.button(this, "Refresh", Ui.BUTTON_TONAL);
+        inspectButton.setOnClickListener(v -> perform("inspect"));
+        Ui.add(stateCard, inspectButton, 14);
+        Help.set(inspectButton, "Refresh", "Reads the device again: firmware, root, the Magisk module and the state of "
+                + "every tweak. It changes nothing.");
+
+        pendingCard = Ui.card(this);
+        pendingCard.setBackground(Ui.box(this, Palette.mix(Ui.BACKGROUND, Ui.ACCENT, 0.14f),
+                Palette.mix(Ui.BACKGROUND, Ui.ACCENT, 0.6f)));
+        Ui.add(body, pendingCard, 12);
+        pendingTitle = Ui.title(this, "Restart required", 17);
+        pendingTitle.setTextColor(Ui.ACCENT);
+        pendingCard.addView(pendingTitle);
+        pendingText = Ui.label(this, PENDING_RESTART, 14, Ui.MUTED);
+        Ui.add(pendingCard, pendingText, 6);
+        rebootButton = Ui.button(this, "Restart device now", Ui.BUTTON_PRIMARY);
+        // The same card asks for the tweaks to be applied again when a restart cannot load them.
+        rebootButton.setOnClickListener(v -> perform(savedNotLoaded(status) ? "apply" : "reboot"));
+        Ui.add(pendingCard, rebootButton, 12);
+        Help.set(rebootButton, "Restart or apply again", "Restart device now restarts Android so the saved tweaks "
+                + "are loaded; close your game first, nothing is saved for you. When the card says the saved tweaks "
+                + "are not loaded, the button reads Apply selections instead: it writes the choices on the Tweaks "
+                + "page into the app's Magisk module again, and a restart then loads them.");
+        pendingCard.setVisibility(View.GONE);
+
+        LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(-1, -2);
+        captionParams.topMargin = dp(20);
+        captionParams.setMarginStart(dp(4));
+        body.addView(Ui.caption(this, "Current state"), captionParams);
+        tilesHint = Ui.label(this, "The state of each tweak appears here after the first check.", 13, Ui.MUTED);
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
+        hintParams.topMargin = dp(8);
+        hintParams.setMarginStart(dp(4));
+        body.addView(tilesHint, hintParams);
+        tileGrid = Ui.column(this);
+        Ui.add(body, tileGrid, 2);
+        int columns = contentWidth >= dp(430) ? 2 : 1;
+        LinearLayout line = null;
+        for (int index = 0; index < TILE_NAMES.length; index++) {
+            View tile = buildTile(index);
+            if (columns == 1) {
+                Ui.add(tileGrid, tile, 8);
+                continue;
+            }
+            if (index % 2 == 0) {
+                line = new LinearLayout(this);
+                Ui.add(tileGrid, line, 8);
+            }
+            LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0, -1, 1);
+            if (index % 2 == 1) tileParams.setMarginStart(dp(8));
+            line.addView(tile, tileParams);
+        }
+        return scrolling(body, PAGE_OVERVIEW);
+    }
+
+    /** The theme chooser: every theme shown in its own colours, two to a row. */
+    private void chooseTheme() {
+        LinearLayout body = dialogBody("Theme", "");
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFocusable(false);
+        LinearLayout grid = Ui.column(this);
+        scroll.addView(grid, new ScrollView.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, -2, 1);
+        scrollParams.topMargin = dp(12);
+        body.addView(scroll, scrollParams);
+        Button cancel = Ui.cancel(this, "Cancel");
+        LinearLayout actions = Ui.row(this);
+        actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        actions.addView(cancel, new LinearLayout.LayoutParams(-2, -2));
+        Ui.add(body, actions, 12);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        View current = null;
+        LinearLayout line = null;
+        for (int index = 0; index < Palette.ALL.length; index++) {
+            final Palette theme = Palette.ALL[index];
+            boolean chosen = theme == Ui.palette();
+            if (index % 2 == 0) {
+                line = Ui.row(this);
+                Ui.add(grid, line, index == 0 ? 0 : 8);
+            }
+            View entry = themeEntry(theme, chosen);
+            entry.setOnClickListener(v -> {
+                dialog.dismiss();
+                if (theme == Ui.palette()) return;
+                Sfx.play(Sfx.APPLY);
+                Ui.saveTheme(this, theme);
+                showThemeRow = true;
+                // What is known about the device stays valid, unless a check is running right now.
+                keepStatus = !busy && !routeChecking;
+                recreate(); // Every view is rebuilt in the new colours; selections are kept.
+            });
+            LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(0, -2, 1);
+            if (index % 2 == 1) entryParams.setMarginStart(dp(8));
+            line.addView(entry, entryParams);
+            if (chosen) current = entry;
+        }
+        if (Palette.ALL.length % 2 == 1 && line != null) {
+            LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, 1, 1);
+            gap.setMarginStart(dp(8));
+            line.addView(new View(this), gap);
+        }
+        present(dialog, 460);
+        // With a gamepad, start on the theme in use. The window gives focus to its first
+        // control while it opens, so this waits until that has happened.
+        final View start = current;
+        if (start != null) start.post(() -> { if (!start.isInTouchMode()) start.requestFocus(); });
+    }
+
+    /** One theme in the chooser, drawn in that theme's colours whatever theme is in use. */
+    private View themeEntry(Palette theme, boolean chosen) {
+        LinearLayout entry = Ui.row(this);
+        entry.setFocusable(true);
+        entry.setClickable(true);
+        entry.setDefaultFocusHighlightEnabled(false); // The box draws its own focus frame.
+        entry.setMinimumHeight(dp(52));
+        entry.setPadding(dp(12), dp(8), dp(15), dp(11));
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_focused},
+                new Ui.PixelBox(this, theme.surface, Ui.TEXT, 3, 3, true));
+        background.addState(new int[]{},
+                new Ui.PixelBox(this, theme.surface, chosen ? theme.accent : theme.stroke, 2, 3, true));
+        entry.setBackground(background);
+        View lamp = new View(this);
+        lamp.setBackgroundColor(theme.accent);
+        entry.addView(lamp, new LinearLayout.LayoutParams(dp(16), dp(16)));
+        TextView name = Ui.label(this, theme.name, 16, theme.text);
+        name.setTypeface(Ui.font(this, true));
+        name.setSingleLine(true);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(0, -2, 1);
+        nameParams.setMarginStart(dp(10));
+        entry.addView(name, nameParams);
+        if (chosen) entry.addView(Ui.label(this, "IN USE", 11, theme.accent), new LinearLayout.LayoutParams(-2, -2));
+        entry.setContentDescription(theme.name + " theme" + (chosen ? ", in use" : ""));
+        return entry;
+    }
+
+    private View buildTile(int index) {
+        LinearLayout tile = Ui.row(this);
+        tile.setPadding(dp(14), dp(11), dp(12), dp(11));
+        tile.setBackground(Ui.focusable(this, Ui.SURFACE, Ui.STROKE, 14));
+        tile.setMinimumHeight(dp(60));
+        tileDots[index] = Ui.dot(this, Ui.IDLE);
+        tile.addView(tileDots[index], new LinearLayout.LayoutParams(dp(9), dp(9)));
+        LinearLayout text = Ui.column(this);
+        text.addView(Ui.label(this, TILE_NAMES[index], 12, Ui.MUTED));
+        tileValues[index] = Ui.label(this, "Not checked", 14, Ui.TEXT);
+        text.addView(tileValues[index]);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, -2, 1);
+        textParams.setMarginStart(dp(12));
+        tile.addView(text, textParams);
+        final int target = index == TILE_SPEAKER_EQ ? PAGE_EQUALIZER : PAGE_TWEAKS;
+        tile.setOnClickListener(view -> {
+            Sfx.play(Sfx.SELECT);
+            if (view.isInTouchMode()) showPage(target);
+            else enterPage(target);
+        });
+        Help.set(tile, TILE_NAMES[index], TILE_HELP[index] + " A opens the page where it is set.");
+        tileViews[index] = tile;
+        return tile;
+    }
+
+    private View buildEqualizer() {
+        LinearLayout body = Ui.column(this);
+        systemEqPanel = new SystemEqPanel(this, root, (action, result) -> {
+            appendReport(action, result);
+            updateControls();
+            renderTiles();
+        });
+        systemEqPanel.setPresetHost(new SystemEqPanel.PresetHost() {
+            @Override public void askPresetName(String suggestion) {
+                askName("Save preset", "Saves what the faders show, with its preamp choice. "
+                        + "A preset of the same name is replaced.", suggestion, "Save",
+                        name -> systemEqPanel.saveCustom(name) ? null
+                                : Library.cleanName(name).isEmpty() ? "Enter a name."
+                                : "The list is full. Delete a preset first.");
+            }
+            @Override public void managePresets() { manageEqPresets(); }
+            @Override public void openEditor() { openEqEditor(); }
+            @Override public void toggleSample() {
+                // What the button says decides: a sample that is being closed reads "Play sample" again.
+                if (systemEqPanel.samplePlaying()) stopSample(""); else startSample();
+            }
+        });
+        systemEqPanel.setWorkingSync(this::showWorking);
+        // A change waits while a speaker path the app let go of is still closing.
+        systemEqPanel.setSettleWait(() -> Math.max(Sfx.settledAt(), TunePlayer.settledAt())
+                - android.os.SystemClock.uptimeMillis());
+        body.addView(systemEqPanel, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout overlay = Ui.card(this);
+        Ui.add(body, overlay, 12);
+        overlay.addView(Ui.caption(this, "Floating route status"));
+        Ui.add(overlay, Ui.label(this, "A small tile over games and players that shows which speaker path is in use "
+                + "(Primary, ULL1, ULL2 or Media), what kind of stream is playing and whether the EQ can reach it. "
+                + "It keeps itself up to date; drag it to move. It shows route support, not whether EQ is on.",
+                13, Ui.MUTED), 8);
+        LinearLayout buttons = Ui.row(this);
+        showOverlayButton = Ui.button(this, "Show overlay", Ui.BUTTON_TONAL);
+        showOverlayButton.setOnClickListener(v -> requestRouteOverlay());
+        buttons.addView(showOverlayButton, new LinearLayout.LayoutParams(0, -2, 1));
+        Button hideOverlayButton = Ui.button(this, "Hide overlay", Ui.BUTTON_QUIET);
+        hideOverlayButton.setOnClickListener(v -> {
+            overlayPermissionPending = false;
+            stopService(new Intent(this, RouteOverlayService.class));
+        });
+        LinearLayout.LayoutParams hideParams = new LinearLayout.LayoutParams(0, -2, 1);
+        hideParams.setMarginStart(dp(8));
+        buttons.addView(hideOverlayButton, hideParams);
+        Ui.add(overlay, buttons, 12);
+        Help.set(showOverlayButton, "Show overlay", "Puts a small tile over games and players that names the speaker "
+                + "path in use and says whether Speaker EQ can reach it. Android asks once for permission to draw "
+                + "over other apps. Drag the tile to move it; its corner button closes it.");
+        Help.set(hideOverlayButton, "Hide overlay", "Removes the floating tile and stops its checks.");
+        return scrolling(body, PAGE_EQUALIZER);
+    }
+
+    private View buildTweaks() {
+        LinearLayout body = Ui.column(this);
+        TextView intro = Ui.label(this, "Saved in the app's Magisk module. Everything on this page loads at the next "
+                + "restart, except the Ayaneo Equalizer card, which works as soon as you apply.", 13, Ui.MUTED);
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(-1, -2);
+        introParams.setMarginStart(dp(4));
+        introParams.setMarginEnd(dp(4));
+        body.addView(intro, introParams);
+
+        LinearLayout dynamics = Ui.card(this);
+        Ui.add(body, dynamics, 12);
+        dynamics.addView(Ui.caption(this, "Software expanders"));
+        Ui.add(dynamics, Ui.label(this, "Stops quiet sounds being pushed down. Applies to every app on that speaker path.",
+                13, Ui.MUTED), 6);
+        expanderLlDescription = Ui.label(this, "Recommended · Native Android games, RetroArch.", 13, Ui.MUTED);
+        expanderLlSwitch = option(dynamics, "Primary low latency", expanderLlDescription, 8);
+        Ui.addDivider(dynamics, 10);
+        expanderUllDescription = Ui.label(this, "Recommended · GameNative.", 13, Ui.MUTED);
+        expanderUllSwitch = option(dynamics, "Ultra-low latency / MMAP", expanderUllDescription, 0);
+        Ui.addDivider(dynamics, 10);
+        expanderMediaDescription = Ui.label(this, "Google Music, Poweramp. Paths depend on app audio settings.", 13, Ui.MUTED);
+        expanderMediaSwitch = option(dynamics, "Media / deep buffer / offload", expanderMediaDescription, 0);
+        String expanderHelp = "The factory tuning runs an expander on the speakers: it makes quiet sounds quieter "
+                + "still, so soft music and footsteps fade away. On switches that expander off for this path, for "
+                + "every app that uses it. Needs Apply and a restart.";
+        Help.set(expanderLlSwitch, "Primary low latency", expanderHelp + " This path carries native Android games "
+                + "and RetroArch.");
+        Help.set(expanderUllSwitch, "Ultra-low latency / MMAP", expanderHelp + " This path is used by apps that ask "
+                + "for the fastest output, such as GameNative.");
+        Help.set(expanderMediaSwitch, "Media paths", expanderHelp + " These paths carry music and video players.");
+
+        LinearLayout factory = Ui.card(this);
+        Ui.add(body, factory, 12);
+        factory.addView(Ui.caption(this, "Factory DSP · Experimental"));
+        ullBassBypassSwitch = option(factory, "Disable ULL bass cut",
+                Ui.label(this, "Removes the factory bass cut on both speakers for ultra-low-latency audio.", 13, Ui.MUTED), 8);
+        mediaGainOption = Ui.column(this);
+        Ui.addDivider(mediaGainOption, 10);
+        mediaGainDescription = Ui.label(this, mediaGainSummary(false), 13, Ui.MUTED);
+        mediaGainUnitySwitch = option(mediaGainOption, "Remove Media volume reduction", mediaGainDescription, 0);
+        factory.addView(mediaGainOption, new LinearLayout.LayoutParams(-1, -2));
+        factoryDspSelectionSummary = Ui.label(this, "", 12, Ui.ACCENT);
+        LinearLayout.LayoutParams summaryParams = new LinearLayout.LayoutParams(-1, -2);
+        summaryParams.topMargin = dp(8);
+        summaryParams.setMarginStart(dp(8));
+        factory.addView(factoryDspSelectionSummary, summaryParams);
+        Help.set(ullBassBypassSwitch, "Disable ULL bass cut", "The factory tuning removes bass on ultra-low-latency "
+                + "audio, on both speakers. On takes that cut away, so those apps sound as full as the others. "
+                + "Experimental. Needs Apply and a restart, also to switch it off again.");
+        Help.set(mediaGainUnitySwitch, "Remove Media volume reduction", mediaGainHelp(false));
+        ullBassBypassSwitch.setOnCheckedChangeListener((button, checked) -> updateControls());
+        mediaGainUnitySwitch.setOnCheckedChangeListener((button, checked) -> updateControls());
+
+        LinearLayout volume = Ui.card(this);
+        Ui.add(body, volume, 12);
+        volume.addView(Ui.caption(this, "Volume"));
+        volumeOptionDescription = Ui.label(this, "Recommended · Smoother volume steps at low levels.", 13, Ui.MUTED);
+        volumeSwitch = option(volume, "Fixed volume curve", volumeOptionDescription, 8);
+        volumeModeControl = new Segmented(this, "Recommended", "Custom");
+        volumeModeControl.setContentDescription("Volume curve mode");
+        Ui.add(volume, volumeModeControl, 12);
+        curvePreview = new VolumeCurveView(this);
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, dp(58));
+        previewParams.topMargin = dp(14);
+        previewParams.setMarginStart(dp(4));
+        previewParams.setMarginEnd(dp(4));
+        volume.addView(curvePreview, previewParams);
+        customCurveSummary = Ui.label(this, "", 12, Ui.MUTED);
+        LinearLayout.LayoutParams curveSummaryParams = new LinearLayout.LayoutParams(-1, -2);
+        curveSummaryParams.topMargin = dp(6);
+        curveSummaryParams.setMarginStart(dp(4));
+        volume.addView(customCurveSummary, curveSummaryParams);
+        editCurveButton = Ui.button(this, "Edit custom curve", Ui.BUTTON_TONAL);
+        editCurveButton.setOnClickListener(v -> editCustomCurve());
+        Ui.add(volume, editCurveButton, 12);
+        volumeModeControl.setListener(position -> {
+            volumeMode = position == 1 ? "custom" : "recommended";
+            updateControls();
+        });
+        Help.set(volumeSwitch, "Fixed volume curve", "Replaces the loudness of the fifteen speaker volume steps "
+                + "for music and games with a curve that rises evenly, so quiet levels are easier to set. "
+                + "Needs Apply and a restart.");
+        Help.set(volumeModeControl, "Volume curve mode", "Recommended is the curve tested for this device. "
+                + "Custom uses the levels you set with Edit custom curve.");
+        Help.set(editCurveButton, "Edit custom curve", "Opens fifteen sliders, one per volume step, and your saved "
+                + "curves. Android has one speaker curve for all apps and reads it at startup, so a curve cannot "
+                + "belong to one audio path.");
+
+        LinearLayout output = Ui.card(this);
+        Ui.add(body, output, 12);
+        output.addView(Ui.caption(this, "Output"));
+        precisionSwitch = option(output, "24-bit output",
+                Ui.label(this, "Experimental · Use 24-bit audio on the primary output.", 13, Ui.MUTED), 8);
+        Ui.addDivider(output, 10);
+        gateSwitch = option(output, "Disable speaker idle detector",
+                Ui.label(this, "Turns off the detector that mutes the speakers when it decides audio is idle.", 13, Ui.MUTED), 0);
+        Help.set(precisionSwitch, "24-bit output", "Runs the primary speaker output with 24-bit samples instead of "
+                + "16. Volume and gain stay as they are. Experimental: it is known to switch on, not known to "
+                + "change what you hear. Needs Apply and a restart; Diagnostics can verify it during playback.");
+        Help.set(gateSwitch, "Disable speaker idle detector", "Switches off the idle detection in the speaker's "
+                + "mixer routes, which mutes the output when it decides nothing is playing. The amplifier's own "
+                + "noise gate is a separate thing and stays. Needs Apply and a restart.");
+
+        LinearLayout aya = Ui.card(this);
+        Ui.add(body, aya, 12);
+        aya.addView(Ui.caption(this, "Ayaneo Equalizer"));
+        eqModeControl = new Segmented(this, "Disable AYA EQ", "Use AYA Settings");
+        eqModeControl.setSelection(1);
+        eqModeControl.setContentDescription("AYA equalizer mode");
+        Ui.add(aya, eqModeControl, 10);
+        eqModeDescription = Ui.label(this, "Fix startup behavior and let AYA Settings control EQ.", 13, Ui.MUTED);
+        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(-1, -2);
+        modeParams.topMargin = dp(8);
+        modeParams.setMarginStart(dp(4));
+        aya.addView(eqModeDescription, modeParams);
+        eqModeControl.setListener(position -> eqModeDescription.setText(position == 0
+                ? "Recommended · Disable when applied and once per boot. Needed for Speaker EQ."
+                : "Fix startup behavior and let AYA Settings control EQ."));
+        Ui.addDivider(aya, 10);
+        eqPeriodicSwitch = option(aya, "Check EQ periodically",
+                Ui.label(this, "Optional · Recheck your choice every 15 seconds.", 13, Ui.MUTED), 0);
+        Help.set(eqModeControl, "Ayaneo Equalizer", "AYANEO's own equaliser can switch itself on at startup whatever "
+                + "you chose. Disable AYA EQ turns it off when you apply and once at every start; the app's Speaker "
+                + "EQ needs that. Use AYA Settings repairs the startup behaviour and leaves the choice to AYANEO's "
+                + "settings. Works as soon as you apply, without a restart.");
+        Help.set(eqPeriodicSwitch, "Check EQ periodically", "Looks every 15 seconds whether the Ayaneo Equalizer "
+                + "still matches your choice and corrects it. Only needed if something keeps changing it.");
+
+        LinearLayout recovery = Ui.card(this);
+        Ui.add(body, recovery, 12);
+        recovery.addView(Ui.caption(this, "Recovery"));
+        Ui.add(recovery, Ui.label(this, "Puts back the original configuration this app saved before its first change, "
+                + "and switches Speaker EQ off. A restart may be needed.", 13, Ui.MUTED), 6);
+        restoreButton = Ui.button(this, "Restore original settings", Ui.BUTTON_DANGER);
+        restoreButton.setOnClickListener(v -> perform("restore"));
+        Ui.add(recovery, restoreButton, 12);
+        Help.set(restoreButton, "Restore original settings", "Switches the app's Magisk module off, puts back the "
+                + "Ayaneo Equalizer values saved before the first change and turns Speaker EQ off. After a restart "
+                + "the audio is as the firmware shipped it.");
+
+        // The Apply action stays in reach however far the options are scrolled.
+        LinearLayout holder = Ui.column(this);
+        holder.addView(scrolling(body, PAGE_TWEAKS), new LinearLayout.LayoutParams(-1, 0, 1));
+        // The options stop above the bar with the gap that separates the cards, and never slide under it.
+        body.setPadding(dp(16), dp(16), dp(16), 0);
+        FrameLayout dock = new FrameLayout(this);
+        dock.setPadding(dp(16), dp(12), dp(16), dp(12));
+        LinearLayout actions = Ui.row(this);
+        // The same box as the cards, shadow included, so its edges line up with theirs.
+        actions.setBackground(new Ui.PixelBox(this, Ui.SURFACE, Ui.STROKE, 2, 4, false));
+        actions.setPadding(dp(16), dp(10), dp(14), dp(14));
+        applyNote = Ui.label(this, "Apply saves your choices. A restart loads them.", 12, Ui.MUTED);
+        actions.addView(applyNote, new LinearLayout.LayoutParams(0, -2, 1));
+        applyButton = Ui.button(this, "Apply selections", Ui.BUTTON_PRIMARY);
+        applyButton.setOnClickListener(v -> perform("apply"));
+        Help.set(applyButton, "Apply selections", "Saves every choice on this page in the app's Magisk module. "
+                + "The Ayaneo Equalizer choice works at once; everything else is loaded when Android next starts, "
+                + "and the app then offers to restart.");
+        LinearLayout.LayoutParams applyParams = new LinearLayout.LayoutParams(-2, -2);
+        applyParams.setMarginStart(dp(12));
+        actions.addView(applyButton, applyParams);
+        // As wide as the cards above it, which sit inside the page's own side padding.
+        dock.addView(actions, new FrameLayout.LayoutParams(contentWidth - dp(32), -2, Gravity.CENTER_HORIZONTAL));
+        holder.addView(dock, new LinearLayout.LayoutParams(-1, -2));
+        return holder;
+    }
+
+    private View buildDiagnostics() {
+        LinearLayout body = Ui.column(this);
+        LinearLayout route = Ui.card(this);
+        body.addView(route, new LinearLayout.LayoutParams(-1, -2));
+        route.addView(Ui.caption(this, "Playback checks"));
+        Ui.add(route, Ui.label(this, "Start a game or music first. Route shows which speaker path the sound is taking, "
+                + "its format and whether Speaker EQ reaches it. Tweaks confirms 24-bit output, the idle detector "
+                + "and the volume curve while that sound plays.", 13, Ui.MUTED), 6);
+        LinearLayout checkButtons = Ui.row(this);
+        // The app's own blips would be found as playback, so these two buttons stay silent.
+        routeButton = Ui.sound(Ui.button(this, "Check route", Ui.BUTTON_TONAL), Sfx.NONE);
+        routeButton.setOnClickListener(v -> checkRoute());
+        checkButtons.addView(routeButton, new LinearLayout.LayoutParams(0, -2, 1));
+        verifyButton = Ui.sound(Ui.button(this, "Verify tweaks", Ui.BUTTON_TONAL), Sfx.NONE);
+        verifyButton.setOnClickListener(v -> perform("verify"));
+        LinearLayout.LayoutParams verifyParams = new LinearLayout.LayoutParams(0, -2, 1);
+        verifyParams.setMarginStart(dp(8));
+        checkButtons.addView(verifyButton, verifyParams);
+        Ui.add(route, checkButtons, 12);
+        Help.set(routeButton, "Check route", "Looks once at the sound that is playing right now and names the speaker "
+                + "path it uses (Primary, ULL or Media), the stream's format and whether Speaker EQ can reach it. "
+                + "Use it to learn which path a game uses. It reads only, and waits a few seconds for the app's "
+                + "own sounds to end so it does not find those.");
+        Help.set(verifyButton, "Verify tweaks", "Checks, while your sound plays, that the tweaks from the Tweaks page "
+                + "are really in effect: the 24-bit output format, the idle detector and the volume curve. "
+                + "It reads only. The results also appear on the Overview page.");
+        Ui.addDivider(route, 12);
+        route.addView(Ui.caption(this, "Route"));
+        routeTitle = Ui.title(this, "Not checked", 17);
+        Ui.add(route, routeTitle, 6);
+        routeDetail = Ui.label(this, "", 13, Ui.MUTED);
+        routeDetail.setVisibility(View.GONE);
+        Ui.add(route, routeDetail, 4);
+        LinearLayout.LayoutParams tweaksCaption = new LinearLayout.LayoutParams(-1, -2);
+        tweaksCaption.topMargin = dp(12);
+        route.addView(Ui.caption(this, "Tweaks"), tweaksCaption);
+        verifyDetail = Ui.label(this, "Not verified in this session.", 13, Ui.MUTED);
+        Ui.add(route, verifyDetail, 6);
+
+        LinearLayout system = Ui.card(this);
+        Ui.add(body, system, 12);
+        system.addView(Ui.caption(this, "System"));
+        facts = Ui.column(this);
+        Ui.add(system, facts, 4);
+
+        LinearLayout reports = Ui.card(this);
+        Ui.add(body, reports, 12);
+        reports.addView(Ui.caption(this, "Reports"));
+        Ui.add(reports, Ui.label(this, "Everything the root backend reported in this session.", 13, Ui.MUTED), 6);
+        LinearLayout logButtons = Ui.row(this);
+        diagnosticsButton = Ui.button(this, "Show log", Ui.BUTTON_TONAL);
+        diagnosticsButton.setOnClickListener(v -> {
+            diagnosticsVisible = !diagnosticsVisible;
+            diagnosticText.setVisibility(diagnosticsVisible ? View.VISIBLE : View.GONE);
+            diagnosticsButton.setText(diagnosticsVisible ? "Hide log" : "Show log");
+        });
+        Help.set(diagnosticsButton, "Show log", "Shows everything the root backend reported since the app was opened, "
+                + "word for word.");
+        logButtons.addView(diagnosticsButton, new LinearLayout.LayoutParams(0, -2, 1));
+        copyButton = Ui.button(this, "Copy", Ui.BUTTON_TONAL);
+        copyButton.setOnClickListener(v -> copyReport());
+        Help.set(copyButton, "Copy", "Copies this session's log to the clipboard.");
+        LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(0, -2, 1);
+        copyParams.setMarginStart(dp(8));
+        logButtons.addView(copyButton, copyParams);
+        exportButton = Ui.button(this, "Save…", Ui.BUTTON_TONAL);
+        exportButton.setContentDescription("Save diagnostic report");
+        exportButton.setOnClickListener(v -> exportReport());
+        Help.set(exportButton, "Save log", "Saves this session's log as a text file where you choose.");
+        LinearLayout.LayoutParams exportParams = new LinearLayout.LayoutParams(0, -2, 1);
+        exportParams.setMarginStart(dp(8));
+        logButtons.addView(exportButton, exportParams);
+        Ui.add(reports, logButtons, 12);
+        diagnosticText = Ui.mono(this, "", 11, Ui.MUTED);
+        diagnosticText.setTextIsSelectable(true);
+        diagnosticText.setPadding(dp(12), dp(10), dp(12), dp(10));
+        diagnosticText.setBackground(Ui.box(this, Ui.WELL, Ui.STROKE));
+        diagnosticText.setVisibility(View.GONE);
+        Ui.add(reports, diagnosticText, 10);
+        Ui.addDivider(reports, 12);
+        Ui.add(reports, Ui.label(this, "For firmware that is not supported yet, or to report a problem: collects the "
+                + "audio configuration, the audio libraries Speaker EQ depends on, the GameWindow APK, the state of "
+                + "this app and this session's log into a ZIP you can share for review.", 13, Ui.MUTED), 0);
+        compatibilityButton = Ui.button(this, "Export compatibility report", Ui.BUTTON_TONAL);
+        compatibilityButton.setOnClickListener(v -> collectCompatibilityReport());
+        Ui.add(reports, compatibilityButton, 12);
+        Help.set(compatibilityButton, "Export compatibility report", "Collects what is needed to add support for a "
+                + "firmware or to look into a problem: the audio configuration files, the four audio libraries "
+                + "Speaker EQ depends on, the GameWindow APK, the audio service's own state, this app's settings, "
+                + "your saved presets and this session's log. It changes nothing, holds no recorded sound or "
+                + "account data, and is only saved where you choose.");
+        TextView about = Ui.label(this, APP_NAME + " " + versionName
+                + " · for Pocket DMG and Pocket EVO with Magisk root.", 12, Ui.FAINT);
+        LinearLayout.LayoutParams aboutParams = new LinearLayout.LayoutParams(-1, -2);
+        aboutParams.topMargin = dp(18);
+        aboutParams.setMarginStart(dp(4));
+        body.addView(about, aboutParams);
+        return scrolling(body, PAGE_DIAGNOSTICS);
+    }
+
+    // ------------------------------------------------------------ settings
+
+    /** A switch on the Settings page that takes effect at once. */
+    private Switch setting(LinearLayout parent, String label, String description, boolean value, int topDp,
+                           java.util.function.Consumer<Boolean> changed) {
+        Switch toggle = option(parent, label, Ui.label(this, description, 13, Ui.MUTED), topDp);
+        toggle.setChecked(value);
+        toggle.setOnCheckedChangeListener((button, checked) -> {
+            changed.accept(checked);
+            Options.save(this);
+        });
+        return toggle;
+    }
+
+    private void control(LinearLayout parent, String key, String meaning) {
+        LinearLayout line = new LinearLayout(this);
+        TextView name = Ui.label(this, key, 13, Ui.ACCENT);
+        name.setTypeface(Ui.font(this, true));
+        line.addView(name, new LinearLayout.LayoutParams(dp(74), -2));
+        line.addView(Ui.label(this, meaning, 13, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1));
+        Ui.add(parent, line, 8);
+    }
+
+    private View buildSettings() {
+        LinearLayout body = Ui.column(this);
+        LinearLayout look = Ui.card(this);
+        body.addView(look, new LinearLayout.LayoutParams(-1, -2));
+        look.addView(Ui.caption(this, "Theme"));
+        themeButton = Ui.button(this, Ui.palette().name, Ui.BUTTON_TONAL);
+        // A sample of the theme's colour next to its name.
+        GradientDrawable sample = new GradientDrawable();
+        sample.setColor(Ui.ACCENT);
+        sample.setStroke(dp(2), Ui.BACKGROUND);
+        sample.setSize(dp(16), dp(16));
+        themeButton.setCompoundDrawablesRelativeWithIntrinsicBounds(sample, null, null, null);
+        themeButton.setCompoundDrawablePadding(dp(10));
+        themeButton.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        themeButton.setContentDescription("Theme: " + Ui.palette().name + ". Choose another");
+        themeButton.setOnClickListener(v -> chooseTheme());
+        Ui.add(look, themeButton, 8);
+        Help.set(themeButton, "Theme", "Chooses the colours of the whole app. It changes the look only: no audio "
+                + "setting is touched and the device is not checked again.");
+        if (showThemeRow) {
+            // After a change of theme, come back to the button with a gamepad.
+            showThemeRow = false;
+            themeButton.post(() -> { if (!themeButton.isInTouchMode()) themeButton.requestFocus(); });
+        }
+
+        LinearLayout pad = Ui.card(this);
+        Ui.add(body, pad, 12);
+        pad.addView(Ui.caption(this, "Controller"));
+        Switch sounds = setting(pad, "Navigation sounds", "Blips for moving, sliders, apply and cancel. "
+                + "They follow the media volume.", Options.sounds, 8, value -> {
+                    Options.sounds = value;
+                    if (value) Sfx.start(this); else Sfx.stop();
+                });
+        Help.set(sounds, "Navigation sounds", "Plays a short sound when you move with the D-pad, change a slider, "
+                + "apply or cancel, at the media volume. While they are on, the app keeps the speaker's Primary "
+                + "path open with silence for as long as it is on screen, so its sounds do not make that path start "
+                + "and stop, which the Speaker EQ cannot work through. The floating tile shows that path while "
+                + "this app is open. The route check lets it close first, and so does a Media sample.");
+        Ui.addDivider(pad, 10);
+        Switch hints = setting(pad, "Explain with Y", "Y opens a short explanation of the control in focus.",
+                Options.hints, 0, value -> Options.hints = value);
+        Help.set(hints, "Explain with Y", "With this on, pressing Y on a control opens a window like this one that "
+                + "says what the control does and when it takes effect. Off makes Y do nothing.");
+        Ui.addDivider(pad, 10);
+        Switch free = setting(pad, "Free navigation", "Off: the D-pad stays inside the page, A opens a page and B "
+                + "goes back to the menu. On: left and right also cross between the menu and the page.",
+                Options.freeNavigation, 0, value -> Options.freeNavigation = value);
+        Help.set(free, "Free navigation", "Off keeps the menu and the page apart: the D-pad never leaves the area "
+                + "you are in, A on the menu opens a page at its top and B returns to the menu. On also lets left "
+                + "and right move between the two. B and the shoulder buttons work the same either way.");
+
+        LinearLayout controls = Ui.card(this);
+        Ui.add(body, controls, 12);
+        controls.addView(Ui.caption(this, "Controls"));
+        control(controls, "D-PAD", "Move between controls. Left and right stay in their row.");
+        control(controls, "A", "Open a page from the menu, press a button, flip a switch, pick up or put down a slider.");
+        control(controls, "B", "Back to the menu, put down a slider, close a window. From the menu: leave the app, after asking.");
+        control(controls, "Y", "Explain the control in focus.");
+        control(controls, "L1 · R1", "Previous and next page, from anywhere.");
+        control(controls, "SLIDERS", "A picks one up, then left and right change it. EQ faders use up and down.");
+        Ui.add(controls, Ui.label(this, "The same in both controller modes, AYANEO and Xbox.", 12, Ui.FAINT), 10);
+        // The card is a stop for the D-pad, so focus never stays behind on a switch that has scrolled out of view.
+        StateListDrawable controlsFrame = new StateListDrawable();
+        controlsFrame.addState(new int[]{android.R.attr.state_focused}, new Ui.PixelBox(this, Ui.SURFACE, Ui.ACCENT, 2, 4, false));
+        controlsFrame.addState(new int[]{}, new Ui.PixelBox(this, Ui.SURFACE, Ui.STROKE, 2, 4, false));
+        int left = controls.getPaddingLeft(), top = controls.getPaddingTop();
+        int right = controls.getPaddingRight(), bottom = controls.getPaddingBottom();
+        controls.setBackground(controlsFrame);
+        controls.setPadding(left, top, right, bottom);
+        controls.setFocusable(true);
+        controls.setContentDescription("Controls: D-pad moves, A selects, B goes back, Y explains, L1 and R1 change page");
+        Help.set(controls, "Controls", "What each button does in this app. Sliders are picked up with A first, so the "
+                + "D-pad can pass over them without changing anything.");
+
+        LinearLayout share = Ui.card(this);
+        Ui.add(body, share, 12);
+        share.addView(Ui.caption(this, "Share presets"));
+        Ui.add(share, Ui.label(this, "Your own EQ presets and volume curves as a small text file, to keep or to "
+                + "give to someone else. Export asks which ones. Importing adds to your lists and replaces nothing.",
+                13, Ui.MUTED), 6);
+        LinearLayout shareButtons = Ui.row(this);
+        Button exportPresets = Ui.button(this, "Export…", Ui.BUTTON_TONAL);
+        exportPresets.setContentDescription("Export presets and volume curves you choose");
+        exportPresets.setOnClickListener(v -> exportPresets());
+        shareButtons.addView(exportPresets, new LinearLayout.LayoutParams(0, -2, 1));
+        Button importPresets = Ui.button(this, "Import…", Ui.BUTTON_TONAL);
+        importPresets.setContentDescription("Import presets and volume curves from a file");
+        importPresets.setOnClickListener(v -> importPresets());
+        LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(0, -2, 1);
+        importParams.setMarginStart(dp(8));
+        shareButtons.addView(importPresets, importParams);
+        Ui.add(share, shareButtons, 12);
+        Help.set(exportPresets, "Export presets", "Shows your named EQ presets and volume curves, lets you pick "
+                + "one or several, and writes those to a text file where you choose. The built-in presets are not "
+                + "included; every copy of the app has them.");
+        Help.set(importPresets, "Import presets", "Reads a file made with Export and adds its EQ presets and volume "
+                + "curves to yours. A setting you already have is skipped, and a name that is taken gets a number. "
+                + "Importing changes no sound: a preset only takes effect when you choose it.");
+
+        TextView about = Ui.label(this, APP_NAME + (versionName.isEmpty() ? "" : " " + versionName), 12, Ui.FAINT);
+        LinearLayout.LayoutParams aboutParams = new LinearLayout.LayoutParams(-1, -2);
+        aboutParams.topMargin = dp(18);
+        aboutParams.setMarginStart(dp(4));
+        body.addView(about, aboutParams);
+        return scrolling(body, PAGE_SETTINGS);
+    }
+
+    private Switch option(LinearLayout parent, String label, TextView description, int topDp) {
+        Switch toggle = Ui.toggle(this, label);
+        Ui.add(parent, toggle, topDp);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMarginStart(dp(8));
+        params.setMarginEnd(dp(72));
+        parent.addView(description, params);
+        return toggle;
+    }
+
+    // ------------------------------------------------------- overview tiles
+
+    private static int levelOf(String state) {
+        switch (state) {
+            case "pending":
+            case "format_mismatch": return LEVEL_ATTENTION;
+            case "configured":
+            case "fixed_verified":
+            case "custom_configured":
+            case "custom_verified":
+            case "firmware_fixed":
+            case "firmware_fixed_verified":
+            case "configured_off":
+            case "off_clock_verified":
+            case "verified_pcm24": return LEVEL_ACTIVE;
+            default: return LEVEL_NEUTRAL;
+        }
+    }
+
+    private void setTile(int index, String text, int level) {
+        // A restart is not what a tweak waits for when the module no longer holds the saved choices.
+        if (savedNotLoaded(status)) {
+            text = text.replace("Waiting for restart", "Saved, not loaded").replace(" · Restart required", " · Not loaded");
+        }
+        tileValues[index].setText(text);
+        Ui.tintDot(tileDots[index], level == LEVEL_ATTENTION ? Ui.WARNING : level == LEVEL_ACTIVE ? Ui.ACCENT : Ui.IDLE);
+        tileViews[index].setContentDescription(TILE_NAMES[index] + ": " + text);
+    }
+
+    private void renderTiles() {
+        if (tileGrid == null) return;
+        boolean known = status.containsKey("root");
+        tilesHint.setVisibility(known ? View.GONE : View.VISIBLE);
+        tileGrid.setVisibility(known ? View.VISIBLE : View.GONE);
+        if (systemEqPanel != null) {
+            int eqLevel = systemEqPanel.stateLevel();
+            setTile(TILE_SPEAKER_EQ, systemEqPanel.stateText(), eqLevel == SystemEqPanel.LEVEL_ATTENTION
+                    ? LEVEL_ATTENTION : eqLevel == SystemEqPanel.LEVEL_ON ? LEVEL_ACTIVE : LEVEL_NEUTRAL);
+        }
+        if (!known) return;
+        setTile(TILE_AYA_EQ, eqDescription(value("eq_state", "unknown")), LEVEL_NEUTRAL);
+        String volume = value("volume_state", "unknown");
+        setTile(TILE_VOLUME, volumeDescription(volume), levelOf(volume));
+        String precision = value("precision_state", "unknown");
+        setTile(TILE_PRECISION, precisionDescription(precision), levelOf(precision));
+        String primary = value("expander_ll_state", value("expander_state", "unknown"));
+        setTile(TILE_EXPANDER_LL, expanderDescription(primary), levelOf(primary));
+        String mmap = value("expander_ull_state", "unknown");
+        setTile(TILE_EXPANDER_ULL, expanderDescription(mmap), levelOf(mmap));
+        String media = value("expander_media_state", "unknown");
+        setTile(TILE_EXPANDER_MEDIA, expanderDescription(media), levelOf(media));
+        String gate = value("gate_state", "unknown");
+        setTile(TILE_GATE, gateDescription(gate), levelOf(gate));
+        String bass = value("ull_bass_bypass_state", "unknown");
+        setTile(TILE_ULL_BASS, factoryDspDescription(bass, "1".equals(status.get("ull_bass_bypass_requested")), "bypass"),
+                levelOf(bass));
+        boolean mediaGain = mediaGainUnitySupported(status);
+        tileViews[TILE_MEDIA_GAIN].setVisibility(mediaGain ? View.VISIBLE : View.INVISIBLE);
+        if (mediaGain) {
+            String gain = value("media_gain_unity_state", "unknown");
+            setTile(TILE_MEDIA_GAIN, factoryDspDescription(gain,
+                    "1".equals(status.get("media_gain_unity_requested")), "0 dB"), levelOf(gain));
+        }
+    }
+
+    // ---------------------------------------------------------- diagnostics
+
+    private void fact(String name, String text, int color) {
+        LinearLayout line = new LinearLayout(this);
+        line.addView(Ui.label(this, name, 13, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 2));
+        TextView shown = Ui.label(this, text, 13, color);
+        line.addView(shown, new LinearLayout.LayoutParams(0, -2, 3));
+        Ui.add(facts, line, 8);
+    }
+
+    private static String readable(String raw) {
+        if (raw == null || raw.isEmpty()) return "Not checked";
+        String spaced = raw.replace('_', ' ');
+        return Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+    }
+
+    /** A plain summary of what the app knows, so a screenshot is enough for a bug report. */
+    private void renderFacts() {
+        if (facts == null) return;
+        facts.removeAllViews();
+        fact("App", APP_NAME + (versionName.isEmpty() ? "" : " " + versionName), Ui.TEXT);
+        boolean known = status.containsKey("root");
+        String firmware = value("firmware", "");
+        fact("Device", known ? value("device_label", "Not recognised") : "Not checked", Ui.TEXT);
+        fact("Firmware", firmware.isEmpty() ? "Not checked" : firmware
+                + (value("firmware_profile", "").isEmpty() ? "" : " · profile " + status.get("firmware_profile"))
+                + ("1".equals(status.get("firmware_testing")) ? " · testing" : ""), Ui.TEXT);
+        fact("Supported", !known ? "Not checked" : "1".equals(status.get("supported")) ? "Yes"
+                : "No" + (value("support_reason", "").isEmpty() ? "" : " · " + status.get("support_reason")),
+                known && !"1".equals(status.get("supported")) ? Ui.ACCENT : Ui.TEXT);
+        fact("Root", !known ? "Not checked" : "1".equals(status.get("root")) ? "Granted" : "Not granted",
+                known && !"1".equals(status.get("root")) ? Ui.ACCENT : Ui.TEXT);
+        fact("Magisk", !known ? "Not checked" : "1".equals(status.get("magisk")) ? "Found" : "Not found",
+                known && !"1".equals(status.get("magisk")) ? Ui.ACCENT : Ui.TEXT);
+        fact("Audio module", readable(status.get("module")), Ui.TEXT);
+        fact("Restart needed", !known ? "Not checked" : savedNotLoaded(status) ? "Apply selections first"
+                : "1".equals(status.get("reboot_required")) ? "Yes" : "No",
+                "1".equals(status.get("reboot_required")) ? Ui.ACCENT : Ui.TEXT);
+        fact("Ayaneo Equalizer", known ? eqDescription(value("eq_state", "unknown")) : "Not checked", Ui.TEXT);
+        if (systemEqPanel != null) {
+            fact("Speaker EQ", systemEqPanel.stateText(),
+                    systemEqPanel.stateLevel() == SystemEqPanel.LEVEL_ATTENTION ? Ui.ACCENT : Ui.TEXT);
+        }
+        SharedPreferences eq = getSharedPreferences(EqPrefs.FILE, 0);
+        String outcome = eq.getString(EqPrefs.LAST_OUTCOME, "");
+        long time = eq.getLong(EqPrefs.LAST_TIME, 0);
+        String restore = !eq.getBoolean(EqPrefs.RESTORE_ON_BOOT, true) ? "Switched off in Equalizer"
+                : outcome.isEmpty() || time <= 0 ? "No restart restore has run yet"
+                : EqPrefs.describeBootRestore(outcome) + " · "
+                + new SimpleDateFormat("d MMM HH:mm", Locale.UK).format(new Date(time))
+                + " · " + eq.getInt(EqPrefs.LAST_ATTEMPTS, 0) + (eq.getInt(EqPrefs.LAST_ATTEMPTS, 0) == 1 ? " attempt" : " attempts");
+        fact("EQ after restart", restore, EqPrefs.bootRestoreNeedsAttention(outcome)
+                && eq.getBoolean(EqPrefs.RESTORE_ON_BOOT, true) ? Ui.ACCENT : Ui.TEXT);
+    }
+
+    /**
+     * Runs on a worker thread before a playback check. The app's own sounds are playback too,
+     * so they are held back and the last one is given time to leave the speaker output.
+     */
+    private static void awaitQuiet() {
+        Sfx.mute(true);
+        // A sample that was stopped for this check is closed a moment later; wait for that first.
+        for (int tries = 0; tries < 40 && TunePlayer.playing(); tries++) pause(250);
+        long wait = Math.max(Sfx.quietAt(), TunePlayer.quietAt()) - android.os.SystemClock.uptimeMillis();
+        if (wait > 0) pause(Math.min(wait, 5000));
+    }
+
+    private static void pause(long milliseconds) {
+        try {
+            Thread.sleep(milliseconds);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static boolean audioBusy(RootClient.Result result) {
+        return "1".equals(parseStatus(result.output).get("operation_busy"));
+    }
+
+    /**
+     * One read-only look at the speaker path in use right now. It takes its turn after any other
+     * check, and tries again by itself when the audio backend is busy for a moment, so one check
+     * never locks out the next.
+     */
+    private void checkRoute() {
+        if (routeChecking) return;
+        routeChecking = true;
+        stopSample("Stopped for the route check.");
+        routeTitle.setText("Checking speaker route…");
+        routeTitle.setTextColor(Ui.TEXT);
+        routeDetail.setText(Math.max(Sfx.quietAt(), TunePlayer.quietAt()) > android.os.SystemClock.uptimeMillis()
+                ? "Waiting a few seconds for the app's own sounds to end, so they are not found as playback."
+                : "Allow root access in Magisk if prompted.");
+        routeDetail.setVisibility(View.VISIBLE);
+        updateControls();
+        worker.execute(() -> {
+            awaitQuiet();
+            RootClient.Result attempt = root.inspectRoute();
+            for (int again = 0; again < 4 && audioBusy(attempt); again++) {
+                pause(1500);
+                attempt = root.inspectRoute();
+            }
+            final RootClient.Result result = attempt;
+            final RouteOverlayStatus found = RouteOverlayStatus.parse(result.exitCode, result.output, result.timedOut);
+            runOnUiThread(() -> {
+                Sfx.mute(false);
+                if (isFinishing() || isDestroyed()) return;
+                routeChecking = false;
+                appendReport("route_check", result);
+                if (found.state == RouteOverlayStatus.State.BUSY) {
+                    routeTitle.setText("Audio is busy");
+                    routeTitle.setTextColor(Ui.ACCENT);
+                    routeDetail.setText("Another audio operation was still running after several tries. "
+                            + "Check the route again in a moment.");
+                } else {
+                    routeTitle.setText(found.title);
+                    // The theme's own colour when Speaker EQ reaches the path; the wording says the rest.
+                    routeTitle.setTextColor(found.state == RouteOverlayStatus.State.SUPPORTED ? Ui.ACCENT : Ui.TEXT);
+                    routeDetail.setText(found.detail.replace("Tap to retry", "Check again to retry")
+                            .replace("tap to retry", "check again to retry"));
+                }
+                routeDetail.setVisibility(routeDetail.getText().length() == 0 ? View.GONE : View.VISIBLE);
+                updateControls();
+            });
+        });
+    }
+
+    /** What "Verify tweaks" found, in plain words, for the Diagnostics page. */
+    private String verifySummaryOf(RootClient.Result result, Map<String, String> parsed) {
+        if (result.timedOut) return "The check took too long. Verify again.";
+        if ("1".equals(parsed.get("operation_busy"))) {
+            return "Another audio operation was still running after several tries. Verify again in a moment.";
+        }
+        if (result.exitCode != 0 || !"1".equals(parsed.get("success"))) {
+            return "The check did not complete. " + parsed.getOrDefault("error", "Show the log for the details.");
+        }
+        String gate = value("gate_state", "unknown");
+        return "24-bit output: " + precisionDescription(value("precision_state", "unknown"))
+                + "\nIdle detector: " + gateDescription(gate)
+                + "\nVolume curve: " + volumeDescription(value("volume_state", "unknown"))
+                + "\nChecked at " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date()) + "."
+                + ("idle".equals(gate) ? "\nNo speaker playback was found. Start a game or music and verify again." : "");
+    }
+
+    private void copyReport() {
+        if (report.isEmpty()) return;
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) return;
+        try {
+            clipboard.setPrimaryClip(ClipData.newPlainText(APP_NAME + " diagnostics", report));
+            // From Android 13 the system shows its own confirmation of a copy.
+            if (Build.VERSION.SDK_INT < 33) notice("Diagnostic log copied.");
+        } catch (RuntimeException tooLarge) {
+            notice("The log is too large to copy. Use Save instead.");
+        }
+    }
+
+    // ------------------------------------------------------- volume curve
+
+    private String recommendedVolumeCurve() {
+        return "evo".equals(status.get("device_profile"))
+                ? "-56,-52,-48,-44,-40,-36,-32,-28,-24,-20,-16,-12,-8,-4,0"
+                : "-53.26,-46.63,-40,-36.55,-32.53,-28.5,-25.05,-21.03,-17,-14.45,-11.48,-8.5,-5.95,-2.98,0";
+    }
+
+    /** Quarter-decibel units shown without trailing zeros, as the backend accepts them. */
+    static String quarterDb(int quarters) {
+        if (quarters == 0) return "0";
+        String text = String.format(Locale.US, "%.2f", quarters / 4.0);
+        while (text.endsWith("0")) text = text.substring(0, text.length() - 1);
+        return text.endsWith(".") ? text.substring(0, text.length() - 1) : text;
+    }
+
+    /**
+     * Fifteen sliders, one per volume step. A level that is not moved keeps the
+     * exact text it had; a moved level snaps to 0.25 dB and stays between its
+     * neighbours, so the curve always rises.
+     */
+    private void editCustomCurve() {
+        if (busy) return;
+        final int steps = 15;
+        final int floor = -96 * 4;
+        final int[] quarters = new int[steps];
+        final String[] exact = new String[steps];
+        final SeekBar[] bars = new SeekBar[steps];
+        final TextView[] shown = new TextView[steps];
+        final boolean[] filling = {false};
+        final Runnable[] mark = {null};
+        final VolumeCurveView preview = new VolumeCurveView(this);
+        final Runnable redraw = () -> {
+            float[] levels = new float[steps];
+            for (int index = 0; index < steps; index++) {
+                levels[index] = quarters[index] / 4f;
+                shown[index].setText((exact[index] != null ? exact[index].replace('-', '−')
+                        : quarterDb(quarters[index]).replace('-', '−')) + " dB");
+            }
+            preview.setLevels(levels);
+            if (mark[0] != null) mark[0].run();
+        };
+        final java.util.function.Consumer<String> fill = curve -> {
+            String[] levels = curve.split(",", -1);
+            filling[0] = true;
+            for (int index = 0; index < steps; index++) {
+                exact[index] = levels[index];
+                quarters[index] = Math.max(floor, Math.min(0, Math.round(Float.parseFloat(levels[index]) * 4)));
+                bars[index].setProgress(quarters[index] - floor);
+            }
+            filling[0] = false;
+            redraw.run();
+        };
+
+        LinearLayout body = dialogBody("Custom volume curve", "Level of each volume step. Each step must be "
+                + "louder than the one before. Gamepad: A picks up a slider, then ← →.");
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, dp(48));
+        previewParams.topMargin = dp(10);
+        body.addView(preview, previewParams);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFocusable(false); // Focus belongs on the rows, never on the list that holds them.
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(16));
+        LinearLayout rows = Ui.column(this);
+        scroll.addView(rows, new ScrollView.LayoutParams(-1, -2));
+        // The list takes whatever height is left, so the buttons under it always stay on screen.
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        scrollParams.topMargin = dp(8);
+        body.addView(scroll, scrollParams);
+        for (int index = 0; index < steps; index++) {
+            final int step = index;
+            LinearLayout line = Ui.row(this);
+            TextView number = Ui.label(this, String.valueOf(index + 1), 13, Ui.MUTED);
+            number.setGravity(Gravity.CENTER);
+            line.addView(number, new LinearLayout.LayoutParams(dp(24), -2));
+            Button lower = Ui.chip(this, "−");
+            lower.setContentDescription("Step " + (index + 1) + " quieter by 0.25 decibels");
+            line.addView(lower, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            SeekBar bar = Ui.slider(this, -floor, false);
+            bar.setKeyProgressIncrement(2);
+            bar.setContentDescription("Step " + (index + 1) + " volume in decibels");
+            bars[index] = bar;
+            line.addView(bar, new LinearLayout.LayoutParams(0, -2, 1));
+            Button higher = Ui.chip(this, "+");
+            higher.setContentDescription("Step " + (index + 1) + " louder by 0.25 decibels");
+            line.addView(higher, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            shown[index] = Ui.label(this, "", 13, Ui.TEXT);
+            shown[index].setGravity(Gravity.END);
+            line.addView(shown[index], new LinearLayout.LayoutParams(dp(72), -2));
+            rows.addView(line, new LinearLayout.LayoutParams(-1, dp(48)));
+            lower.setPadding(0, 0, 0, 0);
+            higher.setPadding(0, 0, 0, 0);
+            lower.setOnClickListener(v -> bar.setProgress(bar.getProgress() - 1));
+            higher.setOnClickListener(v -> bar.setProgress(bar.getProgress() + 1));
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                    if (filling[0]) return;
+                    int wanted = progress + floor;
+                    int lowest = step == 0 ? floor : quarters[step - 1] + 1;
+                    int highest = step == steps - 1 ? 0 : quarters[step + 1] - 1;
+                    int allowed = lowest > highest ? quarters[step] : Math.max(lowest, Math.min(highest, wanted));
+                    if (allowed != wanted) {
+                        view.setProgress(allowed - floor);
+                        return;
+                    }
+                    if (wanted != quarters[step]) {
+                        quarters[step] = wanted;
+                        exact[step] = null;
+                    }
+                    preview.setHighlighted(step);
+                    redraw.run();
+                }
+                @Override public void onStartTrackingTouch(SeekBar view) { preview.setHighlighted(step); }
+                @Override public void onStopTrackingTouch(SeekBar view) { }
+            });
+        }
+        String initialCurve;
+        try {
+            initialCurve = RootClient.validateVolumeCurve(customVolumeCurve);
+        } catch (IllegalArgumentException unused) {
+            initialCurve = recommendedVolumeCurve();
+        }
+        fill.accept(initialCurve);
+        // Saved curves: one tap loads a curve into the sliders. Nothing is applied until "Use curve".
+        final SharedPreferences curveStore = getSharedPreferences("volume_curves", MODE_PRIVATE);
+        final Library curves = Library.parse(curveStore.getString("curves", ""), MainActivity::canonicalCurve);
+        final java.util.function.Supplier<String> current = () -> {
+            StringBuilder csv = new StringBuilder();
+            for (int index = 0; index < steps; index++) {
+                if (csv.length() > 0) csv.append(',');
+                csv.append(exact[index] != null ? exact[index] : quarterDb(quarters[index]));
+            }
+            return csv.toString();
+        };
+        final LinearLayout chipRow = Ui.row(this);
+        final java.util.List<Button> saved = new java.util.ArrayList<>();
+        final Button recommended = Ui.chip(this, "Recommended");
+        final Button save = Ui.chip(this, "+ Save");
+        save.setContentDescription("Save this curve under a name");
+        final Button delete = Ui.chip(this, "Delete");
+        delete.setContentDescription("Delete the selected saved curve");
+        final String recommendedCurve = canonicalCurve(recommendedVolumeCurve());
+        mark[0] = () -> {
+            String now = canonicalCurve(current.get());
+            int chosen = now == null ? -1 : curves.find(now);
+            recommended.setSelected(now != null && now.equals(recommendedCurve));
+            for (int index = 0; index < saved.size(); index++) saved.get(index).setSelected(index == chosen);
+            delete.setEnabled(chosen >= 0);
+        };
+        final Runnable[] rebuild = {null};
+        rebuild[0] = () -> {
+            chipRow.removeAllViews();
+            saved.clear();
+            chipRow.addView(recommended, new LinearLayout.LayoutParams(-2, -2));
+            for (int index = 0; index < curves.size(); index++) {
+                final String curve = curves.value(index);
+                Button chip = Ui.chip(this, curves.name(index));
+                chip.setContentDescription(curves.name(index) + ", saved volume curve");
+                chip.setOnClickListener(v -> {
+                    preview.setHighlighted(-1);
+                    fill.accept(curve);
+                    scroll.scrollTo(0, 0);
+                });
+                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, -2);
+                chipParams.setMarginStart(dp(8));
+                chipRow.addView(chip, chipParams);
+                saved.add(chip);
+            }
+            LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-2, -2);
+            saveParams.setMarginStart(dp(8));
+            chipRow.addView(save, saveParams);
+            LinearLayout.LayoutParams deleteParams = new LinearLayout.LayoutParams(-2, -2);
+            deleteParams.setMarginStart(dp(8));
+            chipRow.addView(delete, deleteParams);
+            mark[0].run();
+        };
+        recommended.setOnClickListener(v -> {
+            preview.setHighlighted(-1);
+            fill.accept(recommendedVolumeCurve());
+            scroll.scrollTo(0, 0);
+        });
+        save.setOnClickListener(v -> {
+            final String curve = canonicalCurve(current.get());
+            int chosen = curve == null ? -1 : curves.find(curve);
+            String suggestion = chosen >= 0 ? curves.name(chosen) : "";
+            for (int number = 1; suggestion.isEmpty() && number <= Library.MAX_ENTRIES + 1; number++) {
+                if (curves.indexOf("Curve " + number) < 0) suggestion = "Curve " + number;
+            }
+            askName("Save volume curve", "A curve of the same name is replaced.", suggestion, "Save", name -> {
+                if (curve == null) return "This curve is not valid yet.";
+                if (!curves.put(name, curve)) {
+                    return Library.cleanName(name).isEmpty() ? "Enter a name." : "The list is full. Delete a curve first.";
+                }
+                curveStore.edit().putString("curves", curves.encode()).apply();
+                rebuild[0].run();
+                return null;
+            });
+        });
+        delete.setOnClickListener(v -> {
+            String now = canonicalCurve(current.get());
+            int chosen = now == null ? -1 : curves.find(now);
+            if (chosen < 0) return;
+            curves.remove(chosen);
+            curveStore.edit().putString("curves", curves.encode()).apply();
+            rebuild[0].run();
+            save.requestFocus();
+        });
+        rebuild[0].run();
+        LinearLayout.LayoutParams chipsParams = new LinearLayout.LayoutParams(-1, -2);
+        chipsParams.topMargin = dp(10);
+        body.addView(Ui.scrollRow(this, chipRow), 2, chipsParams);
+
+        Button use = Ui.button(this, "Use curve", Ui.BUTTON_PRIMARY);
+        Button cancel = Ui.cancel(this, "Cancel");
+        TextView problem = Ui.label(this, "", 13, Ui.ACCENT);
+        problem.setVisibility(View.GONE);
+        Ui.add(body, problem, 6);
+        Ui.add(body, dialogActions(use, cancel), 12);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        use.setOnClickListener(v -> {
+            try {
+                customVolumeCurve = RootClient.validateVolumeCurve(current.get());
+            } catch (IllegalArgumentException error) {
+                problem.setText(error.getMessage());
+                problem.setVisibility(View.VISIBLE);
+                return;
+            }
+            volumeMode = "custom";
+            volumeModeControl.setSelection(1);
+            updateControls();
+            dialog.dismiss();
+            notice(volumeSwitch.isChecked() ? "Curve ready. Tap Apply selections."
+                    : "Curve ready. Enable Fixed volume curve and tap Apply selections.");
+        });
+        present(dialog, 520);
+    }
+
+    /** A volume curve in the backend's own spelling, or null when it is not a valid curve. */
+    private static String canonicalCurve(String curve) {
+        try {
+            return RootClient.validateVolumeCurve(curve);
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    /**
+     * Controls are switched off while the root backend works, and a control that is switched off
+     * loses focus. With a gamepad that would throw the user back to the navigation after every
+     * action, so the control that was in use gets focus back as soon as it is usable again.
+     */
+    private void keepGamepadFocus(View window) {
+        final View[] current = {null};
+        final View[] lost = {null};
+        window.getViewTreeObserver().addOnGlobalFocusChangeListener((before, after) -> {
+            // A control that is switched off has already dropped focus by the time this runs,
+            // so the view that had focus is remembered here and not taken from "before".
+            View previous = current[0];
+            current[0] = after;
+            if (previous != null && previous != after && !previous.isEnabled()) lost[0] = previous;
+            else if (previous != null) lost[0] = null; // The user moved on by themselves.
+        });
+        window.getViewTreeObserver().addOnPreDrawListener(() -> {
+            View wanted = lost[0];
+            if (wanted != null && wanted.isEnabled()) {
+                lost[0] = null;
+                if (wanted.isShown() && !window.isInTouchMode()) wanted.requestFocus();
+            }
+            return true;
+        });
+    }
+
+    /** Shows a short message at the bottom of the app for a few seconds. */
+    private void notice(String message) {
+        if (noticeView == null || message == null || message.isEmpty()) return;
+        noticeView.removeCallbacks(hideNotice);
+        noticeView.setText(message);
+        noticeView.setVisibility(View.VISIBLE);
+        noticeView.postDelayed(hideNotice, 3000 + Math.min(4000, message.length() * 45L));
+    }
+
+    // ------------------------------------------------------------- dialogs
+
+    /** The inside of a dialog: a title, an optional note, then whatever the caller adds. */
+    private LinearLayout dialogBody(String title, String note) {
+        LinearLayout body = Ui.column(this);
+        // The box is the panel itself; its right and bottom edges carry the shadow.
+        body.setBackground(new Ui.PixelBox(this, Ui.SURFACE, Ui.STROKE, 2, 4, false));
+        body.setPadding(dp(20), dp(16), dp(24), dp(20));
+        body.addView(Ui.title(this, title, 19), new LinearLayout.LayoutParams(-1, -2));
+        if (note != null && !note.isEmpty()) Ui.add(body, Ui.label(this, note, 13, Ui.MUTED), 6);
+        return body;
+    }
+
+    /** Shows a dialog built with {@link #dialogBody}: no system frame, and no wider than the screen allows. */
+    private void present(AlertDialog dialog, int widthDp) {
+        // The same D-pad rules and the Y explanation as in the main window; B closes, as Back does.
+        dialog.setOnKeyListener((shown, code, event) -> dialog.getWindow() != null
+                && Pad.dispatch(dialog.getWindow(), event, dialogHost));
+        dialog.setOnCancelListener(shown -> Sfx.play(Sfx.CANCEL));
+        Sfx.play(Sfx.OPEN);
+        dialog.show();
+        android.view.Window window = dialog.getWindow();
+        if (window == null) return;
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        int screen = getResources().getDisplayMetrics().widthPixels;
+        window.setLayout(Math.min(dp(widthDp), screen - dp(24)), -2);
+    }
+
+    /** The pop-up that Y opens: what the control in focus does, and when it takes effect. */
+    private void explain(String title, String text) {
+        if (explainDialog != null && explainDialog.isShowing()) explainDialog.dismiss();
+        LinearLayout body = dialogBody(title, null);
+        Ui.add(body, Ui.label(this, text, 15, Ui.TEXT), 10);
+        Ui.add(body, Ui.label(this, "Y explains the control in focus. Settings can switch this off.", 12, Ui.FAINT), 12);
+        Button close = Ui.sound(Ui.button(this, "Got it", Ui.BUTTON_TONAL), Sfx.BACK);
+        LinearLayout actions = Ui.row(this);
+        actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        actions.addView(close, new LinearLayout.LayoutParams(-2, -2));
+        Ui.add(body, actions, 12);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        close.setOnClickListener(v -> dialog.dismiss());
+        explainDialog = dialog;
+        present(dialog, 440);
+    }
+
+    /** Asked before the app is left with B or Back from the menu. */
+    private void confirmExit() {
+        if (exitDialog != null && exitDialog.isShowing()) return;
+        LinearLayout body = dialogBody("Leave the app?", "Speaker EQ and your saved tweaks keep working after you leave.");
+        Button leave = Ui.sound(Ui.button(this, "Exit", Ui.BUTTON_PRIMARY), Sfx.BACK);
+        Button stay = Ui.cancel(this, "Stay");
+        Ui.add(body, dialogActions(leave, stay), 16);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        leave.setOnClickListener(v -> {
+            dialog.dismiss();
+            finish();
+        });
+        stay.setOnClickListener(v -> dialog.dismiss());
+        exitDialog = dialog;
+        present(dialog, 380);
+    }
+
+    /** After a successful Apply or Restore that needs one: restart now, or later from the Overview page. */
+    private void offerRestart(boolean restored) {
+        LinearLayout body = dialogBody(restored ? "Original settings saved" : "Settings saved",
+                "They load when Android starts. Restart now, or later from the Overview page. "
+                + "Close your game first: a restart does not save it for you.");
+        Button now = Ui.button(this, "Restart now", Ui.BUTTON_PRIMARY);
+        Button later = Ui.cancel(this, "Later");
+        Ui.add(body, dialogActions(now, later), 16);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        now.setOnClickListener(v -> {
+            dialog.dismiss();
+            perform("reboot");
+        });
+        later.setOnClickListener(v -> dialog.dismiss());
+        present(dialog, 420);
+    }
+
+    /** The main action on the left and the way out on the right, both inside the dialog. */
+    private LinearLayout dialogActions(Button main, Button last) {
+        LinearLayout row = Ui.row(this);
+        row.addView(main, new LinearLayout.LayoutParams(-2, -2));
+        row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        row.addView(last, new LinearLayout.LayoutParams(-2, -2));
+        return row;
+    }
+
+    /** Asks for a name. {@code accept} returns null once the name has been used, or says why it cannot be. */
+    private void askName(String title, String note, String initial, String action,
+                         java.util.function.Function<String, String> accept) {
+        LinearLayout body = dialogBody(title, note);
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(initial);
+        input.setSelectAllOnFocus(true);
+        input.setTypeface(Ui.font(this, false));
+        input.setTextSize(Ui.sized(17));
+        input.setTextColor(Ui.TEXT);
+        input.setHint("Name");
+        input.setHintTextColor(Ui.FAINT);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Library.MAX_NAME)});
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        input.setBackground(Ui.focusable(this, Ui.WELL, Ui.STROKE, 0));
+        Ui.tint(input);
+        input.setPadding(dp(12), dp(10), dp(12), dp(10));
+        input.setContentDescription(title + ", name");
+        Ui.add(body, input, 12);
+        TextView problem = Ui.label(this, "", 13, Ui.ACCENT);
+        problem.setVisibility(View.GONE);
+        Ui.add(body, problem, 6);
+        Button confirm = Ui.button(this, action, Ui.BUTTON_PRIMARY);
+        Button cancel = Ui.cancel(this, "Cancel");
+        Ui.add(body, dialogActions(confirm, cancel), 14);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        Runnable submit = () -> {
+            String refusal = accept.apply(input.getText().toString());
+            if (refusal == null) {
+                dialog.dismiss();
+                return;
+            }
+            problem.setText(refusal);
+            problem.setVisibility(View.VISIBLE);
+        };
+        confirm.setOnClickListener(v -> submit.run());
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        input.setOnEditorActionListener((view, id, event) -> {
+            submit.run();
+            return true;
+        });
+        present(dialog, 380);
+    }
+
+    /** Rename or delete the user's own EQ presets. */
+    private void manageEqPresets() {
+        LinearLayout body = dialogBody("Your presets", "Saved on this device. Deleting one changes no sound.");
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFocusable(false);
+        LinearLayout rows = Ui.column(this);
+        scroll.addView(rows, new ScrollView.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, -2, 1);
+        scrollParams.topMargin = dp(8);
+        body.addView(scroll, scrollParams);
+        Button done = Ui.button(this, "Done", Ui.BUTTON_PRIMARY);
+        LinearLayout actions = Ui.row(this);
+        actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        actions.addView(done, new LinearLayout.LayoutParams(-2, -2));
+        Ui.add(body, actions, 14);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        done.setOnClickListener(v -> dialog.dismiss());
+        final Runnable[] rebuild = {null};
+        rebuild[0] = () -> {
+            rows.removeAllViews();
+            Library library = systemEqPanel.presetLibrary();
+            if (library.size() == 0) {
+                dialog.dismiss();
+                return;
+            }
+            for (int index = 0; index < library.size(); index++) {
+                final int entry = index;
+                final String name = library.name(index);
+                LinearLayout line = Ui.row(this);
+                line.addView(Ui.label(this, name, 16, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1));
+                Button rename = Ui.chip(this, "Rename");
+                rename.setContentDescription("Rename " + name);
+                rename.setOnClickListener(v -> askName("Rename preset", "", name, "Rename", wanted -> {
+                    if (!systemEqPanel.renameCustom(entry, wanted)) return "That name is empty or already used.";
+                    rebuild[0].run();
+                    return null;
+                }));
+                line.addView(rename, new LinearLayout.LayoutParams(-2, -2));
+                Button remove = Ui.chip(this, "Delete");
+                remove.setContentDescription("Delete " + name);
+                remove.setOnClickListener(v -> {
+                    systemEqPanel.deleteCustom(entry);
+                    rebuild[0].run();
+                    done.requestFocus();
+                });
+                LinearLayout.LayoutParams removeParams = new LinearLayout.LayoutParams(-2, -2);
+                removeParams.setMarginStart(dp(8));
+                line.addView(remove, removeParams);
+                Ui.add(rows, line, index == 0 ? 0 : 8);
+            }
+        };
+        rebuild[0].run();
+        if (systemEqPanel.presetLibrary().size() > 0) present(dialog, 440);
+    }
+
+    private void perform(final String action) {
+        if (busy) return;
+        if ("apply".equals(action)) {
+            try {
+                RootClient.volumeCurveArguments(volumeMode, customVolumeCurve);
+            } catch (IllegalArgumentException error) {
+                notice("Edit the custom curve before applying. " + error.getMessage());
+                return;
+            }
+        }
+        final boolean volume = volumeSwitch.isChecked();
+        final String selectedVolumeMode = volumeMode;
+        final String selectedCustomCurve = customVolumeCurve;
+        final boolean gate = gateSwitch.isChecked();
+        final boolean precision = precisionSwitch.isChecked();
+        final boolean periodicEq = eqPeriodicSwitch.isChecked();
+        final boolean expanderLl = expanderLlSwitch.isChecked();
+        final boolean expanderUll = expanderUllSwitch.isChecked();
+        final boolean expanderMedia = expanderMediaSwitch.isChecked();
+        final boolean ullBassBypass = ullBassBypassSwitch.isChecked();
+        final boolean mediaGainUnity = mediaGainUnitySupported(status) && mediaGainUnitySwitch.isChecked();
+        final String eqMode = eqModeControl.getSelectedItemPosition() == 0 ? "off" : "aya";
+        busy = true;
+        headline.setText("apply".equals(action) ? "Saving your audio settings…"
+                : "restore".equals(action) ? "Restoring original settings…"
+                : "reboot".equals(action) ? "Restarting device…" : "Checking this device…");
+        headline.setTextColor(Ui.TEXT);
+        explanation.setText("reboot".equals(action) ? "The device will restart now."
+                : "Waiting for the root check. Allow access in Magisk if prompted.");
+        updateControls();
+        final boolean verifying = "verify".equals(action);
+        if (verifying) {
+            verifyRunning = true;
+            stopSample("Stopped for the playback check.");
+            verifyDetail.setText(Math.max(Sfx.quietAt(), TunePlayer.quietAt()) > android.os.SystemClock.uptimeMillis()
+                    ? "Waiting a few seconds for the app's own sounds to end, so they are not found as playback."
+                    : "Verifying…");
+            updateControls();
+        }
+        worker.execute(() -> {
+            if (verifying) awaitQuiet();
+            RootClient.Result attempt = "apply".equals(action)
+                    ? root.apply(volume, gate, eqMode, precision,
+                            expanderLl, expanderUll, expanderMedia, periodicEq,
+                            selectedVolumeMode, selectedCustomCurve,
+                            ullBassBypass, mediaGainUnity) : root.run(action);
+            // A check that found the audio backend busy for a moment tries again by itself.
+            for (int again = 0; verifying && again < 4 && audioBusy(attempt); again++) {
+                pause(1500);
+                attempt = root.run(action);
+            }
+            final RootClient.Result result = attempt;
+            runOnUiThread(() -> {
+                if (verifying) Sfx.mute(false);
+                if (isFinishing() || isDestroyed()) return;
+                busy = false;
+                verifyRunning = false;
+                Map<String, String> parsed = parseStatus(result.output);
+                status.remove("success");
+                status.remove("error");
+                status.remove("operation_busy");
+                if (parsed.containsKey("root")) {
+                    status.clear();
+                    status.putAll(parsed);
+                } else {
+                    // A backend error is distinct from su refusing to start the command.
+                    // Preserve the last inspection for recovery until the user refreshes.
+                    if (result.exitCode != 0 && !parsed.containsKey("success")) status.clear();
+                    status.putAll(parsed);
+                }
+                appendReport(action, result);
+                boolean succeeded = result.exitCode == 0 && "1".equals(parsed.get("success"));
+                if (succeeded && (!configurationLoaded || "apply".equals(action) || "restore".equals(action))) {
+                    readRequestedSelections(action);
+                }
+                if (succeeded && "restore".equals(action)) {
+                    // Original settings include no speaker EQ after the next restart.
+                    getSharedPreferences(EqPrefs.FILE, 0).edit().putBoolean(EqPrefs.ON_INTENT, false).apply();
+                }
+                renderStatus(action, result);
+                if (verifying) {
+                    verifySummary = verifySummaryOf(result, parsed);
+                    verifyDetail.setText(verifySummary);
+                }
+                updateControls();
+                if (systemEqPanel != null && !"1".equals(parsed.get("operation_busy"))) systemEqPanel.refresh();
+                if ("apply".equals(action) || "restore".equals(action)) {
+                    // The result is shown on the Overview page; say it here too, where the button is.
+                    if (!succeeded) notice(headline.getText() + ". " + explanation.getText());
+                    else if ("1".equals(status.get("reboot_required"))) offerRestart("restore".equals(action));
+                    else notice("restore".equals(action) ? "Original settings restored." : "Applied. No restart is needed.");
+                }
+            });
+        });
+    }
+
+    static Map<String, String> parseStatus(String output) {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String line : output.split("\\r?\\n")) {
+            int separator = line.indexOf('=');
+            if (separator <= 0) continue;
+            String key = line.substring(0, separator).trim();
+            if (key.matches("[a-z][a-z0-9_]*")) {
+                values.put(key, line.substring(separator + 1).trim());
+            }
+        }
+        return values;
+    }
+
+    private void readRequestedSelections(String action) {
+        if (status.containsKey("volume_custom_curve")) {
+            customVolumeCurve = value("volume_custom_curve", "");
+        }
+        if (status.containsKey("volume_mode")) {
+            volumeMode = "custom".equals(status.get("volume_mode")) ? "custom" : "recommended";
+            volumeModeControl.setSelection("custom".equals(volumeMode) ? 1 : 0);
+        }
+        if (status.containsKey("precision_requested")) {
+            precisionSwitch.setChecked("1".equals(status.get("precision_requested")));
+        }
+        if (status.containsKey("eq_periodic_requested")) {
+            eqPeriodicSwitch.setChecked("1".equals(status.get("eq_periodic_requested")));
+        }
+        if (status.containsKey("expander_ll_requested") || status.containsKey("expander_requested")) {
+            expanderLlSwitch.setChecked("1".equals(value("expander_ll_requested",
+                    value("expander_requested", "0"))));
+        }
+        if (status.containsKey("expander_ull_requested")) {
+            expanderUllSwitch.setChecked("1".equals(status.get("expander_ull_requested")));
+        }
+        if (status.containsKey("expander_media_requested")) {
+            expanderMediaSwitch.setChecked("1".equals(status.get("expander_media_requested")));
+        }
+        if (status.containsKey("ull_bass_bypass_requested")) {
+            ullBassBypassSwitch.setChecked("1".equals(status.get("ull_bass_bypass_requested")));
+        }
+        if (status.containsKey("media_gain_unity_requested")) {
+            mediaGainUnitySwitch.setChecked("1".equals(status.get("media_gain_unity_requested")));
+        }
+        // A first inspection describes the untouched device, not the recommended selections.
+        if ("absent".equals(value("module", "absent"))
+                && !"apply".equals(action) && !"restore".equals(action)) {
+            if ("1".equals(status.get("root"))) configurationLoaded = true;
+            return;
+        }
+        if (status.containsKey("volume_requested")) {
+            volumeSwitch.setChecked("1".equals(status.get("volume_requested")));
+        }
+        if (status.containsKey("gate_requested")) {
+            gateSwitch.setChecked("1".equals(status.get("gate_requested")));
+        }
+        String desired = value("eq_desired", value("eq_mode", ""));
+        if ("off".equals(desired) || "aya".equals(desired)) {
+            eqModeControl.setSelection("off".equals(desired) ? 0 : 1);
+        }
+        if ("1".equals(status.get("root"))) configurationLoaded = true;
+    }
+
+    private void renderStatus(String action, RootClient.Result result) {
+        boolean failed = result.exitCode != 0 || "0".equals(status.get("success"));
+        boolean precisionMismatch = "format_mismatch".equals(status.get("precision_state"));
+        String firmware = value("firmware", "");
+        String deviceLabel = value("device_label", "");
+        String device = firmware.isEmpty() ? deviceLabel
+                : (deviceLabel.isEmpty() ? "Firmware" : deviceLabel) + " · " + firmware
+                + ("1".equals(status.get("firmware_testing")) ? " · Testing" : "");
+        deviceLine.setText(device.isEmpty() ? "Device not identified" : device);
+        String message;
+        String detail;
+        if (result.timedOut) {
+            message = "The check took too long";
+            detail = "Refresh to confirm the device state before trying the operation again.";
+        } else if ("1".equals(status.get("operation_busy")) && "0".equals(status.get("success"))) {
+            message = "Another audio operation is busy";
+            detail = "This operation did not start. Your selections are kept. Tap Refresh to check again.";
+        } else if ("0".equals(status.get("root"))
+                || (!status.containsKey("root") && failed && !status.containsKey("success"))) {
+            message = "Root access is needed";
+            detail = "Grant " + APP_NAME + " root access in Magisk, then tap Refresh."
+                    + (status.containsKey("error") ? "\n" + status.get("error") : "");
+        } else if ("restore".equals(action) && !failed) {
+            message = "1".equals(status.get("reboot_required"))
+                    ? "Original settings saved. Restart required." : "Original settings restored";
+            detail = "The original configuration saved by this app has been restored."
+                    + ("1".equals(status.get("reboot_required"))
+                    ? " Restart to finish restoring the audio configuration." : "");
+        } else if ("0".equals(status.get("supported"))) {
+            message = "This device is not supported";
+            detail = value("error", value("support_reason", "This firmware has not been verified for these audio changes."));
+            detail += " Use Export compatibility report in Diagnostics to help check support.";
+            if ("1".equals(status.get("can_restore"))) {
+                detail += " You can still restore the original configuration saved by this app.";
+            }
+        } else if ("0".equals(status.get("magisk"))) {
+            message = "Magisk is required";
+            detail = "Root is available, but Magisk is needed to install the persistent audio configuration.";
+        } else if (failed) {
+            message = "The operation did not complete";
+            detail = value("error", "Open Diagnostics for the details, then refresh the current state.");
+        } else if (savedNotLoaded(status)) {
+            message = "Saved tweaks are not loaded";
+            detail = notLoadedReason(status);
+        } else if ("1".equals(status.get("reboot_required"))) {
+            message = "Settings saved. Restart required.";
+            detail = "The saved configuration will take effect after a restart.";
+        } else if ("reboot".equals(action)) {
+            message = "Restart requested";
+            detail = "Open " + APP_NAME + " after the device starts to check the configuration.";
+        } else if (precisionMismatch) {
+            message = "24-bit output mismatch";
+            detail = "The active output does not match the requested 24-bit configuration. Open Diagnostics for the detected format.";
+        } else if (!status.containsKey("root")) {
+            message = "Could not read device status";
+            detail = "Open Diagnostics for details, then tap Refresh.";
+        } else {
+            message = "apply".equals(action) ? "Audio settings applied" : "Audio configuration checked";
+            detail = "Listen at low volume to check the result.";
+        }
+        boolean attention = failed || "0".equals(status.get("supported"))
+                || "0".equals(status.get("magisk")) || precisionMismatch;
+        headline.setText(message);
+        headline.setTextColor(attention ? Ui.ACCENT : Ui.TEXT);
+        statusLevel = attention || "1".equals(status.get("reboot_required")) ? LEVEL_ATTENTION
+                : status.containsKey("root") ? LEVEL_ACTIVE : LEVEL_NEUTRAL;
+        if ("1".equals(status.get("media_muted_for_gain_return"))) {
+            detail += " Media was muted to avoid a sudden increase when normal speaker gain returns.";
+        }
+        explanation.setText(detail);
+        renderTiles();
+        renderFacts();
+    }
+
+    // Short state names for the overview. "Set" means present in the loaded
+    // configuration; only states the backend verified during playback say so.
+    private static String volumeDescription(String state) {
+        switch (state) {
+            case "original": return "Original curve";
+            case "configured": return "Fixed curve set";
+            case "fixed_verified": return "Fixed curve · verified";
+            case "custom_configured": return "Custom curve set";
+            case "custom_verified": return "Custom curve · verified";
+            case "firmware_fixed":
+            case "firmware_fixed_verified": return "Built into this firmware";
+            case "pending": return "Waiting for restart";
+            default: return "Not verified";
+        }
+    }
+
+    private static String gateDescription(String state) {
+        switch (state) {
+            case "original": return "Original";
+            case "configured_off": return "Disabled in loaded file";
+            case "off_clock_verified": return "Off · verified";
+            case "clock_on": return "Detector clock is on";
+            case "idle": return "Idle · check during playback";
+            default: return "Not verified";
+        }
+    }
+
+    private static String precisionDescription(String state) {
+        switch (state) {
+            case "original": return "Original";
+            case "configured": return "24-bit set";
+            case "pending": return "Waiting for restart";
+            case "verified_pcm24": return "24-bit · verified in playback";
+            case "format_mismatch": return "Playback is not 24-bit";
+            default: return "Not verified";
+        }
+    }
+
+    private static String expanderDescription(String state) {
+        switch (state) {
+            case "original": return "Original";
+            case "configured": return "Disabled in loaded file";
+            case "pending": return "Waiting for restart";
+            default: return "Not verified";
+        }
+    }
+
+    private static String eqDescription(String state) {
+        if ("off".equals(state)) return "Inactive";
+        if ("on".equals(state)) return "Active";
+        return "Not verified";
+    }
+
+    /** The device has a Media level option and its backend offers it: the EVO and the DMG. */
+    static boolean mediaGainUnitySupported(Map<String, String> values) {
+        String device = values.get("device_profile");
+        return ("evo".equals(device) || "dmg".equals(device))
+                && "1".equals(values.get("media_gain_unity_supported"));
+    }
+
+    /** What the Media volume switch removes; the two devices are tuned differently. */
+    static String mediaGainSummary(boolean dmg) {
+        return dmg ? "Removes the factory −4 dB and −6 dB reductions of the Media path."
+                : "Removes the factory −10 / −4 / −3 dB overall reductions.";
+    }
+
+    static String mediaGainHelp(boolean dmg) {
+        return dmg
+                ? "The factory tuning plays the Media path, which music and video players use, about 10 dB below "
+                        + "games: a −4 dB gain block and a −6 dB pregain in its filter stage. On sets both to 0 dB, "
+                        + "so Media is as loud as the other paths at the same volume step. Experimental: it is "
+                        + "there to be listened to, at high volume as well. Needs Apply and a restart, also to "
+                        + "switch it off again."
+                : "The factory tuning lowers the media paths by 10, 4 and 3 dB. On sets them to 0 dB, so music "
+                        + "is louder at the same volume step. Experimental. Needs Apply and a restart.";
+    }
+
+    private static final String PENDING_RESTART =
+            "Your settings are saved. Restart when you are ready to use the new configuration.";
+    // The reason is in the card above; this one only says what the button does.
+    private static final String PENDING_APPLY =
+            "Apply selections writes the saved tweaks into the app's Magisk module again. A restart then loads them.";
+
+    /**
+     * True when the loaded audio files differ from the saved choices although nothing was applied
+     * since the device started. A restart has not loaded them, and another will not: the app's
+     * Magisk module does not hold them any more.
+     */
+    static boolean savedNotLoaded(Map<String, String> values) {
+        return "1".equals(values.get("reboot_required")) && "1".equals(values.get("saved_not_loaded"));
+    }
+
+    /** Why the saved tweaks are not loaded, and what brings them back. */
+    static String notLoadedReason(Map<String, String> values) {
+        String module = String.valueOf(values.get("module"));
+        String cause = "absent".equals(module) ? "The app's Magisk module is missing"
+                : "disabled".equals(module) ? "The app's Magisk module is switched off or marked for removal in Magisk"
+                : "conflict".equals(module) ? "Another module uses this app's module name"
+                : "The app's Magisk module does not hold your saved tweaks; it was replaced, for example by the "
+                + "stock starter module";
+        return cause + ", so a restart cannot load them. Press Apply selections to write them again, then restart.";
+    }
+
+    static String factoryDspDescription(String state, boolean requested, String changedLabel) {
+        String saved = "Saved: " + (requested ? changedLabel : "factory");
+        switch (state) {
+            case "original": return saved + " · Loaded file: factory";
+            case "configured": return saved + " · Loaded file: " + changedLabel;
+            case "pending": return saved + " · Restart required";
+            default: return saved + " · Loaded file: unknown";
+        }
+    }
+
+    /**
+     * The faders of the app's mark move while a request to the device is running: reading or
+     * changing the Speaker EQ, applying tweaks, a check. The mark is in the menu, and in the
+     * full-screen editor while that is open.
+     */
+    private void showWorking() {
+        boolean working = busy || (systemEqPanel != null && systemEqPanel.working());
+        if (railMark != null) railMark.setWorking(working);
+        if (editorMark != null) editorMark.setWorking(working);
+    }
+
+    private void updateControls() {
+        showWorking();
+        if (inspectButton == null) return;
+        boolean eligible = "1".equals(status.get("root"))
+                && "1".equals(status.get("supported")) && "1".equals(status.get("magisk"));
+        progress.setVisibility(busy ? View.VISIBLE : View.GONE);
+        statusDot.setVisibility(busy ? View.GONE : View.VISIBLE);
+        Ui.tintDot(statusDot, statusLevel == LEVEL_ATTENTION ? Ui.WARNING
+                : statusLevel == LEVEL_ACTIVE ? Ui.ACCENT : Ui.IDLE);
+        inspectButton.setEnabled(!busy);
+        if (showOverlayButton != null) showOverlayButton.setEnabled("1".equals(status.get("root")));
+        // A check in progress keeps its button, and with it the gamepad's place on the page; a second press does nothing.
+        routeButton.setText(routeChecking ? "Checking…" : "Check route");
+        verifyButton.setText(verifyRunning ? "Verifying…" : "Verify tweaks");
+        verifyButton.setEnabled(verifyRunning || (!busy && "1".equals(status.get("root"))));
+        applyButton.setEnabled(!busy && eligible);
+        restoreButton.setEnabled(!busy && "1".equals(status.get("root"))
+                && "1".equals(status.get("can_restore")));
+        boolean firmwareVolumeCurve = "1".equals(status.get("volume_builtin"));
+        boolean customCurve = "custom".equals(volumeMode);
+        boolean evo = "evo".equals(status.get("device_profile"));
+        if (customCurve && customVolumeCurve.isEmpty()
+                && (evo || "dmg".equals(status.get("device_profile")))) {
+            customVolumeCurve = recommendedVolumeCurve();
+        }
+        if (firmwareVolumeCurve && !customCurve) volumeSwitch.setChecked(false);
+        volumeSwitch.setEnabled(!busy && (!firmwareVolumeCurve || customCurve));
+        volumeOptionDescription.setText(customCurve
+                ? "Your own speaker levels. Step 0 stays muted."
+                : firmwareVolumeCurve
+                ? "Already provided by this firmware."
+                : evo ? "Recommended · Quieter first step; even 4 dB steps from −56 to 0 dB."
+                : "Recommended · Smoother volume steps at low levels.");
+        volumeModeControl.setEnabled(!busy);
+        editCurveButton.setEnabled(!busy);
+        String shownCurve = customCurve ? customVolumeCurve : recommendedVolumeCurve();
+        String[] curveLevels = shownCurve.split(",", -1);
+        curvePreview.setCurve(curveLevels.length == 15 ? shownCurve : "");
+        curvePreview.setDimmed(!volumeSwitch.isChecked());
+        customCurveSummary.setText(curveLevels.length == 15
+                ? "Step 1: " + curveLevels[0].replace('-', '−') + " dB · Step 15: "
+                        + curveLevels[14].replace('-', '−') + " dB"
+                        + (firmwareVolumeCurve && !customCurve ? " · built into this firmware" : "")
+                : "Choose Edit custom curve to set your levels.");
+        expanderLlDescription.setText(evo
+                ? "Native Android games, RetroArch. Covers fallback processing; volume profiles already disable it."
+                : "Recommended · Native Android games, RetroArch.");
+        expanderUllDescription.setText("0303".equals(status.get("firmware_profile"))
+                ? "For apps using ultra-low-latency output."
+                : evo ? "GameNative. Paths depend on app audio settings."
+                : "Recommended · GameNative.");
+        expanderMediaDescription.setText(evo
+                ? "Google Music, Poweramp. Covers all three media paths."
+                : "Google Music, Poweramp. Paths depend on app audio settings.");
+        gateSwitch.setEnabled(!busy);
+        precisionSwitch.setEnabled(!busy);
+        eqPeriodicSwitch.setEnabled(!busy);
+        expanderLlSwitch.setEnabled(!busy);
+        expanderUllSwitch.setEnabled(!busy);
+        expanderMediaSwitch.setEnabled(!busy);
+        ullBassBypassSwitch.setEnabled(!busy && eligible
+                && (evo || "dmg".equals(status.get("device_profile"))));
+        boolean mediaGainSupported = mediaGainUnitySupported(status);
+        boolean dmgMedia = "dmg".equals(status.get("device_profile"));
+        mediaGainDescription.setText(mediaGainSummary(dmgMedia));
+        Help.set(mediaGainUnitySwitch, "Remove Media volume reduction", mediaGainHelp(dmgMedia));
+        mediaGainOption.setVisibility(mediaGainSupported ? View.VISIBLE : View.GONE);
+        mediaGainUnitySwitch.setEnabled(!busy && eligible && mediaGainSupported);
+        boolean factoryDspDraft = ullBassBypassSwitch.isChecked()
+                != "1".equals(status.get("ull_bass_bypass_requested"))
+                || (mediaGainSupported && mediaGainUnitySwitch.isChecked()
+                    != "1".equals(status.get("media_gain_unity_requested")));
+        factoryDspSelectionSummary.setText("Factory DSP changes selected. Tap Apply selections, then restart.");
+        factoryDspSelectionSummary.setVisibility(factoryDspDraft ? View.VISIBLE : View.GONE);
+        eqModeControl.setEnabled(!busy);
+        exportButton.setEnabled(!busy && !report.isEmpty());
+        copyButton.setEnabled(!report.isEmpty());
+        compatibilityButton.setEnabled(!busy);
+        boolean notLoaded = savedNotLoaded(status);
+        pendingTitle.setText(notLoaded ? "Saved tweaks are not loaded" : "Restart required");
+        pendingText.setText(notLoaded ? PENDING_APPLY : PENDING_RESTART);
+        rebootButton.setText(notLoaded ? "Apply selections" : "Restart device now");
+        rebootButton.setEnabled(!busy && (notLoaded ? eligible : "1".equals(status.get("root"))));
+        pendingCard.setVisibility("1".equals(status.get("reboot_required")) ? View.VISIBLE : View.GONE);
+    }
+
+    private void appendReport(String action, RootClient.Result result) {
+        String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.UK).format(new Date());
+        report += (report.isEmpty() ? APP_NAME + " " + versionName + " diagnostic report\n" : "\n")
+                + stamp + " · " + action + " · exit " + result.exitCode + "\n" + result.output + "\n";
+        if (report.length() > 160000) {
+            report = "[Earlier report entries omitted]\n" + report.substring(report.length() - 160000);
+        }
+        diagnosticText.setText(report);
+        if (copyButton != null) copyButton.setEnabled(true);
+    }
+
+    private void exportReport() {
+        pendingExport = report;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.UK).format(new Date());
+        intent.putExtra(Intent.EXTRA_TITLE, "ayaneo-audio-tweaks-" + stamp + ".txt");
+        try {
+            startActivityForResult(intent, EXPORT_REPORT);
+        } catch (android.content.ActivityNotFoundException error) {
+            notice("No document picker is available on this device.");
+        }
+    }
+
+    private void collectCompatibilityReport() {
+        if (busy) return;
+        busy = true;
+        final CharSequence previousHeadline = headline.getText();
+        final CharSequence previousExplanation = explanation.getText();
+        final int previousColor = headline.getCurrentTextColor();
+        stopSample("Stopped for the report.");
+        headline.setText("Collecting compatibility report…");
+        headline.setTextColor(Ui.TEXT);
+        explanation.setText("Preparing firmware and audio files for export.");
+        updateControls();
+        // The app's own side of the report. Settings and presets are read here, on the main thread.
+        final Map<String, String> extras = new LinkedHashMap<>();
+        extras.put("settings.txt", describeSettings());
+        extras.put("presets.txt", PresetFile.write(systemEqPanel.presetLibrary(), volumeCurves()));
+        final String sessionLog = report;
+        worker.execute(() -> {
+            // The same read-only checks the buttons run, so the report shows the state it was made in.
+            awaitQuiet();
+            extras.put("status.txt", root.run("inspect").output);
+            extras.put("speaker-eq.txt", root.inspectSystemEq().output);
+            extras.put("route.txt", root.inspectRoute().output);
+            extras.put("session-log.txt", sessionLog);
+            RootClient.CollectionResult collection = root.collectCompatibility(extras);
+            runOnUiThread(() -> {
+                Sfx.mute(false);
+                if (isFinishing() || isDestroyed()) {
+                    if (collection.archive != null) collection.archive.delete();
+                    return;
+                }
+                busy = false;
+                headline.setText(previousHeadline);
+                headline.setTextColor(previousColor);
+                explanation.setText(previousExplanation);
+                appendReport("compatibility", collection.result);
+                updateControls();
+                if (collection.archive == null) {
+                    Map<String, String> details = parseStatus(collection.result.output);
+                    notice(details.getOrDefault("error",
+                            "Could not collect the report. Allow root access and check Diagnostics."));
+                    return;
+                }
+                File previous = pendingCompatibilityFile();
+                if (previous != null) previous.delete();
+                pendingCompatibility = collection.archive.getName();
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/zip");
+                String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.UK).format(new Date());
+                intent.putExtra(Intent.EXTRA_TITLE, "Ayaneo-Audio-Tweaks-compatibility-" + stamp + ".zip");
+                try {
+                    startActivityForResult(intent, EXPORT_COMPATIBILITY);
+                    if ("1".equals(parseStatus(collection.result.output).get("compatibility_partial"))) {
+                        notice("Some items were unavailable; details are included in the report.");
+                    }
+                } catch (android.content.ActivityNotFoundException error) {
+                    collection.archive.delete();
+                    pendingCompatibility = "";
+                    notice("No document picker is available on this device.");
+                }
+            });
+        });
+    }
+
+    /** The app's own settings as text, for the compatibility report. Nothing here identifies the user. */
+    private String describeSettings() {
+        StringBuilder text = new StringBuilder();
+        text.append("app_version=").append(versionName).append('\n');
+        text.append("theme=").append(Ui.palette().id).append('\n');
+        text.append("sounds=").append(Options.sounds ? 1 : 0).append('\n');
+        text.append("explain_with_y=").append(Options.hints ? 1 : 0).append('\n');
+        text.append("free_navigation=").append(Options.freeNavigation ? 1 : 0).append('\n');
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        text.append("screen=").append(metrics.widthPixels).append('x').append(metrics.heightPixels)
+                .append(" density ").append(metrics.densityDpi).append('\n');
+        text.append("overlay_permission=").append(Settings.canDrawOverlays(this) ? 1 : 0).append('\n');
+        android.os.PowerManager power = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        text.append("battery_optimised=").append(power != null
+                && power.isIgnoringBatteryOptimizations(getPackageName()) ? 0 : 1).append('\n');
+        text.append("\n[speaker eq]\n");
+        // The saved Speaker EQ choices: numbers and switches only.
+        java.util.TreeMap<String, Object> saved = new java.util.TreeMap<>(getSharedPreferences(EqPrefs.FILE, 0).getAll());
+        for (Map.Entry<String, Object> entry : saved.entrySet()) {
+            String value = String.valueOf(entry.getValue()).replace('\n', ' ').replace('\t', ' ');
+            if (value.length() > 400) value = value.substring(0, 400) + "…";
+            text.append(entry.getKey()).append('=').append(value).append('\n');
+        }
+        return text.toString();
+    }
+
+    // ------------------------------------------------------ sharing presets
+
+    private Library volumeCurves() {
+        return Library.parse(getSharedPreferences("volume_curves", MODE_PRIVATE).getString("curves", ""),
+                MainActivity::canonicalCurve);
+    }
+
+    private static String count(int number, String one, String many) {
+        return number + " " + (number == 1 ? one : many);
+    }
+
+    /** Asks which of the user's EQ presets and volume curves go into the file, then asks where to save it. */
+    private void exportPresets() {
+        final Library eq = systemEqPanel.presetLibrary();
+        final Library curves = volumeCurves();
+        if (eq.size() == 0 && curves.size() == 0) {
+            notice("Nothing to export yet. Save an EQ preset or a volume curve first.");
+            return;
+        }
+        LinearLayout body = dialogBody("Export", "Choose what goes into the file.");
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFocusable(false);
+        LinearLayout grid = Ui.column(this);
+        scroll.addView(grid, new ScrollView.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, -2, 1);
+        scrollParams.topMargin = dp(4);
+        body.addView(scroll, scrollParams);
+        final TextView chosenLine = Ui.label(this, "Nothing chosen yet.", 13, Ui.MUTED);
+        Ui.add(body, chosenLine, 10);
+        final Button export = Ui.button(this, "Export…", Ui.BUTTON_PRIMARY);
+        Button cancel = Ui.cancel(this, "Cancel");
+        Ui.add(body, dialogActions(export, cancel), 12);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        final Button[][] chips = {new Button[eq.size()], new Button[curves.size()]};
+        final Runnable count = () -> {
+            int presets = 0, levels = 0;
+            for (Button chip : chips[0]) if (chip.isSelected()) presets++;
+            for (Button chip : chips[1]) if (chip.isSelected()) levels++;
+            chosenLine.setText(presets + levels == 0 ? "Nothing chosen yet."
+                    : count(presets, "EQ preset", "EQ presets") + " and " + count(levels, "volume curve", "volume curves")
+                    + " chosen.");
+            chosenLine.setTextColor(Ui.MUTED);
+        };
+        final int perRow = 2;
+        View first = null;
+        for (int group = 0; group < 2; group++) {
+            Library library = group == 0 ? eq : curves;
+            if (library.size() == 0) continue;
+            Ui.add(grid, Ui.caption(this, group == 0 ? "EQ presets" : "Volume curves"), 12);
+            LinearLayout line = null;
+            for (int index = 0; index < library.size(); index++) {
+                final String name = library.name(index);
+                final boolean curve = group == 1;
+                if (index % perRow == 0) {
+                    line = Ui.row(this);
+                    Ui.add(grid, line, 8);
+                }
+                final Button chip = Ui.chip(this, name);
+                chip.setSingleLine(true);
+                chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                chip.setContentDescription(name + (curve ? ", volume curve" : ", EQ preset") + ", not chosen");
+                chip.setOnClickListener(v -> {
+                    chip.setSelected(!chip.isSelected());
+                    chip.setContentDescription(name + (curve ? ", volume curve" : ", EQ preset")
+                            + (chip.isSelected() ? ", chosen" : ", not chosen"));
+                    count.run();
+                });
+                Help.set(chip, name, (curve ? "One of your volume curves." : "One of your EQ presets.")
+                        + " Press A to put it in the file or take it out again; a chosen one is filled in.");
+                chips[group][index] = chip;
+                if (first == null) first = chip;
+                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(0, -2, 1);
+                if (index % perRow > 0) chipParams.setMarginStart(dp(8));
+                line.addView(chip, chipParams);
+            }
+            for (int place = library.size() % perRow; line != null && place > 0 && place < perRow; place++) {
+                LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, 1, 1);
+                gap.setMarginStart(dp(8));
+                line.addView(new View(this), gap);
+            }
+        }
+        export.setOnClickListener(v -> {
+            Library chosenEq = SystemEqPanel.parsePresets("");
+            Library chosenCurves = Library.parse("", MainActivity::canonicalCurve);
+            for (int index = 0; index < chips[0].length; index++) {
+                if (chips[0][index].isSelected()) chosenEq.put(eq.name(index), eq.value(index));
+            }
+            for (int index = 0; index < chips[1].length; index++) {
+                if (chips[1][index].isSelected()) chosenCurves.put(curves.name(index), curves.value(index));
+            }
+            if (chosenEq.size() + chosenCurves.size() == 0) {
+                chosenLine.setText("Choose at least one preset or curve first.");
+                chosenLine.setTextColor(Ui.ACCENT);
+                return;
+            }
+            dialog.dismiss();
+            // One chosen entry gives the file its name.
+            String only = chosenEq.size() + chosenCurves.size() != 1 ? ""
+                    : chosenEq.size() == 1 ? chosenEq.name(0) : chosenCurves.name(0);
+            savePresetFile(PresetFile.write(chosenEq, chosenCurves), only);
+        });
+        present(dialog, 460);
+        final View start = first;
+        if (start != null) start.post(() -> { if (!start.isInTouchMode()) start.requestFocus(); });
+    }
+
+    private void savePresetFile(String contents, String only) {
+        pendingPresets = contents;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        String label = only.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        String stamp = new SimpleDateFormat("yyyyMMdd", Locale.UK).format(new Date());
+        intent.putExtra(Intent.EXTRA_TITLE, "ayaneo-audio-" + (label.isEmpty() ? "presets" : label) + "-" + stamp + ".txt");
+        try {
+            startActivityForResult(intent, EXPORT_PRESETS);
+        } catch (android.content.ActivityNotFoundException error) {
+            notice("No document picker is available on this device.");
+        }
+    }
+
+    private void importPresets() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*"); // Some file apps do not know a shared .txt as text.
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/octet-stream"});
+        try {
+            startActivityForResult(intent, IMPORT_PRESETS);
+        } catch (android.content.ActivityNotFoundException error) {
+            notice("No document picker is available on this device.");
+        }
+    }
+
+    private void finishPresetExport(final Uri destination) {
+        final String contents = pendingPresets;
+        pendingPresets = "";
+        worker.execute(() -> {
+            String message;
+            try (OutputStream output = getContentResolver().openOutputStream(destination, "wt")) {
+                if (output == null) throw new java.io.IOException("No output stream");
+                output.write(contents.getBytes(StandardCharsets.UTF_8));
+                message = "Presets saved. Share the file with anyone who uses this app.";
+            } catch (Exception error) {
+                message = "Could not save the presets: " + error.getMessage();
+            }
+            final String toast = message;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) notice(toast);
+            });
+        });
+    }
+
+    private void finishPresetImport(final Uri source) {
+        worker.execute(() -> {
+            String text = null;
+            try (InputStream input = getContentResolver().openInputStream(source)) {
+                if (input == null) throw new java.io.IOException("No input stream");
+                java.io.ByteArrayOutputStream read = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int length;
+                // One byte more than a preset file may hold shows that the file is something else.
+                while (read.size() <= PresetFile.MAX_LENGTH && (length = input.read(buffer)) != -1) read.write(buffer, 0, length);
+                text = new String(read.toByteArray(), StandardCharsets.UTF_8);
+            } catch (Exception error) {
+                text = null;
+            }
+            final String[] sections = PresetFile.read(text);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (sections == null) {
+                    notice("That file is not a preset file from this app.");
+                    return;
+                }
+                int[] eq = systemEqPanel.mergeCustom(SystemEqPanel.parsePresets(sections[0]));
+                Library curves = volumeCurves();
+                int[] volume = PresetFile.merge(curves, Library.parse(sections[1], MainActivity::canonicalCurve));
+                if (volume[0] > 0) {
+                    getSharedPreferences("volume_curves", MODE_PRIVATE).edit().putString("curves", curves.encode()).apply();
+                }
+                int added = eq[0] + volume[0], present = eq[1] + volume[1], refused = eq[2] + volume[2];
+                if (added + present + refused == 0) {
+                    notice("The file holds no presets this app can use.");
+                    return;
+                }
+                notice("Imported " + count(eq[0], "EQ preset", "EQ presets") + " and "
+                        + count(volume[0], "volume curve", "volume curves") + "."
+                        + (present > 0 ? " " + present + " already there." : "")
+                        + (refused > 0 ? " " + refused + " left out: the list is full (24)." : ""));
+            });
+        });
+    }
+
+    // ---------------------------------------------------- sample music
+
+    private static final String[] SAMPLE_PATHS = {"Primary", "ULL", "Media"};
+    private int sampleRun;
+
+    /**
+     * The line beside the sample button once the route has been read. The title names every
+     * speaker path in use ("Primary + ULL1 · EQ supported"): the app's silent sound stream holds
+     * Primary open beside the sample. Android may also put the sample on another path than the
+     * one it was sent to, and then the line says so.
+     */
+    static String samplePathNote(int path, String title) {
+        String found = title.replace(" · EQ supported", "");
+        for (String name : found.split(" \\+ ")) {
+            if (name.startsWith(SAMPLE_PATHS[path])) return "Playing on " + name + ".";
+        }
+        return SAMPLE_PATHS[path] + " was not given to the app here; playing on " + found + ".";
+    }
+
+    /**
+     * A sample is kept open at least this long. The Speaker EQ worker looks at the routes every
+     * three seconds and writes the curve to a path it has not seen; the stream must still be
+     * there when it does.
+     */
+    private static final long SAMPLE_SETTLE_MS = 4000;
+    private final android.os.Handler sampleHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable closeSample = this::closeSample;
+    private long sampleStartedAt;
+    /** Stopped for the listener, silent, its stream still open until it is safe to close. */
+    private boolean sampleClosing;
+    /** Asked for on another path while the last one is still being closed. */
+    private boolean sampleRestart;
+    /** The app's own silent stream is let go for a Media sample: see {@link #quietForMedia}. */
+    private boolean sampleQuiet;
+    /** A Media sample is waiting for that stream's output to close. */
+    private boolean sampleWaiting;
+    private final Runnable startWaitingSample = this::startSample;
+
+    /**
+     * A Media stream that starts next to a running Primary stream makes the device change the
+     * speaker's sample format and reconnect the Primary stream, which sets that path's filters
+     * back to the factory sound. The app's navigation sounds keep a silent stream open on
+     * Primary, so it is let go before a Media sample and taken up again after it.
+     * Returns how long its output still needs to close, in milliseconds.
+     */
+    private long quietForMedia(boolean wanted) {
+        if (wanted != sampleQuiet) {
+            sampleQuiet = wanted;
+            Sfx.mute(wanted);
+        }
+        // A sample that has just been closed on another path counts the same.
+        return wanted ? Math.max(Sfx.settledAt(), TunePlayer.settledAt()) - android.os.SystemClock.uptimeMillis() : 0;
+    }
+
+    private int samplePathWanted() {
+        // The path being edited is the one to listen to; "All paths" plays on Primary.
+        int scope = systemEqPanel.scope();
+        return scope == 2 ? TunePlayer.ULL : scope == 3 ? TunePlayer.MEDIA : TunePlayer.PRIMARY;
+    }
+
+    private void startSample() {
+        if (systemEqPanel == null) return;
+        final int path = samplePathWanted();
+        // The route overlay is for games and players. The sample names its own path beside its
+        // button, so the tile goes away when the sample starts; Show overlay brings it back.
+        overlayPermissionPending = false;
+        stopService(new Intent(this, RouteOverlayService.class));
+        if (sampleClosing) {
+            if (path == TunePlayer.path()) {
+                // Its stream is still open: let it be heard again instead of closing and opening.
+                sampleClosing = false;
+                sampleHandler.removeCallbacks(closeSample);
+                TunePlayer.mute(false);
+                followSample(path);
+            } else {
+                sampleRestart = true;
+                systemEqPanel.setSample(true, "Starting…");
+            }
+            return;
+        }
+        if (TunePlayer.playing()) return;
+        sampleHandler.removeCallbacks(startWaitingSample);
+        long wait = quietForMedia(path == TunePlayer.MEDIA);
+        sampleWaiting = wait > 0;
+        if (sampleWaiting) {
+            systemEqPanel.setSample(true, "Starting…");
+            sampleHandler.postDelayed(startWaitingSample, wait + 50);
+            return;
+        }
+        sampleStartedAt = android.os.SystemClock.uptimeMillis();
+        // With the factory Media reduction removed and loaded, the sample needs no help there.
+        TunePlayer.setMediaBoost(!mediaGainUnitySupported(status)
+                || !"configured".equals(status.get("media_gain_unity_state")));
+        final int run = sampleRun + 1;
+        TunePlayer.start(path, () -> runOnUiThread(() -> {
+            if (run != sampleRun || isFinishing() || isDestroyed()) return;
+            // The player has given up by itself; only the page still says "Playing".
+            sampleRun++;
+            Sfx.hush(false);
+            quietForMedia(false);
+            systemEqPanel.setSample(false, "The sample could not be played on " + SAMPLE_PATHS[path] + " on this device.");
+        }));
+        followSample(path);
+    }
+
+    /** Shows the sample as playing and reads, a little later, where it landed. */
+    private void followSample(final int path) {
+        final int run = ++sampleRun;
+        Sfx.hush(true);
+        systemEqPanel.setSample(true, "Playing…");
+        // Where the stream landed is read from the device, once it has had time to start.
+        systemEqPanel.postDelayed(() -> nameSamplePath(run, path, 0), 1800);
+        systemEqPanel.postDelayed(() -> watchSample(run), 3000);
+    }
+
+    /**
+     * Stops the sample for the listener at once. Its stream is closed a moment later, when no
+     * change to the Speaker EQ can be under way: see {@link #closeSample}.
+     */
+    private void stopSample(String note) {
+        if (sampleRestart) {
+            // It was only waiting to start on another path.
+            sampleRestart = false;
+            if (systemEqPanel != null) systemEqPanel.setSample(false, note);
+            return;
+        }
+        if (sampleWaiting) {
+            // It was only waiting for the app's own stream to close.
+            sampleWaiting = false;
+            sampleHandler.removeCallbacks(startWaitingSample);
+            quietForMedia(false);
+            if (systemEqPanel != null) systemEqPanel.setSample(false, note);
+            return;
+        }
+        if (!TunePlayer.playing() || sampleClosing) return;
+        sampleRun++;
+        Sfx.hush(false);
+        TunePlayer.mute(true);
+        sampleClosing = true;
+        if (systemEqPanel != null) systemEqPanel.setSample(false, note);
+        closeSample();
+    }
+
+    /**
+     * Closes the silenced sample's stream. The Speaker EQ helper writes its curve to the stream's
+     * path in several steps; a path that closes between two of them leaves the change unfinished,
+     * and the EQ off until Restore filters is pressed. So the stream stays open while a change
+     * from this app is running, and for the first seconds, in which the EQ worker makes its own.
+     */
+    private void closeSample() {
+        sampleHandler.removeCallbacks(closeSample);
+        if (!sampleClosing) return;
+        boolean writing = systemEqPanel != null && systemEqPanel.working();
+        long early = sampleStartedAt + SAMPLE_SETTLE_MS - android.os.SystemClock.uptimeMillis();
+        if (!isDestroyed() && (writing || early > 0)) {
+            sampleHandler.postDelayed(closeSample, writing ? 250 : Math.min(early, SAMPLE_SETTLE_MS));
+            return;
+        }
+        sampleClosing = false;
+        TunePlayer.stop();
+        if (sampleRestart && !isDestroyed()) {
+            sampleRestart = false;
+            startSample();
+        } else {
+            // A stream that opens beside the closing Media output takes the format the speaker has.
+            quietForMedia(false);
+        }
+    }
+
+    /** A stream that lost its output, to headphones for instance, plays nothing more: say so instead of "Playing". */
+    private void watchSample(final int run) {
+        if (run != sampleRun || !TunePlayer.playing() || isFinishing() || isDestroyed()) return;
+        if (!TunePlayer.alive()) {
+            stopSample("Stopped: the sound output changed.");
+            return;
+        }
+        systemEqPanel.postDelayed(() -> watchSample(run), 2000);
+    }
+
+    /**
+     * Names the speaker path the sample is on. A path the Speaker EQ does not know would make its
+     * worker switch the EQ off, so the sample is stopped at once if the device reports one.
+     */
+    private void nameSamplePath(final int run, final int path, final int attempt) {
+        if (run != sampleRun || !TunePlayer.playing() || isFinishing() || isDestroyed()) return;
+        worker.execute(() -> {
+            final RootClient.Result result = root.inspectRoute();
+            final RouteOverlayStatus found = RouteOverlayStatus.parse(result.exitCode, result.output, result.timedOut);
+            runOnUiThread(() -> {
+                if (run != sampleRun || !TunePlayer.playing() || isFinishing() || isDestroyed()) return;
+                appendReport("sample_route · sent to " + SAMPLE_PATHS[path] + " · " + TunePlayer.describe(), result);
+                if (found.state == RouteOverlayStatus.State.UNSUPPORTED || found.state == RouteOverlayStatus.State.MIXED) {
+                    stopSample("Stopped: it played on a speaker path the EQ does not work with.");
+                    notice("Sample stopped: it played on a speaker path the Speaker EQ does not work with.");
+                } else if (found.state == RouteOverlayStatus.State.SUPPORTED) {
+                    systemEqPanel.setSample(true, samplePathNote(path, found.title));
+                } else if ((found.state == RouteOverlayStatus.State.BUSY || found.state == RouteOverlayStatus.State.CHECKING
+                        || found.state == RouteOverlayStatus.State.IDLE) && attempt < 2) {
+                    // Busy, the route still changing, or the stream not yet seen: look again.
+                    systemEqPanel.postDelayed(() -> nameSamplePath(run, path, attempt + 1), 1500);
+                } else {
+                    systemEqPanel.setSample(true, "Playing. The path could not be read.");
+                }
+            });
+        });
+    }
+
+    // ---------------------------------------------------- full-screen EQ
+
+    /**
+     * The Speaker EQ on the whole screen, with long faders. It is a second view of the panel on the
+     * Equalizer page: it holds no settings of its own, and whatever is changed here is changed there.
+     */
+    private void openEqEditor() {
+        if (systemEqPanel == null || eqEditor != null) return;
+        final SystemEqPanel panel = systemEqPanel;
+        final int bands = 10;
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        boolean wide = metrics.widthPixels > metrics.heightPixels;
+        LinearLayout frame = new LinearLayout(this);
+        frame.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        frame.setBackgroundColor(Ui.BACKGROUND);
+        frame.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        // Beside the faders on a wide screen, above and below them on an upright one.
+        LinearLayout header = Ui.column(this);
+        // The mark beside the title moves while the EQ is read or changed, as the one in the menu does.
+        LinearLayout titleRow = Ui.row(this);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.addView(Ui.title(this, "Speaker EQ", 19), new LinearLayout.LayoutParams(0, -2, 1));
+        ImageView mark = new ImageView(this);
+        editorMark = new Ui.Mark();
+        mark.setImageDrawable(editorMark);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        titleRow.addView(mark, new LinearLayout.LayoutParams(dp(29), dp(23)));
+        header.addView(titleRow, new LinearLayout.LayoutParams(-1, -2));
+        final TextView stateLine = Ui.label(this, "", 12, Ui.MUTED);
+        Ui.add(header, stateLine, 2);
+        Ui.add(header, Ui.caption(this, "Path"), 12);
+        LinearLayout scopeHolder = new LinearLayout(this);
+        scopeHolder.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        String[] scopeNames = panel.scopeNames();
+        final Button[] scopes = new Button[scopeNames.length];
+        String[] scopeHelp = {
+                "One curve for every speaker path. A change made here is given to Primary, ULL and Media alike.",
+                "A curve for the Primary low-latency path only: native Android games and RetroArch.",
+                "A curve for the ultra-low-latency (MMAP) path only, as GameNative uses.",
+                "A curve for the Media paths only: music and video players."};
+        for (int index = 0; index < scopes.length; index++) {
+            final int target = index;
+            scopes[index] = Ui.chip(this, scopeNames[index]);
+            scopes[index].setContentDescription("Edit " + scopeNames[index]);
+            scopes[index].setOnClickListener(v -> panel.setScope(target));
+            Help.set(scopes[index], scopeNames[index], scopeHelp[Math.min(index, scopeHelp.length - 1)]);
+            LinearLayout.LayoutParams scopeParams = wide ? new LinearLayout.LayoutParams(-1, -2)
+                    : new LinearLayout.LayoutParams(0, -2, 1);
+            if (index > 0 && wide) scopeParams.topMargin = dp(6);
+            if (index > 0 && !wide) scopeParams.setMarginStart(dp(6));
+            scopeHolder.addView(scopes[index], scopeParams);
+        }
+        Ui.add(header, scopeHolder, 6);
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        final Button reset = Ui.button(this, "Reset flat", Ui.BUTTON_TONAL);
+        reset.setOnClickListener(v -> panel.resetShown());
+        Help.set(reset, "Reset flat", "Sets every band of the path being edited back to 0 dB. After a failed change "
+                + "this button reads Restore filters and puts the original speaker filters back.");
+        Button done = Ui.sound(Ui.button(this, "Done", Ui.BUTTON_PRIMARY), Sfx.BACK);
+        Help.set(done, "Done", "Closes the full-screen editor. Every change has already been applied; B does the same.");
+        if (wide) {
+            actions.addView(reset, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams doneParams = new LinearLayout.LayoutParams(-1, -2);
+            doneParams.topMargin = dp(8);
+            actions.addView(done, doneParams);
+        } else {
+            actions.addView(done, new LinearLayout.LayoutParams(-2, -2));
+            actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            actions.addView(reset, new LinearLayout.LayoutParams(-2, -2));
+        }
+
+        // Presets, the curve, then the faders taking all the height that is left.
+        LinearLayout main = Ui.column(this);
+        // One button names the preset in use and opens the whole list; a row of chips would run off the screen.
+        final Button presetButton = Ui.button(this, "Preset", Ui.BUTTON_TONAL);
+        presetButton.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        presetButton.setOnClickListener(v -> choosePreset(panel));
+        Help.set(presetButton, "Preset", "Shows the preset the faders match, or Custom for a curve of your own, and "
+                + "opens the list of ready-made presets and the ones you saved. Choosing one moves the faders and "
+                + "applies it like any other change.");
+        LinearLayout top = Ui.row(this);
+        top.addView(presetButton, new LinearLayout.LayoutParams(0, -2, 1));
+        final Button save = Ui.button(this, "+ Save", Ui.BUTTON_TONAL);
+        save.setContentDescription("Save the faders as your own preset");
+        save.setOnClickListener(v -> panel.saveShown());
+        Help.set(save, "Save preset", "Keeps what the faders show, with its preamp choice, under a name of your own. "
+                + "Saving changes no sound. Your presets are in the Preset list, under Yours.");
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-2, -2);
+        saveParams.setMarginStart(dp(8));
+        top.addView(save, saveParams);
+        final Button sample = Ui.button(this, "Play sample", Ui.BUTTON_TONAL);
+        // One width for both of its texts, so the row does not shift when the sample starts.
+        // Measured on buttons that are never shown: a view that was measured must not have its text changed.
+        int sampleWidth = 0;
+        for (String text : new String[] {"Play sample", "Stop sample"}) {
+            Button probe = Ui.button(this, text, Ui.BUTTON_TONAL);
+            probe.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            sampleWidth = Math.max(sampleWidth, probe.getMeasuredWidth());
+        }
+        sample.setOnClickListener(v -> panel.toggleSample());
+        Help.set(sample, "Sample music", SystemEqPanel.sampleHelp());
+        LinearLayout.LayoutParams sampleParams = new LinearLayout.LayoutParams(sampleWidth, -2);
+        sampleParams.setMarginStart(dp(8));
+        top.addView(sample, sampleParams);
+        main.addView(top, new LinearLayout.LayoutParams(-1, -2));
+        final EqCurveView curve = new EqCurveView(this);
+        LinearLayout.LayoutParams curveParams = new LinearLayout.LayoutParams(-1, dp(wide ? 84 : 106));
+        curveParams.topMargin = dp(8);
+        main.addView(curve, curveParams);
+        LinearLayout bank = Ui.row(this);
+        final BandSlider[] faders = new BandSlider[bands];
+        final TextView[] values = new TextView[bands];
+        final boolean[] syncing = {false};
+        for (int index = 0; index < bands; index++) {
+            final int band = index;
+            LinearLayout column = Ui.column(this);
+            column.setGravity(Gravity.CENTER_HORIZONTAL);
+            values[index] = Ui.label(this, "0", 11, Ui.ACCENT);
+            values[index].setGravity(Gravity.CENTER);
+            column.addView(values[index], new LinearLayout.LayoutParams(-1, -2));
+            BandSlider fader = new BandSlider(this);
+            fader.setMax(24);
+            faders[index] = fader;
+            column.addView(fader, new LinearLayout.LayoutParams(-1, 0, 1));
+            TextView name = Ui.label(this, panel.bandShortName(index), 11, Ui.MUTED);
+            name.setGravity(Gravity.CENTER);
+            column.addView(name, new LinearLayout.LayoutParams(-1, -2));
+            Help.set(fader, panel.bandName(index), SystemEqPanel.bandHelp());
+            fader.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                    if (fromUser && !syncing[0]) panel.editorBand(band, progress);
+                }
+                @Override public void onStartTrackingTouch(SeekBar view) { panel.editorTouch(true); }
+                @Override public void onStopTrackingTouch(SeekBar view) { panel.editorTouch(false); }
+            });
+            bank.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
+        }
+        LinearLayout.LayoutParams bankParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        bankParams.topMargin = dp(8);
+        main.addView(bank, bankParams);
+
+        if (wide) {
+            LinearLayout side = Ui.column(this);
+            side.addView(header, new LinearLayout.LayoutParams(-1, -2));
+            side.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+            side.addView(actions, new LinearLayout.LayoutParams(-1, -2));
+            frame.addView(side, new LinearLayout.LayoutParams(dp(128), -1));
+            LinearLayout.LayoutParams mainParams = new LinearLayout.LayoutParams(0, -1, 1);
+            mainParams.setMarginStart(dp(14));
+            frame.addView(main, mainParams);
+        } else {
+            frame.addView(header, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams mainParams = new LinearLayout.LayoutParams(-1, 0, 1);
+            mainParams.topMargin = dp(10);
+            frame.addView(main, mainParams);
+            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, -2);
+            actionParams.topMargin = dp(10);
+            frame.addView(actions, actionParams);
+        }
+
+        final Runnable sync = () -> {
+            boolean usable = panel.bandsUsable();
+            syncing[0] = true;
+            for (int index = 0; index < bands; index++) {
+                faders[index].setProgress(panel.bandProgress(index));
+                faders[index].setEnabled(usable);
+                String value = panel.bandValue(index);
+                values[index].setText(value);
+                values[index].setTextColor(panel.bandProgress(index) == 12 ? Ui.FAINT : Ui.ACCENT);
+                faders[index].setContentDescription(panel.bandName(index) + ", " + value + " decibels");
+            }
+            syncing[0] = false;
+            panel.drawCurve(curve);
+            stateLine.setText(panel.stateText());
+            stateLine.setTextColor(panel.stateLevel() == SystemEqPanel.LEVEL_ATTENTION ? Ui.ACCENT : Ui.MUTED);
+            for (int index = 0; index < scopes.length; index++) {
+                scopes[index].setSelected(index == panel.scope());
+                scopes[index].setEnabled(panel.scopeUsable(index));
+            }
+            presetButton.setText("Preset · " + panel.shownPresetName());
+            presetButton.setContentDescription("Preset: " + panel.shownPresetName() + ". Choose another");
+            presetButton.setEnabled(panel.presetsUsable());
+            save.setEnabled(panel.saveUsable());
+            sample.setText(panel.samplePlaying() ? "Stop sample" : "Play sample");
+            sample.setContentDescription(panel.samplePlaying() ? "Stop the sample music. " + panel.sampleNote()
+                    : "Play the sample music");
+            sample.setEnabled(panel.sampleUsable());
+            reset.setText(panel.resetLabel());
+            reset.setEnabled(panel.resetUsable());
+        };
+
+        final android.app.Dialog dialog = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        dialog.setContentView(frame);
+        dialog.setOnKeyListener((shown, code, event) -> dialog.getWindow() != null
+                && Pad.dispatch(dialog.getWindow(), event, dialogHost));
+        dialog.setOnDismissListener(shown -> {
+            panel.setEditor(null);
+            editorMark = null;
+            if (eqEditor == dialog) eqEditor = null;
+        });
+        dialog.setOnCancelListener(shown -> Sfx.play(Sfx.BACK));
+        done.setOnClickListener(v -> dialog.dismiss());
+        eqEditor = dialog;
+        Sfx.play(Sfx.OPEN);
+        dialog.show();
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(-1, -1);
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Ui.BACKGROUND));
+            window.setStatusBarColor(Ui.BACKGROUND);
+            window.setNavigationBarColor(Ui.BACKGROUND);
+        }
+        keepGamepadFocus(frame);
+        panel.setEditor(sync);
+        showWorking();
+        // With a gamepad, start on the first fader: that is what the editor is for. A view can only
+        // take focus once it has a size, so this waits for the window's first layout.
+        faders[0].post(() -> { if (!frame.isInTouchMode()) faders[0].requestFocus(); });
+    }
+
+    /** The list behind the editor's Preset button: the ready-made presets, then the user's own, three to a row. */
+    private void choosePreset(final SystemEqPanel panel) {
+        LinearLayout body = dialogBody("Presets", "");
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFocusable(false);
+        LinearLayout grid = Ui.column(this);
+        scroll.addView(grid, new ScrollView.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, -2, 1);
+        scrollParams.topMargin = dp(10);
+        body.addView(scroll, scrollParams);
+        Button cancel = Ui.cancel(this, "Cancel");
+        LinearLayout actions = Ui.row(this);
+        actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        actions.addView(cancel, new LinearLayout.LayoutParams(-2, -2));
+        Ui.add(body, actions, 12);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        final View[] current = {null};
+        boolean anyChosen = panel.shownBuiltIn() >= 0 || panel.shownCustom() >= 0;
+        String[] builtIn = panel.builtInNames();
+        Library library = panel.presetLibrary();
+        final int perRow = 3;
+        for (int group = 0; group < 2; group++) {
+            int count = group == 0 ? builtIn.length : library.size();
+            if (group == 1 && count > 0) Ui.add(grid, Ui.caption(this, "Yours"), 12);
+            LinearLayout line = null;
+            for (int index = 0; index < count; index++) {
+                final int target = index;
+                final boolean own = group == 1;
+                String name = own ? library.name(index) : builtIn[index];
+                if (index % perRow == 0) {
+                    line = Ui.row(this);
+                    Ui.add(grid, line, index == 0 && !own ? 0 : 8);
+                }
+                Button chip = Ui.chip(this, name);
+                chip.setSingleLine(true);
+                chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                chip.setContentDescription(name + (own ? ", your preset" : " preset"));
+                boolean chosen = own ? index == panel.shownCustom() : index == panel.shownBuiltIn();
+                chip.setSelected(chosen);
+                // With a gamepad, start on the preset in use, or on the first one for a hand-made curve.
+                if (chosen || (!anyChosen && current[0] == null)) current[0] = chip;
+                chip.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    if (own) panel.chooseCustom(target); else panel.chooseBuiltIn(target);
+                });
+                Help.set(chip, name, own ? "One of your own presets. It moves the faders to the saved curve, with "
+                        + "its preamp choice, and applies it."
+                        : "A ready-made curve. It moves the faders and applies like any other change. These presets "
+                        + "only cut, so the overall level stays the same.");
+                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(0, -2, 1);
+                if (index % perRow > 0) chipParams.setMarginStart(dp(8));
+                line.addView(chip, chipParams);
+            }
+            // Empty places keep the last row's chips the same width as the others.
+            for (int place = count % perRow; line != null && place > 0 && place < perRow; place++) {
+                LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, 1, 1);
+                gap.setMarginStart(dp(8));
+                line.addView(new View(this), gap);
+            }
+        }
+        present(dialog, 460);
+        final View start = current[0];
+        if (start != null) start.post(() -> { if (!start.isInTouchMode()) start.requestFocus(); });
+    }
+
+    private File pendingCompatibilityFile() {
+        if (!pendingCompatibility.matches("dmg-audio-compatibility-[A-Za-z0-9_-]+\\.zip")) return null;
+        return new File(getCacheDir(), pendingCompatibility);
+    }
+
+    private void finishCompatibilityExport(int result, Intent data) {
+        final File archive = pendingCompatibilityFile();
+        pendingCompatibility = "";
+        if (result != RESULT_OK || data == null || data.getData() == null) {
+            if (archive != null) archive.delete();
+            return;
+        }
+        if (archive == null || !archive.isFile()) {
+            notice("The temporary report is unavailable. Export it again.");
+            return;
+        }
+        final Uri destination = data.getData();
+        busy = true;
+        updateControls();
+        worker.execute(() -> {
+            String message;
+            try (InputStream input = new FileInputStream(archive);
+                    OutputStream output = getContentResolver().openOutputStream(destination, "wt")) {
+                if (output == null) throw new java.io.IOException("No output stream");
+                byte[] buffer = new byte[16384];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                message = "Compatibility ZIP saved. Share this file for review.";
+            } catch (Exception error) {
+                message = "Could not save the compatibility ZIP: " + error.getMessage();
+            } finally {
+                archive.delete();
+            }
+            final String toast = message;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                busy = false;
+                updateControls();
+                notice(toast);
+            });
+        });
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == OVERLAY_PERMISSION) {
+            finishOverlayPermission();
+            return;
+        }
+        if (request == EXPORT_COMPATIBILITY) {
+            finishCompatibilityExport(result, data);
+            return;
+        }
+        if (request == EXPORT_PRESETS || request == IMPORT_PRESETS) {
+            if (result != RESULT_OK || data == null || data.getData() == null) {
+                pendingPresets = "";
+                return;
+            }
+            if (request == EXPORT_PRESETS) finishPresetExport(data.getData());
+            else finishPresetImport(data.getData());
+            return;
+        }
+        if (request != EXPORT_REPORT || result != RESULT_OK || data == null || data.getData() == null) return;
+        final Uri destination = data.getData();
+        final String contents = pendingExport;
+        worker.execute(() -> {
+            String message;
+            try (OutputStream output = getContentResolver().openOutputStream(destination, "wt")) {
+                if (output == null) throw new java.io.IOException("No output stream");
+                output.write(contents.getBytes(StandardCharsets.UTF_8));
+                message = "Diagnostic report saved.";
+            } catch (Exception error) {
+                message = "Could not save the report: " + error.getMessage();
+            }
+            final String toast = message;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) notice(toast);
+            });
+        });
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean("volume", volumeSwitch.isChecked());
+        state.putString("volumeMode", volumeMode);
+        state.putString("customVolumeCurve", customVolumeCurve);
+        state.putBoolean("gate", gateSwitch.isChecked());
+        state.putBoolean("precision", precisionSwitch.isChecked());
+        state.putBoolean("eq_periodic", eqPeriodicSwitch.isChecked());
+        state.putBoolean("expander_ll", expanderLlSwitch.isChecked());
+        state.putBoolean("expander_ull", expanderUllSwitch.isChecked());
+        state.putBoolean("expander_media", expanderMediaSwitch.isChecked());
+        state.putBoolean("ull_bass_bypass", ullBassBypassSwitch.isChecked());
+        state.putBoolean("media_gain_unity", mediaGainUnitySwitch.isChecked());
+        state.putInt("eq", eqModeControl.getSelectedItemPosition());
+        state.putInt("page", page);
+        state.putBoolean("configurationLoaded", configurationLoaded);
+        state.putString("report", report);
+        state.putString("pendingExport", pendingExport);
+        state.putString("pendingCompatibility", pendingCompatibility);
+        state.putBoolean("overlayPermissionPending", overlayPermissionPending);
+        state.putString("pendingPresets", pendingPresets);
+        if (keepStatus) saveStatus(state);
+        super.onSaveInstanceState(state);
+    }
+
+    /** What the last check found, for a rebuild that only changes the look. Read back by {@link #restoreStatus}. */
+    private void saveStatus(Bundle state) {
+        StringBuilder known = new StringBuilder();
+        for (Map.Entry<String, String> entry : status.entrySet()) {
+            known.append(entry.getKey()).append('=').append(entry.getValue()).append('\n');
+        }
+        state.putString("status", known.toString());
+        state.putString("headline", String.valueOf(headline.getText()));
+        state.putBoolean("headlineAttention", headline.getCurrentTextColor() == Ui.ACCENT);
+        state.putString("explanation", String.valueOf(explanation.getText()));
+        state.putString("deviceLine", String.valueOf(deviceLine.getText()));
+        state.putInt("statusLevel", statusLevel);
+        state.putString("verifySummary", verifySummary);
+    }
+
+    private void requestRouteOverlay() {
+        if (Settings.canDrawOverlays(this)) {
+            startRouteOverlay();
+            return;
+        }
+        overlayPermissionPending = true;
+        try {
+            startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())), OVERLAY_PERMISSION);
+        } catch (RuntimeException error) {
+            overlayPermissionPending = false;
+            notice("Allow Display over other apps for " + APP_NAME + " in Android Settings, "
+                    + "then tap Show overlay.");
+        }
+    }
+
+    private void finishOverlayPermission() {
+        if (!overlayPermissionPending) return;
+        overlayPermissionPending = false;
+        if (Settings.canDrawOverlays(this)) startRouteOverlay();
+        else notice("Display over other apps permission is needed for the overlay.");
+    }
+
+    private void startRouteOverlay() {
+        // Optional: the overlay still works if notifications are declined.
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED
+                && !getPreferences(MODE_PRIVATE).getBoolean("overlayNotificationAsked", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("overlayNotificationAsked", true).apply();
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                    OVERLAY_NOTIFICATION_PERMISSION);
+            return;
+        }
+        try {
+            startForegroundService(new Intent(this, RouteOverlayService.class));
+        } catch (RuntimeException error) {
+            notice("Could not start the route overlay. Try again while this app is open.");
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == OVERLAY_NOTIFICATION_PERMISSION && Settings.canDrawOverlays(this)) startRouteOverlay();
+    }
+
+    @Override protected void onPause() {
+        // The sample music ends, and the app's sounds let go of the speaker path, when the app is not in front.
+        stopSample("");
+        Sfx.onScreen(false);
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        Sfx.onScreen(true);
+        // Some Settings implementations omit an activity result. Always verify the grant.
+        if (overlayPermissionPending && Settings.canDrawOverlays(this)) finishOverlayPermission();
+    }
+
+    @Override protected void onDestroy() {
+        // Nothing of the sample outlives the activity.
+        sampleHandler.removeCallbacks(closeSample);
+        sampleHandler.removeCallbacks(startWaitingSample);
+        sampleClosing = sampleRestart = sampleWaiting = false;
+        quietForMedia(false);
+        TunePlayer.stop();
+        if (eqEditor != null) eqEditor.dismiss();
+        if (systemEqPanel != null) systemEqPanel.dispose();
+        worker.shutdown(); // Let an already-started write finish; do not interrupt root halfway through.
+        // Leaving the app ends its idle root shell. A write still in progress keeps it.
+        if (isFinishing()) RootClient.closeSession();
+        super.onDestroy();
+    }
+
+    private String value(String key, String fallback) {
+        String found = status.get(key);
+        return found == null || found.isEmpty() ? fallback : found;
+    }
+
+    private int dp(int size) {
+        return Ui.dp(this, size);
+    }
+}

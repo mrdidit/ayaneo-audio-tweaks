@@ -1,0 +1,236 @@
+{
+  "status": "candidate_prepared_locally_not_applied",
+  "device_actions": "None. No installation, reboot, volume change, playback, or device command was performed to create this candidate.",
+  "purpose": "Persistent speaker music volume policy candidate for the inspected July 2025 Pocket DMG firmware. This does not claim to fix noise gating or distortion.",
+  "intended_firmware": "01.00_20250708_private_user",
+  "comparison_device": {
+    "serial": "DMG0000000000001",
+    "reported_build": "01.00_20241114_private_user",
+    "provenance": "User identifies this as a custom rollback comparison unit retaining July AYA apps. Its measured policy is a reference, not evidence that this is an unmodified stock November image."
+  },
+  "change": {
+    "stream": "AUDIO_STREAM_MUSIC",
+    "device_category": "DEVICE_CATEGORY_SPEAKER",
+    "old_reference": "DEFAULT_DEVICE_CATEGORY_SPEAKER_VOLUME_CURVE",
+    "candidate_reference": "DEFAULT_MEDIA_VOLUME_CURVE",
+    "candidate_points_index_millibels": [
+      [
+        1,
+        -5800
+      ],
+      [
+        20,
+        -4000
+      ],
+      [
+        60,
+        -1700
+      ],
+      [
+        100,
+        0
+      ]
+    ],
+    "index_min": 0,
+    "index_max": 15,
+    "mount_target": "/vendor/etc/audio_policy_volumes.xml",
+    "byte_edit": "One reference string substitution in the MUSIC/SPEAKER element. Every other XML byte is preserved."
+  },
+  "inputs": [
+    {
+      "path": "diagnostics/config/audio_policy_volumes.xml",
+      "sha256": "6732440a6237e80159e71cd4b861d94b9aed6908070a43786f9e216bfbb3f2c7"
+    },
+    {
+      "path": "diagnostics/config/default_volume_tables.xml",
+      "sha256": "2f393725cde400638434bdbd5af18d662393a8c826449819b3cf527fecbbe651"
+    },
+    {
+      "path": "diagnostics/devices/DMG0000000000001/full-curve-runtime.txt",
+      "sha256": "97c8654dba3ee92ac7ffa06eedcd6d24ee202c2b750d6a39d4c623a92c874a52"
+    }
+  ],
+  "files": [
+    {
+      "path": "module.prop",
+      "sha256": "c278121aa6e9bd54b30a90ef9e26d627444c8d19a8e3b791dae0f8f94e7a724e",
+      "mode": "0644"
+    },
+    {
+      "path": "system/vendor/etc/audio_policy_volumes.xml",
+      "sha256": "1a896aa218c343b14cbebbe41fe2c9e1b22a273a19d4646c4aad62d034ed75e2",
+      "mode": "0644"
+    }
+  ],
+  "validation": {
+    "original_and_candidate_xml_parse": true,
+    "all_reference_names_resolve_against_existing_july_tables": true,
+    "exactly_one_target_element": true,
+    "reverse_substitution_restores_original_bytes": true,
+    "stream_device_mapping_count": 70,
+    "changed_mappings": [
+      {
+        "stream": "AUDIO_STREAM_MUSIC",
+        "device_category": "DEVICE_CATEGORY_SPEAKER"
+      }
+    ],
+    "all_other_resolved_curves_unchanged": true,
+    "candidate_default_media_points_match_comparison_speaker_curve": true,
+    "all_16_indices_match_comparison_runtime": true,
+    "nonmute_comparison_tolerance_db": 1e-05,
+    "steps": [
+      {
+        "index": 0,
+        "muted": true,
+        "candidate_db": null,
+        "comparison_runtime_db": -758.0,
+        "match": true,
+        "note": "-758 is the Android mute/minimum sentinel, not physical attenuation."
+      },
+      {
+        "index": 1,
+        "normalized_curve_index": 6,
+        "candidate_db": -53.263157895,
+        "comparison_runtime_db": -53.263157,
+        "difference_db": -8.95e-07,
+        "match": true
+      },
+      {
+        "index": 2,
+        "normalized_curve_index": 13,
+        "candidate_db": -46.631578947,
+        "comparison_runtime_db": -46.631577,
+        "difference_db": -1.947e-06,
+        "match": true
+      },
+      {
+        "index": 3,
+        "normalized_curve_index": 20,
+        "candidate_db": -40.0,
+        "comparison_runtime_db": -40.0,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 4,
+        "normalized_curve_index": 26,
+        "candidate_db": -36.55,
+        "comparison_runtime_db": -36.55,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 5,
+        "normalized_curve_index": 33,
+        "candidate_db": -32.525,
+        "comparison_runtime_db": -32.525,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 6,
+        "normalized_curve_index": 40,
+        "candidate_db": -28.5,
+        "comparison_runtime_db": -28.5,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 7,
+        "normalized_curve_index": 46,
+        "candidate_db": -25.05,
+        "comparison_runtime_db": -25.05,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 8,
+        "normalized_curve_index": 53,
+        "candidate_db": -21.025,
+        "comparison_runtime_db": -21.025,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 9,
+        "normalized_curve_index": 60,
+        "candidate_db": -17.0,
+        "comparison_runtime_db": -17.0,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 10,
+        "normalized_curve_index": 66,
+        "candidate_db": -14.45,
+        "comparison_runtime_db": -14.45,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 11,
+        "normalized_curve_index": 73,
+        "candidate_db": -11.475,
+        "comparison_runtime_db": -11.475,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 12,
+        "normalized_curve_index": 80,
+        "candidate_db": -8.5,
+        "comparison_runtime_db": -8.5,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 13,
+        "normalized_curve_index": 86,
+        "candidate_db": -5.95,
+        "comparison_runtime_db": -5.95,
+        "difference_db": 0.0,
+        "match": true
+      },
+      {
+        "index": 14,
+        "normalized_curve_index": 93,
+        "candidate_db": -2.975,
+        "comparison_runtime_db": -2.9749994,
+        "difference_db": -6e-07,
+        "match": true
+      },
+      {
+        "index": 15,
+        "normalized_curve_index": 100,
+        "candidate_db": 0.0,
+        "comparison_runtime_db": 0.0,
+        "difference_db": 0.0,
+        "match": true
+      }
+    ]
+  },
+  "alias_and_routing_review": {
+    "index_alias": "AudioService aliases STREAM_ASSISTANT index control to STREAM_MUSIC; this does not collapse the separately loaded policy curves.",
+    "scope": "Media/games and any attributes routed to MUSIC use the corrected speaker curve. The separate ASSISTANT speaker mapping remains byte-for-byte unchanged; speech-assistant audio can therefore retain its original curve.",
+    "source_evidence": [
+      "diagnostics/baseline/audio_service.txt:138",
+      "diagnostics/baseline/audio_policy.txt:1328",
+      "diagnostics/baseline/audio_policy.txt:1404",
+      "diagnostics/baseline/audio_policy.txt:1455"
+    ],
+    "no_index_count_change": true,
+    "wheel_display_15_step_compatibility_preserved": true
+  },
+  "deployment_requirements": [
+    "Not installed or packaged as a ZIP. Installation and post-reboot verification remain outstanding.",
+    "Before deployment, verify the intended target still loads /vendor/etc/audio_policy_volumes.xml with the recorded source hash, and default_volume_tables.xml with the recorded hash. Rebuild against different input files instead of overwriting them blindly.",
+    "Check for overlapping root-module overlays of the same vendor file.",
+    "After deployment and reboot, query the loaded MUSIC/SPEAKER curve and all 0-15 gains, and confirm other stream/device curves remain unchanged."
+  ],
+  "limits": [
+    "This reproduces measured digital gain mapping, not a measured acoustic loudness curve.",
+    "The first audible gain is approximately -53.263 dB, step2 -46.632 dB and step3 -40 dB; the previous +15 dB transition becomes approximately +6.632 dB.",
+    "A quieter signal may reveal downstream threshold behavior. No gate, amplifier protection, EQ, or dynamics-processing settings are changed.",
+    "No persistent device behavior has yet been validated for this candidate."
+  ]
+}

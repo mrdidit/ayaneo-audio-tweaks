@@ -1,0 +1,226 @@
+package dev.dmgaudio.fix;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.widget.SeekBar;
+
+/**
+ * A vertical mixing-desk fader for one EQ band.
+ *
+ * It remains a SeekBar, so progress, listeners and accessibility actions behave
+ * as the framework defines them; only drawing, touch and keys are replaced.
+ *
+ * Touch: drag the fader cap. A touch that starts elsewhere on the track is left
+ * to the page, so scrolling past the faders cannot change the sound by
+ * accident. Gamepad or keyboard: left and right move
+ * between bands as usual; press A (or Enter) to hold the fader, then up and down
+ * change it and A or B releases it. Holding is explicit so that up and down can
+ * still leave the row of faders.
+ */
+final class BandSlider extends SeekBar {
+    private final Paint paint = new Paint();
+    private final float density;
+    private OnSeekBarChangeListener client;
+    private boolean userChange;
+    private boolean tracking;
+    private boolean held;
+    private float grabOffset;
+
+    BandSlider(Context context) {
+        super(context);
+        density = context.getResources().getDisplayMetrics().density;
+        setProgressDrawable(null);
+        setThumb(null);
+        setBackground(null);
+        setPadding(0, 0, 0, 0);
+        setFocusable(true);
+        setDefaultFocusHighlightEnabled(false); // The cap draws its own focus ring.
+    }
+
+    @Override public void setOnSeekBarChangeListener(OnSeekBarChangeListener listener) {
+        client = listener;
+        // Changes this view makes for the user are reported as user changes,
+        // exactly as a framework SeekBar reports its own touch and key input.
+        super.setOnSeekBarChangeListener(listener == null ? null : new OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                listener.onProgressChanged(bar, progress, fromUser || userChange);
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { listener.onStartTrackingTouch(bar); }
+            @Override public void onStopTrackingTouch(SeekBar bar) { listener.onStopTrackingTouch(bar); }
+        });
+    }
+
+    boolean isHeld() { return held; }
+
+    /** A step from the gamepad or keyboard, with its sound. */
+    private void step(int change, KeyEvent event) {
+        int before = getProgress();
+        setByUser(before + change);
+        if (getProgress() != before) Sfx.play(change > 0 ? Sfx.UP : Sfx.DOWN);
+        else if (event.getRepeatCount() == 0) Sfx.play(Sfx.BUMP);
+    }
+
+    private void setByUser(int progress) {
+        progress = Math.max(0, Math.min(getMax(), progress));
+        if (progress == getProgress()) return;
+        userChange = true;
+        try {
+            setProgress(progress);
+        } finally {
+            userChange = false;
+        }
+    }
+
+    @Override protected synchronized void onMeasure(int widthSpec, int heightSpec) {
+        int width = getDefaultSize(Math.round(44 * density), widthSpec);
+        int height = getDefaultSize(Math.round(160 * density), heightSpec);
+        setMeasuredDimension(width, height);
+    }
+
+    private float inset() { return 15 * density; }
+
+    private float positionOf(int progress) {
+        float travel = getHeight() - 2 * inset();
+        return inset() + travel * (1f - progress / (float) Math.max(1, getMax()));
+    }
+
+    @Override protected synchronized void onDraw(Canvas canvas) {
+        boolean enabled = isEnabled();
+        float unit = Math.round(2 * density);
+        float x = Math.round(getWidth() / 2f);
+        float top = inset();
+        float bottom = getHeight() - inset();
+        float thumb = Math.round(positionOf(getProgress()));
+        int steps = Math.max(1, getMax());
+        int zero = steps / 2;
+        float pitch = (bottom - top) / steps;
+        float half = Math.round(5 * density);
+        // A column of segments, one per step, lit from the centre line to the cap.
+        int progress = getProgress();
+        for (int step = 0; step < steps; step++) {
+            // Segment "step" covers the travel between values step and step + 1, counted from the bottom.
+            boolean lit = progress > zero ? step >= zero && step < progress : step < zero && step >= progress;
+            float segmentBottom = bottom - step * pitch;
+            paint.setColor(lit ? (enabled ? Ui.ACCENT : Ui.ACCENT_DIM) : Ui.SURFACE_HIGH);
+            canvas.drawRect(x - half, Math.round(segmentBottom - pitch + unit / 2), x + half,
+                    Math.round(segmentBottom - unit / 2), paint);
+        }
+        // Zero marks either side of the column.
+        float middle = Math.round(positionOf(zero));
+        paint.setColor(enabled ? Ui.MUTED : Ui.FAINT);
+        canvas.drawRect(x - half - 3 * unit, middle - unit / 2, x - half - unit, middle + unit / 2, paint);
+        canvas.drawRect(x + half + unit, middle - unit / 2, x + half + 3 * unit, middle + unit / 2, paint);
+        // Fader cap: a block with stepped corners on a hard shadow.
+        float capWidth = Math.round(Math.min(getWidth() - 4 * density, 30 * density) / 2);
+        float capHeight = Math.round(8 * density);
+        boolean grabbed = held || tracking;
+        if (enabled && (grabbed || isFocused())) {
+            paint.setColor(grabbed ? Ui.ACCENT : Ui.ACCENT_DIM);
+            block(canvas, x - capWidth - 2 * unit, thumb - capHeight - 2 * unit,
+                    x + capWidth + 2 * unit, thumb + capHeight + 2 * unit, unit);
+        } else {
+            paint.setColor(Ui.SHADOW);
+            block(canvas, x - capWidth + unit, thumb - capHeight + unit, x + capWidth + unit, thumb + capHeight + unit, unit);
+        }
+        paint.setColor(enabled ? Ui.TEXT : Ui.FAINT);
+        block(canvas, x - capWidth, thumb - capHeight, x + capWidth, thumb + capHeight, unit);
+        paint.setColor(enabled ? Ui.ON_ACCENT : Ui.SURFACE);
+        canvas.drawRect(x - capWidth + 2 * unit, thumb - unit / 2, x + capWidth - 2 * unit, thumb + unit / 2, paint);
+    }
+
+    /** A rectangle with each corner cut by one square step. */
+    private void block(Canvas canvas, float left, float top, float right, float bottom, float unit) {
+        canvas.drawRect(left + unit, top, right - unit, bottom, paint);
+        canvas.drawRect(left, top + unit, right, bottom - unit, paint);
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        if (!isEnabled()) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                grabOffset = event.getY() - positionOf(getProgress());
+                if (Math.abs(grabOffset) > 26 * density) return false; // Not on the cap: let the page scroll.
+                // A held fader keeps its own vertical drags inside a scrolling page.
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                tracking = true;
+                setPressed(true);
+                if (client != null) client.onStartTrackingTouch(this);
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (tracking) moveTo(event.getY() - grabOffset);
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (tracking) {
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP) moveTo(event.getY() - grabOffset);
+                    tracking = false;
+                    setPressed(false);
+                    if (client != null) client.onStopTrackingTouch(this);
+                    invalidate();
+                }
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private void moveTo(float y) {
+        float travel = Math.max(1, getHeight() - 2 * inset());
+        float fraction = 1f - (y - inset()) / travel;
+        setByUser(Math.round(fraction * getMax()));
+    }
+
+    @Override public boolean onKeyDown(int code, KeyEvent event) {
+        if (!isEnabled()) return false;
+        boolean confirm = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_BUTTON_A;
+        if (confirm) {
+            if (event.getRepeatCount() == 0) setHeld(!held);
+            return true;
+        }
+        if (held) {
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_UP: step(1, event); return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN: step(-1, event); return true;
+                case KeyEvent.KEYCODE_BUTTON_B:
+                case KeyEvent.KEYCODE_BACK:
+                case KeyEvent.KEYCODE_ESCAPE: setHeld(false); return true;
+                default: break;
+            }
+        }
+        // Plus and minus adjust at any time, as on a framework SeekBar.
+        if (code == KeyEvent.KEYCODE_PLUS || code == KeyEvent.KEYCODE_EQUALS) { step(1, event); return true; }
+        if (code == KeyEvent.KEYCODE_MINUS) { step(-1, event); return true; }
+        return false; // Arrows move focus between the faders and the rest of the page.
+    }
+
+    @Override public synchronized void setProgress(int progress) {
+        super.setProgress(progress);
+        invalidate(); // No framework thumb or track is present to redraw for us.
+    }
+
+    private void setHeld(boolean value) {
+        if (held == value) return;
+        held = value;
+        Sfx.play(value ? Sfx.GRAB : Sfx.DROP);
+        invalidate();
+    }
+
+    @Override protected void onFocusChanged(boolean focused, int direction, android.graphics.Rect previous) {
+        super.onFocusChanged(focused, direction, previous);
+        if (!focused) held = false;
+        invalidate();
+    }
+
+    @Override public void setEnabled(boolean enabled) {
+        super.setEnabled(enabled);
+        if (!enabled) held = false;
+        invalidate();
+    }
+
+    @Override public CharSequence getAccessibilityClassName() { return SeekBar.class.getName(); }
+}

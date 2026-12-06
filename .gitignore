@@ -1,0 +1,10 @@
+.build/
+build/
+local.properties
+*.keystore
+*.jks
+*.p12
+__pycache__/
+.pytest_cache/
+# Release folders written by tools/package_release.py
+/[0-9]*.[0-9]*.[0-9]*/

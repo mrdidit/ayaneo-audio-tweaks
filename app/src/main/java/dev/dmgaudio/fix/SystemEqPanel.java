@@ -1,0 +1,1083 @@
+package dev.dmgaudio.fix;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Experimental live controls. Merely opening this panel never applies EQ. */
+final class SystemEqPanel extends LinearLayout {
+    interface Reporter { void report(String action, RootClient.Result result); }
+    /** Shows the dialogs for the user's own presets; the panel has no windows of its own. */
+    interface PresetHost {
+        void askPresetName(String suggestion);
+        void managePresets();
+        /** Opens the large editor; it mirrors this panel through the editor methods below. */
+        void openEditor();
+        /** Starts the sample music, or stops it when it is playing. The host tells the panel with setSample. */
+        void toggleSample();
+    }
+    /** The speaker paths that can each carry their own curve, in backend order. */
+    static final String[] PATH_NAMES = {"Primary", "ULL", "Media"};
+    private static final String[] PATH_KEYS = {"", "_ull", "_media"};
+    private static final String[] SCOPE_NAMES = {"All paths", "Primary", "ULL", "Media"};
+    static final String CUSTOM_PRESETS = "custom_presets";
+    static final int LEVEL_IDLE = 0;
+    static final int LEVEL_ON = 1;
+    static final int LEVEL_ATTENTION = 2;
+    private static final String[] BANDS = {"31.5 Hz · Sub bass", "63 Hz · Bass", "125 Hz · Bass",
+            "250 Hz · Warmth", "500 Hz · Low mids", "1 kHz · Midrange", "2 kHz · Upper mids",
+            "4 kHz · Presence", "8 kHz · Treble", "16 kHz · Air"};
+    private static final String[] SHORT_BANDS = {"31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"};
+    // Starting points, in half decibels. Each shapes the sound by cutting only, so
+    // the automatic preamp (sum of boosts plus a 0.05 dB margin) keeps the level.
+    private static final String[] PRESET_NAMES = {"Flat", "Bass", "Warm", "Vocal", "Bright", "V-shape", "Smooth"};
+    private static final int[][] PRESETS = {
+            {0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+            {0, 0, 0, -2, -5, -6, -6, -6, -6, -6},
+            {0, 0, 0, -1, -2, -4, -6, -7, -7, -6},
+            {-8, -7, -5, -3, -1, 0, 0, -1, -4, -6},
+            {-6, -6, -6, -6, -5, -4, -2, 0, 0, 0},
+            {0, 0, -2, -5, -7, -8, -6, -3, 0, 0},
+            {0, 0, 0, 0, 0, -1, -4, -6, -4, -1}};
+    private final Activity activity;
+    private final RootClient root;
+    private final Reporter reporter;
+    private final SharedPreferences preferences;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final SeekBar[] sliders = new SeekBar[BANDS.length];
+    private final TextView[] values = new TextView[BANDS.length];
+    private final Button[] presets = new Button[PRESET_NAMES.length];
+    private final EqSpec[] specs = {new EqSpec(), new EqSpec(), new EqSpec()};
+    private final RadioButton[] scopes = new RadioButton[SCOPE_NAMES.length];
+    private final java.util.List<Button> customChips = new java.util.ArrayList<>();
+    private final LinearLayout customRow;
+    private final Button savePreset;
+    private final Button editPresets;
+    private final TextView pathSummary;
+    private Library library;
+    private PresetHost presetHost;
+    /** 0 edits every path together; 1..3 edit one path. */
+    private int scope;
+    private final Switch enabled;
+    private final View stateDot;
+    private final TextView state;
+    private final EqCurveView curve;
+    private final TextView headroom;
+    private final RadioButton autoHeadroom;
+    private final RadioButton manualHeadroom;
+    private final SeekBar manualPreamp;
+    private final TextView preampLabel;
+    private final TextView preampValue;
+    private final TextView headroomNote;
+    private final Switch restoreOnBoot;
+    private final TextView bootResult;
+    private final Button reset;
+    private final Button refresh;
+    private final Button fullScreen;
+    private static final String SAMPLE_IDLE = "A short tune with bass, to hear the EQ without a game. ";
+    private Button sample;
+    private TextView sampleNote;
+    private boolean samplePlaying;
+    /** Redraws the full-screen editor, while one is open. */
+    private Runnable editorSync;
+    private Runnable workingSync;
+    private java.util.function.LongSupplier settleWait;
+    private float shownPreampDb;
+    private boolean supported;
+    private boolean busy;
+    private boolean reflecting;
+    private boolean disposed;
+    private boolean initialRead = true;
+    private boolean pending;
+    private boolean dragging;
+    private boolean legacyPilot;
+    private boolean legacyFive;
+    private boolean restoreRequired;
+    private boolean restoreWaiting;
+    private boolean observedEnabled;
+    private boolean unappliedDraft;
+    private boolean cancelDragSubmit;
+    private int stateLevel = LEVEL_IDLE;
+    private long revision;
+    private final Runnable submit = () -> dispatch(false);
+
+    SystemEqPanel(Activity activity, RootClient root, Reporter reporter) {
+        super(activity);
+        this.activity = activity;
+        this.root = root;
+        this.reporter = reporter;
+        preferences = activity.getSharedPreferences(EqPrefs.FILE, 0);
+        setOrientation(VERTICAL);
+
+        // Card 1: power, state, response curve, presets and the ten faders.
+        LinearLayout main = Ui.card(activity);
+        addView(main, new LayoutParams(-1, -2));
+        enabled = Ui.toggle(activity, "Speaker EQ");
+        enabled.setTextSize(24);
+        main.addView(enabled, new LayoutParams(-1, -2));
+        Help.set(enabled, "Speaker EQ", "Switches the ten-band equaliser for the built-in speakers on or off. "
+                + "It works on the sound as it plays, so no restart is needed. The Ayaneo Equalizer has to be "
+                + "disabled first (Tweaks page). Off puts the original speaker filters back.");
+        LinearLayout stateRow = Ui.row(activity);
+        stateDot = Ui.dot(activity, Ui.IDLE);
+        LayoutParams dotParams = new LayoutParams(dp(8), dp(8));
+        dotParams.setMarginStart(dp(8));
+        stateRow.addView(stateDot, dotParams);
+        state = Ui.label(activity, "Checking speaker EQ…", 14, Ui.MUTED);
+        state.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        LayoutParams stateParams = new LayoutParams(0, -2, 1);
+        stateParams.setMarginStart(dp(8));
+        stateRow.addView(state, stateParams);
+        Ui.add(main, stateRow, 2);
+        library = Library.parse(preferences.getString(CUSTOM_PRESETS, ""), SystemEqPanel::canonicalPreset);
+        loadSpecs();
+        RadioGroup scopeModes = Ui.segments(activity);
+        for (int index = 0; index < scopes.length; index++) {
+            scopes[index] = Ui.segment(activity, SCOPE_NAMES[index]);
+            scopes[index].setContentDescription(index == 0 ? "Edit the curve of every speaker path together"
+                    : "Edit the curve of the " + SCOPE_NAMES[index] + " speaker path only");
+            Ui.addSegment(scopeModes, scopes[index]);
+            Help.set(scopes[index], SCOPE_NAMES[index], index == 0
+                    ? "One curve for every speaker path. A change made here is given to Primary, ULL and Media alike."
+                    : index == 1 ? "A curve for the Primary low-latency path only: native Android games and RetroArch. "
+                    + "The other paths keep theirs."
+                    : index == 2 ? "A curve for the ultra-low-latency (MMAP) path only, as GameNative uses. "
+                    + "The other paths keep theirs."
+                    : "A curve for the Media paths only: music and video players. The other paths keep theirs.");
+        }
+        scopeModes.check(scopes[0].getId());
+        Ui.add(main, scopeModes, 12);
+        pathSummary = Ui.label(activity, "", 12, Ui.MUTED);
+        Ui.add(main, pathSummary, 6);
+        curve = new EqCurveView(activity);
+        LayoutParams curveParams = new LayoutParams(-1, dp(106));
+        curveParams.topMargin = dp(10);
+        main.addView(curve, curveParams);
+
+        LinearLayout chips = Ui.row(activity);
+        for (int index = 0; index < presets.length; index++) {
+            final int[] gains = PRESETS[index];
+            presets[index] = Ui.chip(activity, PRESET_NAMES[index]);
+            presets[index].setContentDescription(PRESET_NAMES[index] + " preset");
+            presets[index].setOnClickListener(view -> applyPreset(gains));
+            Help.set(presets[index], PRESET_NAMES[index] + " preset", "Moves the faders to a ready-made curve and applies it "
+                    + "like any other change. These presets only cut, so the overall level stays the same.");
+            LayoutParams chipParams = new LayoutParams(-2, -2);
+            if (index > 0) chipParams.setMarginStart(dp(8));
+            chips.addView(presets[index], chipParams);
+        }
+        Ui.add(main, Ui.scrollRow(activity, chips), 12);
+        // A second row for the user's own presets, with its two actions first so they are always in view.
+        LinearLayout mine = Ui.row(activity);
+        savePreset = Ui.chip(activity, "+ Save");
+        savePreset.setContentDescription("Save the faders as your own preset");
+        savePreset.setOnClickListener(view -> {
+            if (presetHost != null) presetHost.askPresetName(suggestedPresetName());
+        });
+        mine.addView(savePreset, new LayoutParams(-2, -2));
+        Help.set(savePreset, "Save preset", "Keeps what the faders show, with its preamp choice, under a name of your own. "
+                + "Saving changes no sound.");
+        editPresets = Ui.chip(activity, "Edit");
+        editPresets.setContentDescription("Rename or delete your own presets");
+        editPresets.setOnClickListener(view -> {
+            if (presetHost != null) presetHost.managePresets();
+        });
+        LayoutParams editParams = new LayoutParams(-2, -2);
+        editParams.setMarginStart(dp(8));
+        mine.addView(editPresets, editParams);
+        Help.set(editPresets, "Edit presets", "Rename or delete your own presets. The built-in ones stay as they are.");
+        customRow = Ui.row(activity);
+        mine.addView(customRow, new LayoutParams(-2, -2));
+        Ui.add(main, Ui.scrollRow(activity, mine), 8);
+
+        LinearLayout bank = Ui.row(activity);
+        for (int index = 0; index < sliders.length; index++) {
+            LinearLayout column = Ui.column(activity);
+            column.setGravity(Gravity.CENTER_HORIZONTAL);
+            values[index] = Ui.label(activity, "0", 11, Ui.ACCENT);
+            values[index].setGravity(Gravity.CENTER);
+            column.addView(values[index], new LayoutParams(-1, -2));
+            SeekBar slider = new BandSlider(activity);
+            slider.setMax(24);
+            slider.setProgress(specs[0].gains[index] + 12);
+            sliders[index] = slider;
+            column.addView(slider, new LayoutParams(-1, dp(160)));
+            Help.set(slider, BANDS[index], bandHelp());
+            TextView name = Ui.label(activity, SHORT_BANDS[index], 11, Ui.MUTED);
+            name.setGravity(Gravity.CENTER);
+            column.addView(name, new LayoutParams(-1, -2));
+            bank.addView(column, new LayoutParams(0, -2, 1));
+        }
+        Ui.add(main, bank, 12);
+        Ui.add(main, Ui.label(activity, "Drag a cap · 0.5 dB steps · applied when you let go · gamepad: A, then ↑ ↓",
+                12, Ui.FAINT), 8);
+        LinearLayout actions = Ui.row(activity);
+        reset = Ui.button(activity, "Reset flat", Ui.BUTTON_TONAL);
+        refresh = Ui.button(activity, "Refresh EQ", Ui.BUTTON_TONAL);
+        fullScreen = Ui.button(activity, "Full screen", Ui.BUTTON_TONAL);
+        fullScreen.setContentDescription("Edit the EQ on the whole screen");
+        fullScreen.setOnClickListener(view -> {
+            if (presetHost != null) presetHost.openEditor();
+        });
+        actions.addView(reset, new LayoutParams(0, -2, 1));
+        LayoutParams next = new LayoutParams(0, -2, 1);
+        next.setMarginStart(dp(8));
+        actions.addView(refresh, next);
+        LayoutParams last = new LayoutParams(0, -2, 1);
+        last.setMarginStart(dp(8));
+        actions.addView(fullScreen, last);
+        Ui.add(main, actions, 12);
+        // Something to listen to while the faders move, without starting a game or a player.
+        LinearLayout listen = Ui.row(activity);
+        listen.setGravity(Gravity.CENTER_VERTICAL);
+        sample = Ui.button(activity, "Play sample", Ui.BUTTON_TONAL);
+        sample.setOnClickListener(view -> {
+            if (presetHost != null) presetHost.toggleSample();
+        });
+        Help.set(sample, "Sample music", sampleHelp());
+        // As wide as each of the three buttons above: a third of the row, less their two gaps.
+        listen.addView(sample, new LayoutParams(0, -2, 1));
+        sampleNote = Ui.label(activity, sampleIdle(), 12, Ui.FAINT);
+        LayoutParams sampleNoteParams = new LayoutParams(0, -2, 2);
+        sampleNoteParams.setMarginStart(dp(16));
+        listen.addView(sampleNote, sampleNoteParams);
+        Ui.add(main, listen, 8);
+        Help.set(reset, "Reset flat", "Sets every band of the path being edited back to 0 dB. The Auto or Manual preamp "
+                + "choice is kept. After a failed change this button reads Restore filters and puts the original "
+                + "speaker filters back.");
+        Help.set(refresh, "Refresh EQ", "Reads the equaliser's state from the device again. It changes nothing.");
+        Help.set(fullScreen, "Full screen", "Opens the faders, the curve and the presets on the whole screen, "
+                + "with longer faders. Changes apply the same way as here.");
+
+        // Card 2: overall level.
+        LinearLayout level = Ui.card(activity);
+        Ui.add(this, level, 12);
+        level.addView(Ui.caption(activity, "Preamp"), new LayoutParams(-1, -2));
+        RadioGroup headroomModes = Ui.segments(activity);
+        autoHeadroom = Ui.segment(activity, "Auto");
+        manualHeadroom = Ui.segment(activity, "Manual");
+        Ui.addSegment(headroomModes, autoHeadroom);
+        Ui.addSegment(headroomModes, manualHeadroom);
+        Help.set(autoHeadroom, "Auto preamp", "Lowers the overall level by the sum of your boosts, so a boosted band "
+                + "cannot push the speakers into distortion. A curve that only cuts costs nothing.");
+        Help.set(manualHeadroom, "Manual preamp", "You choose the overall level yourself. At 0 dB a boosted band is "
+                + "as loud as it can be and may distort; lower the level if it does.");
+        headroomModes.check(specs[0].manual ? manualHeadroom.getId() : autoHeadroom.getId());
+        Ui.add(level, headroomModes, 10);
+        headroom = Ui.label(activity, "", 14, Ui.TEXT);
+        Ui.add(level, headroom, 12);
+        LinearLayout preampRow = Ui.row(activity);
+        preampLabel = Ui.label(activity, "Manual level", 13, Ui.MUTED);
+        preampRow.addView(preampLabel, new LayoutParams(0, -2, 1));
+        preampValue = Ui.label(activity, "0 dB", 13, Ui.ACCENT);
+        preampRow.addView(preampValue, new LayoutParams(-2, -2));
+        Ui.add(level, preampRow, 10);
+        manualPreamp = Ui.slider(activity, 48, false);
+        manualPreamp.setProgress(specs[0].preamp + 48);
+        Ui.add(level, manualPreamp, 0);
+        Help.set(manualPreamp, "Manual level", "The overall level of the equalised sound, from −24 to 0 dB, used while "
+                + "Manual is chosen. Gamepad: A picks the slider up, then left and right change it.");
+        headroomNote = Ui.label(activity, "", 12, Ui.MUTED);
+        Ui.add(level, headroomNote, 2);
+
+        // Card 3: what happens after a restart.
+        LinearLayout after = Ui.card(activity);
+        Ui.add(this, after, 12);
+        restoreOnBoot = Ui.toggle(activity, "Turn EQ back on after a restart");
+        restoreOnBoot.setChecked(preferences.getBoolean(EqPrefs.RESTORE_ON_BOOT, true));
+        after.addView(restoreOnBoot, new LayoutParams(-1, -2));
+        Help.set(restoreOnBoot, "EQ after a restart", "A restart always returns the speakers to their original sound. "
+                + "With this on, and if the EQ was on, the app switches it back on a few seconds after Android has "
+                + "started and shows \"Speaker EQ restored\".");
+        TextView restoreNote = Ui.label(activity, "A restart returns the speakers to their original sound. "
+                + "If EQ was on, the app switches it back on a few seconds after Android starts.", 13, Ui.MUTED);
+        LayoutParams noteParams = new LayoutParams(-1, -2);
+        noteParams.setMarginStart(dp(8));
+        noteParams.topMargin = dp(2);
+        after.addView(restoreNote, noteParams);
+        bootResult = Ui.label(activity, "", 12, Ui.FAINT);
+        LayoutParams resultParams = new LayoutParams(-1, -2);
+        resultParams.setMarginStart(dp(8));
+        resultParams.topMargin = dp(6);
+        after.addView(bootResult, resultParams);
+
+        for (int index = 0; index < sliders.length; index++) {
+            final int band = index;
+            sliders[index].setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                    updateValues();
+                    if (fromUser && !reflecting && !restoreRequired) {
+                        capture();
+                        // Keyboard/accessibility changes do not produce a touch-stop callback.
+                        if (!cancelDragSubmit) changed();
+                    }
+                }
+                @Override public void onStartTrackingTouch(SeekBar view) { editorTouch(true); }
+                @Override public void onStopTrackingTouch(SeekBar view) { editorTouch(false); }
+            });
+        }
+        enabled.setOnCheckedChangeListener((view, checked) -> {
+            if (reflecting) return;
+            // Switching off is the user's decision whatever the backend then reports.
+            if (!checked) rememberIntent(false);
+            changed();
+        });
+        headroomModes.setOnCheckedChangeListener((group, checkedId) -> {
+            if (reflecting || restoreRequired) return;
+            capture();
+            updateValues();
+            updateControls();
+            changed();
+        });
+        manualPreamp.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                updateValues();
+                if (fromUser && !reflecting && !restoreRequired) {
+                    capture();
+                    if (!cancelDragSubmit) changed();
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar view) {
+                dragging = true;
+                cancelDragSubmit = false;
+                handler.removeCallbacks(submit);
+            }
+            @Override public void onStopTrackingTouch(SeekBar view) {
+                dragging = false;
+                if (!reflecting && !restoreRequired && !cancelDragSubmit) changed();
+                cancelDragSubmit = false;
+            }
+        });
+        restoreOnBoot.setOnCheckedChangeListener((view, checked) ->
+                preferences.edit().putBoolean(EqPrefs.RESTORE_ON_BOOT, checked).apply());
+        reset.setOnClickListener(view -> {
+            if (restoreRequired && !restoreWaiting) {
+                reflecting = true;
+                enabled.setChecked(false);
+                reflecting = false;
+                rememberIntent(false);
+                changed();
+                return;
+            }
+            // Flat for the paths being edited; the Auto or Manual choice is kept.
+            for (int path = 0; path < specs.length; path++) {
+                if (!inScope(path)) continue;
+                java.util.Arrays.fill(specs[path].gains, 0);
+                specs[path].preamp = 0;
+            }
+            saveSpecs();
+            show();
+            changed();
+        });
+        refresh.setOnClickListener(view -> refresh());
+        scopeModes.setOnCheckedChangeListener((group, checkedId) -> {
+            for (int index = 0; index < scopes.length; index++) {
+                if (scopes[index].getId() == checkedId) scope = index;
+            }
+            // Only what the faders show changes; nothing is sent until a control is moved.
+            show();
+            // The sample follows the path being edited the next time it is started.
+            if (!samplePlaying) sampleNote.setText(sampleIdle());
+        });
+        rebuildCustomChips();
+        updateValues();
+        updateControls();
+        updateBootResult();
+    }
+
+    static String bandHelp() {
+        return "Raises or lowers this part of the sound by up to 6 dB in half-decibel steps. The change is applied "
+                + "when you let go. Touch: drag the cap. Gamepad: A picks the fader up, up and down change it, "
+                + "A or B puts it down.";
+    }
+
+    // ------------------------------------------------- full-screen editor
+    // The editor is a second view of this panel. It owns no settings: its faders
+    // call in here, and it redraws itself from here whenever anything changes.
+
+    /** True while a request to the Speaker EQ backend is running. */
+    boolean working() { return busy; }
+
+    /**
+     * How long, in milliseconds, a change must still wait (zero or less: none). The host knows
+     * when a stream of the app's own was closed; Android keeps such a speaker path open for a few
+     * seconds more and then closes it, and a change that is being written at that moment is cut
+     * off half way, which leaves the EQ off until Restore filters is pressed.
+     */
+    void setSettleWait(java.util.function.LongSupplier wait) { settleWait = wait; }
+
+    /** Called whenever {@link #working()} may have changed, so the host can show it. */
+    void setWorkingSync(Runnable sync) { workingSync = sync; }
+
+    /** The editor's redraw, or null when it closes. */
+    void setEditor(Runnable sync) {
+        editorSync = sync;
+        if (sync != null) sync.run();
+    }
+
+    int bandProgress(int band) { return sliders[band].getProgress(); }
+    String bandValue(int band) { return halfDb(sliders[band].getProgress() - 12, true); }
+    String bandName(int band) { return BANDS[band]; }
+    String bandShortName(int band) { return SHORT_BANDS[band]; }
+    // What the editor may use is read from this page's own controls, so the two can never disagree.
+    boolean bandsUsable() { return sliders[0].isEnabled(); }
+    boolean presetsUsable() { return presets[0].isEnabled(); }
+    boolean saveUsable() { return savePreset.isEnabled(); }
+    /** Asks for a name and saves what the faders show, as the page's own "+ Save" does. */
+    void saveShown() {
+        if (presetHost != null) presetHost.askPresetName(suggestedPresetName());
+    }
+    boolean sampleUsable() { return sample.isEnabled(); }
+    boolean samplePlaying() { return samplePlaying; }
+    String sampleNote() { return String.valueOf(sampleNote.getText()); }
+    void toggleSample() {
+        if (presetHost != null) presetHost.toggleSample();
+    }
+
+    /** The host's report on the sample music: whether it plays, and a line about it ("" for the usual one). */
+    void setSample(boolean playing, String note) {
+        samplePlaying = playing;
+        sample.setText(playing ? "Stop sample" : "Play sample");
+        sampleNote.setText(note == null || note.isEmpty() ? sampleIdle() : note);
+        sampleNote.setTextColor(playing ? Ui.MUTED : Ui.FAINT);
+        if (editorSync != null) editorSync.run();
+    }
+
+    /** The line beside the sample button while nothing plays: what it is, and the path it will use. */
+    private String sampleIdle() {
+        return SAMPLE_IDLE + (scope == 0 ? "Plays on Primary; choose ULL or Media to hear those paths."
+                : "Plays on " + SCOPE_NAMES[scope] + ".");
+    }
+
+    static String sampleHelp() {
+        return "Plays a short tune made by the app, in the style of 1990s sound-card music, with a bass line, "
+                + "drums, piano, lead and bells, so every band of the equaliser has something to work on. It loops "
+                + "until you stop it or leave the app, and plays at the media volume. It plays on the path being "
+                + "edited: Primary as a native game does, ULL as a low-latency (MMAP) game does, Media as a "
+                + "music player does; All paths plays on Primary. Android has the last word on the path, so the "
+                + "line beside the button names the one the app found once it has checked. Stop and start the "
+                + "sample to move it to another path. Starting the sample hides the route overlay, and the "
+                + "navigation sounds are quiet while it plays. With navigation sounds on, a Media sample starts a "
+                + "few seconds after the press: the app first closes its own silent stream on Primary, because a "
+                + "Media stream that starts beside a Primary one makes the device reset the Primary filters.";
+    }
+    boolean scopeUsable(int index) { return scopes[index].isEnabled(); }
+    boolean resetUsable() { return reset.isEnabled(); }
+    String resetLabel() { return String.valueOf(reset.getText()); }
+    int scope() { return scope; }
+    String[] scopeNames() { return SCOPE_NAMES.clone(); }
+    String[] builtInNames() { return PRESET_NAMES.clone(); }
+    int shownBuiltIn() { return matchingCustom(shown()) >= 0 ? -1 : matchingBuiltIn(shown()); }
+    int shownCustom() { return matchingCustom(shown()); }
+    /** The name of the preset on the faders, or "Custom" for a hand-made curve. */
+    String shownPresetName() { return presetName(shown()); }
+
+    /** The EQ lines of a preset file as a library; lines that are not presets are dropped. */
+    static Library parsePresets(String lines) { return Library.parse(lines, SystemEqPanel::canonicalPreset); }
+
+    void setScope(int index) {
+        if (index >= 0 && index < scopes.length && scopes[index].isEnabled()) scopes[index].setChecked(true);
+    }
+
+    void chooseBuiltIn(int index) {
+        if (index >= 0 && index < PRESETS.length) applyPreset(PRESETS[index]);
+    }
+
+    void chooseCustom(int index) { applyCustom(index); }
+
+    void resetShown() { reset.performClick(); }
+
+    /** Draws what the faders ask for on another curve view. */
+    void drawCurve(EqCurveView target) {
+        target.setCurve(gains(), shownPreampDb, enabled.isChecked(), supported && !restoreRequired);
+    }
+
+    /** A fader of the editor was moved by the user. */
+    void editorBand(int band, int progress) {
+        if (band < 0 || band >= sliders.length || reflecting || !supported || restoreRequired) return;
+        if (sliders[band].getProgress() == progress) return;
+        sliders[band].setProgress(progress);
+        capture();
+        updateValues();
+        // Keyboard and gamepad changes do not produce a touch-stop callback.
+        if (!cancelDragSubmit) changed();
+    }
+
+    /** A drag began or ended, on this page or in the editor. Nothing is sent while a fader is held. */
+    void editorTouch(boolean began) {
+        if (began) {
+            dragging = true;
+            cancelDragSubmit = false;
+            handler.removeCallbacks(submit);
+            return;
+        }
+        dragging = false;
+        if (!reflecting && !restoreRequired && !cancelDragSubmit) changed();
+        cancelDragSubmit = false;
+    }
+
+    /** Adds presets from a file. Nothing the user already has is replaced. See {@link PresetFile#merge}. */
+    int[] mergeCustom(Library incoming) {
+        int[] counts = PresetFile.merge(library, incoming);
+        if (counts[0] > 0) storeLibrary();
+        return counts;
+    }
+
+    /** Moves the faders to a preset. It is applied like any other slider change. */
+    private void applyPreset(int[] gains) {
+        if (!supported || restoreRequired) return;
+        // The preamp choice on screen is kept, so "All paths" really leaves one setting everywhere.
+        EqSpec chosen = shown().copy();
+        System.arraycopy(gains, 0, chosen.gains, 0, gains.length);
+        for (int path = 0; path < specs.length; path++) {
+            if (inScope(path)) specs[path].set(chosen);
+        }
+        saveSpecs();
+        show();
+        changed();
+    }
+
+    /** One of the user's presets: its gains and its preamp choice. */
+    private void applyCustom(int index) {
+        if (!supported || restoreRequired || index < 0 || index >= library.size()) return;
+        EqSpec saved = EqSpec.decode(library.value(index));
+        if (saved == null) return;
+        for (int path = 0; path < specs.length; path++) {
+            if (inScope(path)) specs[path].set(saved);
+        }
+        saveSpecs();
+        show();
+        changed();
+    }
+
+    void setPresetHost(PresetHost host) {
+        presetHost = host;
+        updateControls();
+    }
+
+    /** The user's presets, for the dialog that renames and deletes them. */
+    Library presetLibrary() { return library; }
+
+    /** Saves what the faders show under a name; an existing preset of that name is replaced. */
+    boolean saveCustom(String name) {
+        if (!library.put(name, shown().encode())) return false;
+        storeLibrary();
+        return true;
+    }
+
+    boolean renameCustom(int index, String name) {
+        if (!library.rename(index, name)) return false;
+        storeLibrary();
+        return true;
+    }
+
+    void deleteCustom(int index) {
+        library.remove(index);
+        storeLibrary();
+    }
+
+    private void storeLibrary() {
+        preferences.edit().putString(CUSTOM_PRESETS, library.encode()).apply();
+        rebuildCustomChips();
+        updateValues();
+        updateControls();
+    }
+
+    private static String canonicalPreset(String value) {
+        EqSpec spec = EqSpec.decode(value);
+        return spec == null ? null : spec.encode();
+    }
+
+    private String suggestedPresetName() {
+        int match = matchingCustom(shown());
+        if (match >= 0) return library.name(match);
+        for (int number = 1; number <= Library.MAX_ENTRIES + 1; number++) {
+            if (library.indexOf("Custom " + number) < 0) return "Custom " + number;
+        }
+        return "Custom";
+    }
+
+    private void rebuildCustomChips() {
+        customRow.removeAllViews();
+        customChips.clear();
+        for (int index = 0; index < library.size(); index++) {
+            final int entry = index;
+            Button chip = Ui.chip(activity, library.name(index));
+            chip.setContentDescription(library.name(index) + ", your preset");
+            chip.setOnClickListener(view -> applyCustom(entry));
+            LayoutParams chipParams = new LayoutParams(-2, -2);
+            chipParams.setMarginStart(dp(8));
+            customRow.addView(chip, chipParams);
+            customChips.add(chip);
+        }
+    }
+
+    private int matchingCustom(EqSpec spec) {
+        for (int index = 0; index < library.size(); index++) {
+            if (spec.sameSound(EqSpec.decode(library.value(index)))) return index;
+        }
+        return -1;
+    }
+
+    private static int matchingBuiltIn(EqSpec spec) {
+        for (int index = 0; index < PRESETS.length; index++) {
+            if (java.util.Arrays.equals(PRESETS[index], spec.gains)) return index;
+        }
+        return -1;
+    }
+
+    /** "Bass", the name of one of the user's presets, or "Custom" for a hand-made curve. */
+    private String presetName(EqSpec spec) {
+        int custom = matchingCustom(spec);
+        if (custom >= 0) return library.name(custom);
+        int builtIn = matchingBuiltIn(spec);
+        return builtIn >= 0 ? PRESET_NAMES[builtIn] : "Custom";
+    }
+
+    private boolean inScope(int path) { return scope == 0 || scope == path + 1; }
+
+    /** The setting the faders show: the chosen path, or the first one while all are edited together. */
+    private EqSpec shown() { return specs[scope == 0 ? 0 : scope - 1]; }
+
+    private boolean linked() { return specs[0].sameSound(specs[1]) && specs[0].sameSound(specs[2]); }
+
+    /** Reads the faders and preamp controls into the paths being edited, and keeps them as the draft. */
+    private void capture() {
+        EqSpec edited = new EqSpec();
+        for (int band = 0; band < sliders.length; band++) edited.gains[band] = sliders[band].getProgress() - 12;
+        edited.manual = manualHeadroom.isChecked();
+        edited.preamp = manualPreamp.getProgress() - 48;
+        for (int path = 0; path < specs.length; path++) {
+            if (inScope(path)) specs[path].set(edited);
+        }
+        saveSpecs();
+    }
+
+    /** Puts the setting of the chosen path on the faders without sending anything. */
+    private void show() {
+        EqSpec spec = shown();
+        boolean before = reflecting;
+        reflecting = true;
+        for (int band = 0; band < sliders.length; band++) sliders[band].setProgress(spec.gains[band] + 12);
+        manualPreamp.setProgress(spec.preamp + 48);
+        if (spec.manual) manualHeadroom.setChecked(true); else autoHeadroom.setChecked(true);
+        reflecting = before;
+        updateValues();
+        updateControls();
+    }
+
+    private void loadSpecs() {
+        for (int path = 0; path < specs.length; path++) {
+            String key = PATH_KEYS[path];
+            // A path never edited on its own follows the first one.
+            String source = path == 0 || preferences.contains("band0" + key) ? key : "";
+            for (int band = 0; band < EqSpec.BANDS; band++) {
+                specs[path].gains[band] = Math.max(-12, Math.min(12, preferences.getInt("band" + band + source, 0)));
+            }
+            specs[path].manual = "manual".equals(preferences.getString("headroom_mode" + source, "auto"));
+            specs[path].preamp = Math.max(-48, Math.min(0, preferences.getInt("preamp_half_db" + source, 0)));
+        }
+    }
+
+    private void saveSpecs() {
+        SharedPreferences.Editor edit = preferences.edit();
+        for (int path = 0; path < specs.length; path++) {
+            String key = PATH_KEYS[path];
+            for (int band = 0; band < EqSpec.BANDS; band++) edit.putInt("band" + band + key, specs[path].gains[band]);
+            edit.putString("headroom_mode" + key, specs[path].mode());
+            edit.putInt("preamp_half_db" + key, specs[path].preamp);
+        }
+        edit.apply();
+    }
+
+    private void rememberIntent(boolean on) {
+        preferences.edit().putBoolean(EqPrefs.ON_INTENT, on).apply();
+    }
+
+    private void setState(String text, int level) {
+        stateLevel = level;
+        state.setText(text);
+        state.setTextColor(level == LEVEL_ATTENTION ? Ui.ACCENT : Ui.MUTED);
+        Ui.tintDot(stateDot, level == LEVEL_ATTENTION ? Ui.WARNING : level == LEVEL_ON ? Ui.ACCENT : Ui.IDLE);
+        if (editorSync != null) editorSync.run();
+    }
+
+    /** The current state line, for the overview page. */
+    String stateText() { return String.valueOf(state.getText()); }
+    int stateLevel() { return stateLevel; }
+
+    /** Shows the result of the most recent restart restore, recorded by the boot receiver. */
+    void updateBootResult() {
+        String outcome = preferences.getString(EqPrefs.LAST_OUTCOME, "");
+        long time = preferences.getLong(EqPrefs.LAST_TIME, 0);
+        if (outcome.isEmpty() || time <= 0) {
+            bootResult.setText("No restart restore has run yet.");
+            bootResult.setTextColor(Ui.FAINT);
+            return;
+        }
+        bootResult.setText("Last restart · " + new SimpleDateFormat("d MMM HH:mm", Locale.UK).format(new Date(time))
+                + " · " + EqPrefs.describeBootRestore(outcome));
+        bootResult.setTextColor(EqPrefs.bootRestoreNeedsAttention(outcome) ? Ui.ACCENT : Ui.FAINT);
+    }
+
+    private void changed() {
+        cancelDragSubmit = false;
+        revision++;
+        pending = true;
+        handler.removeCallbacks(submit);
+        if (enabled.isChecked()) {
+            state.setText("EQ changes pending…");
+        }
+        updateValues();
+        if (!dragging) handler.postDelayed(submit, 350);
+    }
+
+    void refresh() {
+        if (disposed || busy || pending) return;
+        dispatch(true);
+    }
+
+    private int[] gains() {
+        int[] result = new int[sliders.length];
+        for (int i = 0; i < sliders.length; i++) result[i] = sliders[i].getProgress() - 12;
+        return result;
+    }
+
+    private String headroomMode() { return manualHeadroom.isChecked() ? "manual" : "auto"; }
+    private int preampHalfDb() { return manualPreamp.getProgress() - 48; }
+
+    private void dispatch(boolean inspect) {
+        if (disposed || busy || dragging) return;
+        if (!inspect && !supported) {
+            pending = false;
+            updateControls();
+            return;
+        }
+        long wait = inspect || settleWait == null ? 0 : settleWait.getAsLong();
+        if (wait > 0) {
+            // Kept as the pending change and sent when the path has closed.
+            pending = true;
+            handler.removeCallbacks(submit);
+            handler.postDelayed(submit, Math.min(wait, 6000) + 50);
+            state.setText("Waiting for a speaker path to close…");
+            updateControls();
+            return;
+        }
+        pending = false;
+        busy = true;
+        final long requestedRevision = revision;
+        final boolean requestedEnabled = enabled.isChecked();
+        final EqSpec[] requested = {specs[0].copy(), specs[1].copy(), specs[2].copy()};
+        // One curve for every path is the long-proven request; separate curves use the per-path one.
+        final boolean together = linked();
+        state.setText(inspect ? "Checking speaker EQ…" : "Updating speaker EQ…");
+        updateControls();
+        worker.execute(() -> {
+            RootClient.Result result = inspect ? root.inspectSystemEq()
+                    : together ? root.setSystemEqV2(requestedEnabled, requested[0].mode(), requested[0].preamp,
+                            requested[0].gains)
+                    : root.setSystemEqV3(requestedEnabled,
+                            new String[]{requested[0].mode(), requested[1].mode(), requested[2].mode()},
+                            new int[]{requested[0].preamp, requested[1].preamp, requested[2].preamp},
+                            new int[][]{requested[0].gains, requested[1].gains, requested[2].gains});
+            activity.runOnUiThread(() -> {
+                if (disposed || activity.isFinishing() || activity.isDestroyed()) return;
+                busy = false;
+                try {
+                    reflect(inspect, result, requestedRevision, requestedEnabled);
+                } finally {
+                    // Reported last, so the listener reads the state this result produced.
+                    reporter.report(inspect ? "speaker_eq_inspect" : "speaker_eq_set", result);
+                }
+            });
+        });
+    }
+
+    /** Updates the controls from one backend answer. Runs on the UI thread. */
+    private void reflect(boolean inspect, RootClient.Result result, long requestedRevision, boolean requestedEnabled) {
+        Map<String, String> data = MainActivity.parseStatus(result.output);
+        boolean failure = result.exitCode != 0 || "0".equals(data.get("success"));
+        // This marker is emitted only when the backend never acquired its
+        // operation lock, before reading or changing configuration/DSP state.
+        // A later wrapper error may replace the error text, so use the marker.
+        boolean operationBusy = !result.timedOut && "0".equals(data.get("success"))
+                && "1".equals(data.get("operation_busy"));
+        if (operationBusy) {
+            unappliedDraft |= !inspect || pending || requestedRevision != revision;
+            if (unappliedDraft) initialRead = false;
+            pending = false;
+            handler.removeCallbacks(submit);
+            cancelDragSubmit = dragging;
+            reflecting = true;
+            enabled.setChecked(observedEnabled);
+            reflecting = false;
+            setState(inspect
+                    ? "Another audio operation is busy. State was not checked; tap Refresh EQ to try again."
+                    : "Another audio operation is busy. This change did not start; your draft is kept. Tap Refresh EQ.",
+                    LEVEL_ATTENTION);
+            updateValues();
+            updateControls();
+            return;
+        }
+        if (data.containsKey("eq_supported")) supported = "1".equals(data.get("eq_supported"));
+        if (data.containsKey("eq_enabled")) {
+            observedEnabled = "1".equals(data.get("eq_enabled"))
+                    || (positive(data.get("eq_pilot_active"))
+                    && !"1".equals(data.get("eq_restore_required")));
+        }
+        // Remember that EQ is on only once the backend has confirmed it. An app
+        // update keeps an EQ that was already on before this was recorded.
+        if (!failure && "1".equals(data.get("eq_enabled"))
+                && ((!inspect && requestedEnabled) || !preferences.contains(EqPrefs.ON_INTENT))) {
+            rememberIntent(true);
+        }
+        if (failure) {
+            // Preserve the user's draft, but never retry a failed transaction
+            // automatically with a newer slider revision.
+            pending = false;
+            handler.removeCallbacks(submit);
+        }
+        if (requestedRevision == revision || failure) {
+            reflecting = true;
+            boolean pilot = positive(data.get("eq_pilot_active"));
+            legacyPilot = pilot;
+            legacyFive = "legacy5".equals(data.get("eq_layout")) && "1".equals(data.get("eq_enabled"));
+            restoreRequired = data.containsKey("eq_restore_required")
+                    ? "1".equals(data.get("eq_restore_required"))
+                    : failure && (requestedEnabled || restoreRequired || result.timedOut);
+            restoreWaiting = "1".equals(data.get("eq_restore_waiting"));
+            if (data.containsKey("eq_enabled")) {
+                enabled.setChecked("1".equals(data.get("eq_enabled")) || (pilot && !restoreRequired));
+            } else if (failure) {
+                enabled.setChecked(false);
+            }
+            if (initialRead && !failure && !pilot) reflectStoredSettings(data);
+            if (!failure && (!inspect || draftMatches(data))) unappliedDraft = false;
+            reflecting = false;
+            setState(describe(data, failure, result.timedOut), failure ? LEVEL_ATTENTION
+                    : enabled.isChecked() && supported ? LEVEL_ON : LEVEL_IDLE);
+            updateValues();
+        }
+        updateControls();
+        if (pending && !dragging) handler.post(submit);
+    }
+
+    /** The three path settings the backend holds, or null if its answer is not a ten-band layout or is malformed. */
+    private static EqSpec[] backendSpecs(Map<String, String> data) {
+        String layout = data.get("eq_layout");
+        String[] suffixes;
+        if ("ten".equals(layout)) suffixes = new String[]{"", "", ""};
+        else if ("ten_paths".equals(layout)) suffixes = new String[]{"_primary", "_ull", "_media"};
+        else return null;
+        EqSpec[] found = new EqSpec[suffixes.length];
+        for (int path = 0; path < suffixes.length; path++) {
+            found[path] = EqSpec.decode(data.get("eq_headroom_mode" + suffixes[path]) + ";"
+                    + data.get("eq_preamp_half_db" + suffixes[path]) + ";" + data.get("eq_gains" + suffixes[path]));
+            if (found[path] == null) return null;
+        }
+        return found;
+    }
+
+    private void reflectStoredSettings(Map<String, String> data) {
+        EqSpec[] stored = backendSpecs(data);
+        if (stored == null) return;
+        for (int path = 0; path < specs.length; path++) specs[path].set(stored[path]);
+        show();
+        initialRead = false;
+    }
+
+    private boolean draftMatches(Map<String, String> data) {
+        EqSpec[] stored = backendSpecs(data);
+        if (stored == null) return false;
+        for (int path = 0; path < specs.length; path++) {
+            if (!specs[path].sameSound(stored[path])) return false;
+        }
+        return true;
+    }
+
+    private String describe(Map<String, String> data, boolean failed, boolean timeout) {
+        if (timeout) return "The update timed out. Refresh EQ before trying again.";
+        if (failed) return friendlyError(data.get("error"));
+        if (!supported) return data.getOrDefault("error", "This EQ test supports Pocket DMG and EVO 0708 only.");
+        if ("1".equals(data.get("eq_restore_required"))) {
+            return "1".equals(data.get("eq_restore_waiting"))
+                    ? "Off requested · Original filters will return when paused playback resumes."
+                    : "Some EQ settings still need restoring. Tap Restore filters.";
+        }
+        if (positive(data.get("eq_pilot_active"))) {
+            return "Earlier bass test is active. Turn EQ off to restore, or adjust a slider to replace it.";
+        }
+        if (unappliedDraft) {
+            return ("1".equals(data.get("eq_enabled")) ? "On · Earlier settings retained. " : "Off · ")
+                    + "Slider changes are not applied. Adjust a control to try again.";
+        }
+        if (!"1".equals(data.get("eq_enabled"))) return "Off · No app EQ requested";
+        if (legacyFive) return "Previous five-band settings retained. Adjust a control to switch to ten bands.";
+        String mode = data.getOrDefault("eq_status", "waiting");
+        if ("waiting".equals(mode)) return "On · Waiting for supported speaker playback";
+        boolean flat = specs[0].isFlat() && specs[1].isFlat() && specs[2].isFlat();
+        if (flat && positive(data.get("eq_restore_pending_count"))) {
+            return "Flat selected · Paused playback will restore when it resumes.";
+        }
+        if ("flat".equals(mode) || (flat && !positive(data.get("eq_modified_count")))) {
+            return "On · Flat settings; original speaker filters";
+        }
+        if ("partial".equals(mode) || !"0".equals(data.getOrDefault("eq_unknown_count", "0"))) {
+            return "Only some active paths accepted EQ. See Diagnostics for details.";
+        }
+        if (!flat && !positive(data.get("eq_modified_count"))) {
+            return "On requested · Waiting for EQ to apply";
+        }
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        for (String path : data.getOrDefault("eq_paths", "").split(",")) {
+            if ("primary".equals(path)) names.add("Primary");
+            else if ("ull1".equals(path) || "ull2".equals(path)) names.add("MMAP");
+            else if (path.startsWith("media_")) names.add("Media");
+        }
+        String paths = String.join(" · ", names);
+        return "On · " + (paths.isEmpty() ? "Speaker settings verified" : paths);
+    }
+
+    private static boolean positive(String value) {
+        try { return value != null && Integer.parseInt(value) > 0; }
+        catch (NumberFormatException ignored) { return false; }
+    }
+
+    private static String friendlyError(String error) {
+        if (error == null || error.isEmpty() || "none".equals(error)) {
+            return "EQ could not be updated. Refresh to check its state.";
+        }
+        switch (error) {
+            case "unsupported_profile_or_libraries":
+                return "This EQ test requires Pocket DMG or EVO 0708 with supported audio files.";
+            case "unsupported_active_speaker_route":
+                return "An active speaker route is not supported by this EQ test. See Diagnostics for coverage.";
+            case "parameter_read_or_route_changed":
+            case "prewrite_state_changed":
+            case "transition_prewrite_changed":
+            case "identity_or_maps":
+            case "discovery_failed":
+                return "Playback changed during the check. Refresh EQ once playback is steady.";
+            case "unknown_parameter_state":
+                return "Current speaker processing is not recognised. See Diagnostics before retrying.";
+            case "previous_transaction_failed_use_off_to_restore":
+            case "pending_previous_curve_use_off_to_restore":
+                return "The previous EQ change did not finish. Tap Restore filters.";
+            case "journal_or_lock_unavailable":
+                return "EQ state is temporarily unavailable. Refresh EQ; details are in Diagnostics.";
+            case "set_or_readback_failed":
+                return "The EQ update could not be confirmed. Tap Restore filters, then refresh.";
+            default:
+                return error.contains(" ") ? error : "EQ stopped: the current audio state needs checking. See Diagnostics.";
+        }
+    }
+
+    private void updateValues() {
+        int positive = 0;
+        boolean flat = true;
+        for (int i = 0; i < sliders.length; i++) {
+            if (sliders[i] == null) continue;
+            int gain = sliders[i].getProgress() - 12;
+            values[i].setText(halfDb(gain, true));
+            values[i].setTextColor(gain == 0 ? Ui.FAINT : Ui.ACCENT);
+            sliders[i].setContentDescription(BANDS[i] + ", " + halfDb(gain, false) + " decibels");
+            positive += Math.max(0, gain);
+            if (gain != 0) flat = false;
+        }
+        if (headroom == null || manualPreamp == null) return;
+        boolean manual = manualHeadroom.isChecked();
+        int preamp = preampHalfDb();
+        preampValue.setText(halfDb(preamp, false) + " dB");
+        manualPreamp.setContentDescription("Manual preamp, " + halfDb(preamp, false) + " decibels");
+        if (legacyPilot || legacyFive) {
+            headroom.setText("Controls show your next settings; the earlier EQ is retained.");
+        } else if (manual) {
+            headroom.setText("Manual preamp: " + halfDb(preamp, false) + " dB");
+        } else {
+            headroom.setText("Automatic preamp: " + (flat ? "0" : "−" + String.format(Locale.US, "%.2f", positive / 2.0 + .05)) + " dB");
+        }
+        boolean mayClip = manual && positive + preamp > 0;
+        headroomNote.setText(manual ? (mayClip
+                ? "Boosts may clip. Lower the manual level if you hear distortion."
+                : "0 dB adds no overall reduction. Move left to reduce the level.")
+                : "Auto reduces the overall level to leave room for boosts.");
+        headroomNote.setTextColor(mayClip ? Ui.ACCENT : Ui.MUTED);
+        float preampDb = legacyPilot || legacyFive ? 0 : manual ? preamp / 2f
+                : flat ? 0 : -(positive / 2f + .05f);
+        shownPreampDb = preampDb;
+        curve.setCurve(gains(), preampDb, enabled.isChecked(), supported && !restoreRequired);
+        // Mark the preset the faders match, and say what each path carries.
+        EqSpec current = shown();
+        int custom = matchingCustom(current);
+        int builtIn = custom >= 0 ? -1 : matchingBuiltIn(current);
+        for (int i = 0; i < presets.length; i++) presets[i].setSelected(i == builtIn);
+        for (int i = 0; i < customChips.size(); i++) customChips.get(i).setSelected(i == custom);
+        if (linked()) {
+            pathSummary.setText(scope == 0 ? "One curve for every speaker path · " + presetName(specs[0])
+                    : "Editing " + SCOPE_NAMES[scope] + " only. The other paths keep their curve.");
+        } else {
+            StringBuilder summary = new StringBuilder();
+            for (int path = 0; path < specs.length; path++) {
+                if (path > 0) summary.append(" · ");
+                summary.append(PATH_NAMES[path]).append(": ").append(presetName(specs[path]));
+            }
+            if (scope == 0) summary.append("\nA change made here sets all three paths.");
+            pathSummary.setText(summary.toString());
+        }
+        if (editorSync != null) editorSync.run();
+    }
+
+    private static String halfDb(int units, boolean plus) {
+        int absolute = Math.abs(units);
+        return (units < 0 ? "−" : units > 0 && plus ? "+" : "")
+                + (absolute / 2) + (absolute % 2 == 0 ? "" : ".5");
+    }
+
+    private void updateControls() {
+        enabled.setEnabled(supported && !busy && !restoreRequired);
+        for (SeekBar slider : sliders) if (slider != null) slider.setEnabled(supported && !restoreRequired);
+        autoHeadroom.setEnabled(supported && !restoreRequired);
+        manualHeadroom.setEnabled(supported && !restoreRequired);
+        manualPreamp.setEnabled(supported && !restoreRequired && manualHeadroom.isChecked());
+        for (Button preset : presets) if (preset != null) preset.setEnabled(supported && !restoreRequired);
+        for (Button chip : customChips) chip.setEnabled(supported && !restoreRequired);
+        for (RadioButton choice : scopes) if (choice != null) choice.setEnabled(supported && !restoreRequired);
+        savePreset.setEnabled(supported && !restoreRequired && presetHost != null);
+        editPresets.setEnabled(presetHost != null && library.size() > 0);
+        preampLabel.setTextColor(manualHeadroom.isChecked() ? Ui.TEXT : Ui.FAINT);
+        reset.setEnabled(supported && !busy);
+        reset.setText(restoreRequired && !restoreWaiting ? "Restore filters" : "Reset flat");
+        refresh.setEnabled(!busy && !pending);
+        fullScreen.setEnabled(presetHost != null);
+        sample.setEnabled(presetHost != null);
+        if (editorSync != null) editorSync.run();
+        if (workingSync != null) workingSync.run();
+    }
+
+    void dispose() {
+        disposed = true;
+        handler.removeCallbacksAndMessages(null);
+        worker.shutdown();
+    }
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+}

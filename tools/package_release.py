@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Package the signed APK and an optional stock Magisk starter module."""
+from pathlib import Path
+import hashlib
+import shutil
+import stat
+import zipfile
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def main():
+    manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
+    android = "{http://schemas.android.com/apk/res/android}"
+    version = manifest.attrib[android + "versionName"]
+    version_code = manifest.attrib[android + "versionCode"]
+    if not version or version in (".", "..") or Path(version).name != version:
+        raise ValueError("Manifest versionName must be a safe release directory name")
+    if not version_code.isdecimal() or int(version_code) <= 0:
+        raise ValueError("Manifest versionCode must be a positive integer")
+    source_apk = ROOT / "build/Ayaneo-Audio-Tweaks.apk"
+    expected_sha = source_apk.with_suffix(".apk.sha256").read_text().split()[0]
+    if digest(source_apk.read_bytes()) != expected_sha:
+        raise ValueError("APK checksum mismatch")
+    prefix = "assets/payload/"
+    with zipfile.ZipFile(source_apk) as source:
+        module_prop = source.read(prefix + "module/module.prop").decode()
+        metadata = dict(line.split("=", 1) for line in module_prop.splitlines() if "=" in line)
+        if metadata.get("version") != version or metadata.get("versionCode") != version_code:
+            raise ValueError(
+                f"APK module metadata does not match manifest {version} (code {version_code}); rebuild the APK"
+            )
+        module_prop = "\n".join(
+            "description=Stock starter module. Audio is unchanged until fixes are selected and applied in Ayaneo Audio Tweaks."
+            if line.startswith("description=") else line
+            for line in module_prop.splitlines()
+        ) + "\n"
+        entries = {
+            "module.prop": module_prop.encode(),
+            "owner": b"dmg_audio_fix_v1\n",
+            "customize.sh": (ROOT / "tools/magisk/customize.sh").read_bytes(),
+        }
+    destination = ROOT / version
+    destination.mkdir(exist_ok=True)
+    apk = destination / f"Ayaneo-Audio-Tweaks-{version}.apk"
+    shutil.copyfile(source_apk, apk)
+    notes = f"""Ayaneo Audio Tweaks {version}
+
+Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
+installs over any earlier release and keeps your saved selections.
+
+New in this release
+- Fixed: the Speaker EQ went off with "Playback changed during the check" and
+  Refresh EQ did not bring it back. When a Media stream starts while a Primary
+  stream plays, the device reconnects the Primary stream and sets its filters
+  back to the factory sound; the EQ helper then refused that stream for as
+  long as it stayed open. The helper now follows the reconnected stream, and
+  the EQ worker writes the curve again within a few seconds.
+- With navigation sounds on, a Media sample starts a few seconds after the
+  press: the app closes its own silent Primary stream first, so the sample
+  does not cause that reconnect.
+- Remove Media volume reduction is now also on the Pocket DMG with firmware
+  0303 (same -4 dB gain block and -6 dB pregain). Not yet loaded or heard on
+  a 0303 device.
+- The Y explanation of the Media gain tile no longer says Pocket EVO only.
+
+From 0.5.8
+- For testing on the Pocket DMG (firmware 0708): Remove Media volume
+  reduction, under Factory DSP on the Tweaks page. The factory tuning plays
+  the Media path about 10 dB below games (a -4 dB gain block and a -6 dB
+  pregain); the switch sets both to 0 dB. Off by default. Needs Apply
+  selections and a restart, also to switch it off. Not yet heard on a device.
+- Without that switch, the sample music is 4 dB louder on the Media path.
+- Starting and stopping the sample quickly could leave the Speaker EQ off
+  with "The previous EQ change did not finish". Stop sample now silences the
+  sample at once and closes its stream when no EQ change can be under way,
+  and an EQ change made right after a stream closed waits a few seconds.
+
+From 0.5.7
+- The sample music plays on each speaker path. It follows the path being
+  edited: Primary (and All paths) as a native game plays, ULL as a low-latency
+  (MMAP) game plays, Media as a music player plays. The line beside the button
+  names the path the app found the sample on, or says that Android gave it
+  another one. ULL uses a small native library new in this release.
+  The ULL and Media samples are untested on a device.
+- While the app waits for the device, the faders of the mark at the top of
+  the menu move, also beside the title of the full-screen editor.
+- Play sample has one size: as wide as the buttons above it on the page, and
+  the same for Play and Stop. Starting the sample hides the route overlay.
+
+From 0.5.6
+- Fixed: "Restart required" that came back after every restart, seen after the
+  app's module was removed in Magisk and the starter ZIP installed. The app
+  now says "Saved tweaks are not loaded" and offers Apply selections; one
+  restart after that loads them.
+To update, install the APK over the old one and leave the module in Magisk
+alone; the starter ZIP is only for a first installation. Magisk shows the
+version you last pressed Apply selections with, and the next Apply renews it.
+
+From 0.5.5
+- Sample music: "Play sample" on the Equalizer page and in the full-screen
+  editor plays a short looping tune made by the app, 1990s sound-card style,
+  with a real bass line, so the EQ can be heard without a game or a player.
+  It plays on the Primary path only; ULL and Media samples are not included
+  yet. Listened to as a WAV file on a computer; not yet played through the
+  app on a device.
+- "+ Save" in the full-screen editor.
+- Export asks which EQ presets and volume curves go into the file.
+Checked in an emulator only.
+
+From 0.5.4
+- Fixed: with a controller, switching the Speaker EQ on or off threw focus to
+  the menu and back. Buttons, switches and choices now keep focus while their
+  request runs; they are dimmed and ignore presses until it has finished.
+  Checked in an emulator only.
+
+From 0.5.3
+- Fixed: in 0.5.2 the Speaker EQ switched itself off while the app was in use
+  and had to be turned on again by hand. The app's own navigation sounds made
+  the speaker's Primary path start and stop, which the EQ helper cannot work
+  through. The app now keeps that path open with silence while it is on screen
+  and sounds are on. Switching Navigation sounds off in Settings makes the app
+  silent, as before 0.5.2.
+- The background EQ worker looks again (up to four times, three seconds apart)
+  when playback starts or stops at the moment it looks, if it had not written
+  anything yet. Before, it switched the EQ off.
+If 0.5.2 left the Equalizer page saying "The previous EQ change did not
+finish", tap Restore filters once, then switch the Speaker EQ on again.
+
+From 0.5.2
+- Controller: the page menu and the page are separate. A on a menu entry opens
+  the page at its top, B goes back to the menu, B on the menu asks before
+  leaving. Left and right stay in their row; up and down go straight up or
+  down. "Free navigation" in Settings lets left and right cross over as well.
+- Y explains the control in focus in a pop-up (can be switched off).
+- Retro sounds for moving, sliders, apply, cancel and back. They follow the
+  media volume and can be switched off.
+- A Settings page: Theme (moved from Overview), sounds, Y explanations, free
+  navigation, the list of controls, export and import of your presets.
+- Changing the theme no longer checks the device again.
+- Full screen for the Speaker EQ, with longer faders.
+- Export and import of your own EQ presets and volume curves as a text file.
+  Importing adds to your lists and replaces nothing.
+- Tweaks: Apply selections offers to restart now or later. Everything on that
+  page loads at the next restart, except the Ayaneo Equalizer card, which
+  works as soon as you apply.
+- Diagnostics: Check route and Verify tweaks in one card, both results on the
+  page, and neither locks out the other.
+- The compatibility report also collects the vendor audio libraries the
+  Speaker EQ depends on, this app's module state and saved choices, and the
+  app's own status, settings, presets and session log.
+- Attention text uses the theme's own colour and no longer amber.
+- A new icon: five equaliser faders with no frame, shaped by the launcher.
+
+Experimental speaker EQ: Pocket DMG 0708 and Pocket EVO 0708. Disable the
+Ayaneo Equalizer first (Tweaks page). Opening or installing never enables it.
+DMG 0303 keeps its existing fixes; the EQ stays unavailable there.
+
+0.5.2 was installed on a Pocket DMG (0708), where its sounds switched the
+Speaker EQ off; the cause was read from that device. The fix for it (0.5.3)
+was checked with the offline test suite and an emulator only and has NOT run on a DMG or EVO
+yet: if the EQ still switches itself off, turn Navigation sounds off in
+Settings. Y and B were checked in an emulator with injected key events; if
+AYANEO controller mode sends other keys for them, they will not respond in
+that mode. The presets are untested starting points.
+
+Ayaneo-Audio-Tweaks-{version}.apk
+Fresh installs start with every fix switch OFF and EQ set to Use AYA Settings.
+Installing or opening the app leaves stock audio untouched. Existing users keep
+their own saved selections when updating; this release never imports the author's.
+
+Ayaneo-Audio-Tweaks-{version}-Magisk.zip
+Optional stock starter module. It contains no audio overlays, EQ worker,
+enabled fixes, device settings or backups. Install through the Magisk app.
+
+To enable fixes: open Ayaneo Audio Tweaks, grant Magisk root, choose your
+options on the Tweaks page, press Apply selections, then restart when prompted. The APK creates or replaces
+its Magisk module automatically, so installing the starter ZIP is optional.
+Recommended labels are suggestions; they do not turn switches on automatically.
+
+New optional factory DSP switches (experimental, default OFF):
+- Disable ULL bass cut: bypasses the factory bass shelf on both speakers and
+  both ULL instances on supported DMG/EVO profiles. Ayaneo EQ is separate.
+- Remove Media volume reduction (EVO 0708 and DMG 0708/0303): on the EVO it sets
+  the shared Media -10 dB, deep buffer -4 dB and offload -3 dB Gain blocks to
+  0 dB; on the DMG the Media -4 dB Gain block and -6 dB filter pregain. These
+  are overall volume reductions, not bass cuts. These paths become louder at
+  the same step.
+Both choices require Apply selections and restart, including when turned off.
+They persist across new playback sessions and combine with the expander choices.
+Our ten-band EQ's Off/flat settings retain the selected factory DSP baseline.
+Compressors, limiters, other routes and hardware protection remain unchanged.
+The EVO live ULL bypass sounded good in the user's latest test; persistent reboot
+behavior, DMG listening and Media gain removal need device validation.
+
+Supported device profiles (exact model, type and firmware required):
+- Pocket DMG / AR02: 01.00_20250708_private_user (0708)
+- Pocket DMG / AR02: 01.00_20260303_private_user (0303, March 2026)
+- Pocket EVO / AR07: 01.00_20250708_private_user (0708, Testing)
+The app verifies each profile's own audio files and the inspected AYA GameWindow
+APK before applying fixes. Files mixed between devices or builds are rejected.
+Pocket S mini is not supported for applying fixes.
+
+0303 support is new and needs playback/reboot feedback from users. Its expander
+patches use the 0303 calibration and preserve that build's DSP gain/ramp settings.
+Its existing output routing is retained; app-to-path examples may differ from
+0708 because 0303 removed the MMAP output routes. The recommended volume curve is
+already built into 0303. In Recommended mode, Fixed Volume Curve shows "Already
+provided by this firmware" and is unavailable; no redundant overlay is installed.
+Custom mode enables the switch and installs the selected custom curve.
+
+EVO support is new and needs playback/reboot feedback. Its separate calibration
+preserves EVO tuning and covers both speakers across all three media processing
+paths. The three expander switches remain independent. EVO's speaker Music curve
+is mute, then -56 dB to 0 dB in even 4 dB increments; its maximum is 1 dB below
+stock. EQ disable/startup-repair options are the same as DMG; removing EQ can
+separately remove its attenuation. Mixer and output-format controls are optional.
+Amplifier NG2 and hardware companders are not disabled by the expander switches.
+
+Supported DMG and EVO profiles also offer an optional custom speaker Music curve:
+15 strictly increasing audible levels within -96 to 0 dB, set with sliders,
+with position 0 kept mute. The maximum may be any value up to 0 dB. Apply selections and restart to
+load it. The other stream/device curves and independent fix choices are retained.
+
+For other firmware: grant root, open Diagnostics, and select
+Export compatibility report. Save and share the ZIP for review. This works on
+unsupported firmware and does not apply fixes. Playback is optional; an export
+while the affected app is playing can provide additional active-path evidence.
+The ZIP includes audio configuration files, GameWindow APKs and audio-state
+metadata. It contains no recorded audio or personal app data and is not uploaded.
+
+The stock ZIP requires the matching stock audio configuration and refuses to
+replace an already configured audio module. Existing
+users should update using the APK and keep their selected fixes. To return to
+stock first, use Restore original settings in the APK and restart.
+
+SHA256SUMS verifies the release files. The ZIP has also been checked offline;
+it was not flashed to the connected device as part of creating this release.
+
+Magisk packaging reference: https://topjohnwu.github.io/Magisk/guides.html
+"""
+    (destination / "README.txt").write_text(notes)
+    entries["README.txt"] = notes.encode()
+    entries["SHA256SUMS"] = "".join(
+        f"{digest(data)}  {name}\n" for name, data in sorted(entries.items())
+    ).encode()
+    module = destination / f"Ayaneo-Audio-Tweaks-{version}-Magisk.zip"
+    with zipfile.ZipFile(module, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for name, data in sorted(entries.items()):
+            info = zipfile.ZipInfo(name, date_time=(2026, 11, 21, 0, 0, 0))
+            info.create_system = 3
+            mode = 0o755 if name.endswith(".sh") else 0o644
+            info.external_attr = (stat.S_IFREG | mode) << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, data, compresslevel=9)
+    release_files = [apk, module, destination / "README.txt"]
+    (destination / "SHA256SUMS").write_text("".join(
+        f"{digest(path.read_bytes())}  {path.name}\n" for path in release_files
+    ))
+    for path in release_files:
+        print(f"{path}: {path.stat().st_size} bytes")
+
+
+if __name__ == "__main__":
+    main()

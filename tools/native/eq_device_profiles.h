@@ -1,0 +1,77 @@
+#ifndef DMG_EQ_DEVICE_PROFILES_H
+#define DMG_EQ_DEVICE_PROFILES_H
+#include "eq_platform.h"
+#include "eq_profiles.h"
+#include "eq_dmg_profiles.h"
+#include "eq_factory_dsp_profiles.h"
+/* Released EVO profile IDs 0..5 are journal ABI. Append DMG IDs, never remap. */
+#define EQ_DMG_PROFILE_BASE DMG_EQ_PROFILE_COUNT
+#define EQ_PROFILE_COUNT (DMG_EQ_PROFILE_COUNT+DMG0708_EQ_PROFILE_COUNT)
+enum {EQ_DEVICE_UNSELECTED,EQ_DEVICE_EVO0708,EQ_DEVICE_DMG0708};
+#ifdef DMG_EQ_HOST_TEST
+static u32 eq_device=EQ_DEVICE_EVO0708;
+#else
+static u32 eq_device=EQ_DEVICE_UNSELECTED;
+#endif
+/* Only flags changing the selected factory baseline belong to native
+ * ownership. Expander masks 0..7 do not change any MSIIR parameter.
+ * The Media gain flag exists on both devices. On EVO it changes Gain modules
+ * only. On DMG it also loads the Media filter stage with unity pregain, which
+ * is part of that profile's baseline: see eq_baseline_pregain. */
+static u32 eq_factory_flags;
+static int eq_factory_profile_selected;
+static int eq_factory_flags_valid(u32 flags){
+ if(flags&~(EQ_FACTORY_ULL_BASS_BYPASS|EQ_FACTORY_MEDIA_GAIN_UNITY))return 0;
+ return !(flags&EQ_FACTORY_MEDIA_GAIN_UNITY) || eq_device==EQ_DEVICE_EVO0708 || eq_device==EQ_DEVICE_DMG0708;
+}
+static int select_eq_device(u32 candidate){
+ if(candidate!=EQ_DEVICE_EVO0708 && candidate!=EQ_DEVICE_DMG0708)return 0;
+ if(eq_device!=EQ_DEVICE_UNSELECTED)return eq_device==candidate;
+ eq_device=candidate;eq_factory_flags=0;eq_factory_profile_selected=0;return 1;
+}
+static int select_eq_factory_hash(const char *sha256){
+ const char *profile=eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"0708":"";
+ for(u32 i=0;i<EQ_FACTORY_DSP_HASH_COUNT;i++){
+  const struct eq_factory_dsp_hash *entry=&eq_factory_dsp_hashes[i];
+  if(strcmp(entry->profile,profile) || strcmp(entry->sha256,sha256))continue;
+  u32 flags=entry->mask&(EQ_FACTORY_ULL_BASS_BYPASS|EQ_FACTORY_MEDIA_GAIN_UNITY);
+  if(!eq_factory_flags_valid(flags) || (eq_factory_profile_selected && eq_factory_flags!=flags))return 0;
+  eq_factory_flags=flags;eq_factory_profile_selected=1;return 1;
+ }return 0;
+}
+static const struct dmg_eq_profile *eq_profile(u32 profile){
+ if(profile<DMG_EQ_PROFILE_COUNT)return &dmg_eq_profiles[profile];
+ profile-=DMG_EQ_PROFILE_COUNT;
+ return profile<DMG0708_EQ_PROFILE_COUNT?&dmg0708_eq_profiles[profile]:0;
+}
+static int eq_profile_allowed(u32 profile){
+ if(eq_device==EQ_DEVICE_EVO0708)return profile<DMG_EQ_PROFILE_COUNT;
+ if(eq_device==EQ_DEVICE_DMG0708)return profile>=EQ_DMG_PROFILE_BASE && profile<EQ_PROFILE_COUNT;
+ return 0;
+}
+static int eq_profile_is_ull(u32 profile){
+ return profile==1 || profile==2 || profile==EQ_DMG_PROFILE_BASE+1 || profile==EQ_DMG_PROFILE_BASE+2;
+}
+/* Per-path settings (--apply-v3) address routes by audio path group: the
+ * primary low-latency path, both ULL instances, and every media path (shared,
+ * offload, deep buffer). The mapping is fixed for the released profile IDs; a
+ * profile outside both tables has no group and can never receive a setting. */
+enum {EQ_GROUP_PRIMARY,EQ_GROUP_ULL,EQ_GROUP_MEDIA,EQ_GROUP_COUNT};
+_Static_assert(DMG_EQ_PROFILE_COUNT==6 && DMG0708_EQ_PROFILE_COUNT==4,"path groups enumerate the released profile tables");
+static u32 eq_profile_group(u32 profile){
+ if(profile>=EQ_PROFILE_COUNT)return EQ_GROUP_COUNT;
+ if(profile==0 || profile==EQ_DMG_PROFILE_BASE)return EQ_GROUP_PRIMARY;
+ return eq_profile_is_ull(profile)?EQ_GROUP_ULL:EQ_GROUP_MEDIA;
+}
+/* The pregain a profile is loaded with under the selected factory flags. The
+ * helper never writes a pregain; it only requires the live one to be this. */
+static const unsigned char *eq_baseline_pregain(u32 profile){
+ const struct dmg_eq_profile *p=eq_profile(profile);if(!p)return 0;
+ if(profile==EQ_DMG_PROFILE_BASE+3 && (eq_factory_flags&EQ_FACTORY_MEDIA_GAIN_UNITY)){
+  if(p->baseline_size[2]!=sizeof(eq_factory_dmg_media_stock_pregain) || memcmp(p->baseline[2],eq_factory_dmg_media_stock_pregain,sizeof(eq_factory_dmg_media_stock_pregain)))return 0;
+  return eq_factory_dmg_media_unity_pregain;
+ }
+ return p->baseline[2];
+}
+static const char *eq_device_name(void){return eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"dmg0708":"unknown";}
+#endif

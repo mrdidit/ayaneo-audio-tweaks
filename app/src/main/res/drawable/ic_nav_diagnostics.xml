@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pixel icon drawn on a 16x16 grid of squares. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="16" android:viewportHeight="16">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M1,8h4v2h-4z M4,3h2v7h-2z M4,3h4v2h-4z M7,3h2v10h-2z M7,11h4v2h-4z M10,8h2v5h-2z M10,8h5v2h-5z" />
+</vector>

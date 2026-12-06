@@ -1,0 +1,67 @@
+{
+  "status": "Prepared locally only; not packaged or installed. Audible benefit unverified.",
+  "purpose": "Keep the LPASS speaker idle detector disabled when the HAL applies the matching mixer routes. This does not remove amplifier NG2 configuration or prove all gating disabled.",
+  "reference_device_serial": "DMG0000000000001",
+  "reference_build": "01.00_20241114_private_user",
+  "source_file": "../../diagnostics/devices/DMG0000000000001/amplifier/mixer_paths_kalama_qrd_dvt.xml",
+  "device_mount_path": "/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml",
+  "module_file": "system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml",
+  "source_sha256": "fa5720736e0beaa105b93269226762448b4081cebc3958963c49f7577a87d988",
+  "patched_sha256": "fbf7c16193b28d27f1201cdf9b8c76696d717557ad4b407dbabf81c31e6ea2d6",
+  "source_bytes": 62459,
+  "patched_bytes": 62459,
+  "changed_byte_count": 5,
+  "byte_preservation": "Exactly five ASCII1 bytes changed toASCII0 in exact Idle Detect=1 controls. Every other byte, including encoding and line endings, is preserved.",
+  "changes": [
+    {
+      "route": "speaker",
+      "control": "Idle Detect",
+      "before": 1,
+      "after": 0,
+      "source_line": 398,
+      "changed_byte_offset": 21059
+    },
+    {
+      "route": "speaker-mono",
+      "control": "Idle Detect",
+      "before": 1,
+      "after": 0,
+      "source_line": 415,
+      "changed_byte_offset": 21720
+    },
+    {
+      "route": "speaker-mono-2",
+      "control": "Idle Detect",
+      "before": 1,
+      "after": 0,
+      "source_line": 428,
+      "changed_byte_offset": 22292
+    },
+    {
+      "route": "handset",
+      "control": "Idle Detect",
+      "before": 1,
+      "after": 0,
+      "source_line": 599,
+      "changed_byte_offset": 27415
+    },
+    {
+      "route": "ultrasound-handset",
+      "control": "Idle Detect",
+      "before": 1,
+      "after": 0,
+      "source_line": 626,
+      "changed_byte_offset": 28364
+    }
+  ],
+  "validation": {
+    "expected_source_hash_matches": true,
+    "exact_match_replacements": 5,
+    "xml_parses": true,
+    "only_target_control_values_changed": true,
+    "all_other_bytes_preserved": true,
+    "startup_scripts_present": false
+  },
+  "installation_precondition": "Parent must finish active register-verified detector-off test and assess user feedback before considering installation.",
+  "runtime_verification": "After a clean route activation with this overlay, confirm active LPASS register0x2780 detector bits0/1 remain0, while expected audio routing and speaker protection settings remain configured. Do not equate saved mixer value alone with hardware state."
+}

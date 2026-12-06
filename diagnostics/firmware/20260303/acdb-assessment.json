@@ -1,0 +1,4009 @@
+{
+  "source_0303": {
+    "path": "diagnostics/firmware/20260303/compatibility-20261121-1930/vendor/QRD_DVT_acdb_cal.acdb",
+    "sha256": "28d2e528e44bf9abb5167c6cc065f9e7ed1a9329b2c28a5288b9f35c72298a34",
+    "size": 2667130
+  },
+  "source_0708": {
+    "path": "diagnostics/precision-test/QRD_DVT_acdb_cal.acdb",
+    "sha256": "5ea49e3636a83421e52a1eaaa201e59c4b915e9332924cbb283c6bb0da3eee1f",
+    "size": 2668018
+  },
+  "same_calibration_identity_count": 11965,
+  "same_graph_count": 694,
+  "all_graph_keys_subgraph_lists_and_properties_byte_identical": true,
+  "module_inventory_and_tags_identical": true,
+  "same_target_expander_rows": 36,
+  "group_row_counts": {
+    "ll": 17,
+    "ull": 2,
+    "media": 17
+  },
+  "pool_location_0303": {
+    "start": "0x33eca",
+    "size": "0x227d00"
+  },
+  "configs": [
+    {
+      "pool_offset_0303": "0xfd7b4",
+      "size": 128,
+      "sha256": "0287a037c92c3e8714af880d3393ed5fb16eac6063c40c75bf3abce6537c4770",
+      "slopes_q8": [
+        -102
+      ],
+      "slopes_divided_by_256": [
+        -0.3984375
+      ],
+      "calibration_rows_total": 3,
+      "owners": [
+        [
+          "0xb0000008",
+          "0x4017",
+          "0x8001028"
+        ],
+        [
+          "0xb0000025",
+          "0x40cc",
+          "0x8001028"
+        ],
+        [
+          "0xb0000094",
+          "0x42ea",
+          "0x8001028"
+        ]
+      ],
+      "pointer_slots": [
+        "0x1971a",
+        "0x1a466",
+        "0x1bcee"
+      ],
+      "all_file_occurrences_accounted_for": true,
+      "payload_identical_to_corresponding_0708_config": true
+    },
+    {
+      "pool_offset_0303": "0x222afc",
+      "size": 128,
+      "sha256": "a67b5f629f8e76af961f52c5d995c2542b47e5afc9190a4e342e705b3c6c5071",
+      "slopes_q8": [
+        -256
+      ],
+      "slopes_divided_by_256": [
+        -1.0
+      ],
+      "calibration_rows_total": 1,
+      "owners": [
+        [
+          "0xb0000025",
+          "0x40cc",
+          "0x8001028"
+        ]
+      ],
+      "pointer_slots": [
+        "0x1a4ba"
+      ],
+      "all_file_occurrences_accounted_for": true,
+      "payload_identical_to_corresponding_0708_config": true
+    },
+    {
+      "pool_offset_0303": "0x222b80",
+      "size": 232,
+      "sha256": "0305837a39573ea0177ef85b98e79e959a3cd825a4e3db08260485547f66ea7a",
+      "slopes_q8": [
+        -256
+      ],
+      "slopes_divided_by_256": [
+        -1.0
+      ],
+      "calibration_rows_total": 15,
+      "owners": [
+        [
+          "0xb0000025",
+          "0x40cc",
+          "0x8001028"
+        ]
+      ],
+      "pointer_slots": [
+        "0x1a4ca"
+      ],
+      "all_file_occurrences_accounted_for": true,
+      "payload_identical_to_corresponding_0708_config": true
+    },
+    {
+      "pool_offset_0303": "0x226508",
+      "size": 1136,
+      "sha256": "4f7f47059ea16e6d2f7e201f283e66ae671f9e9b7be5184d95f5de1d3776a83e",
+      "slopes_q8": [
+        -256,
+        -256,
+        -256,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102
+      ],
+      "slopes_divided_by_256": [
+        -1.0,
+        -1.0,
+        -1.0,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375
+      ],
+      "calibration_rows_total": 1,
+      "owners": [
+        [
+          "0xb000004d",
+          "0x42f9",
+          "0x8001028"
+        ]
+      ],
+      "pointer_slots": [
+        "0x1b0d2"
+      ],
+      "all_file_occurrences_accounted_for": true,
+      "payload_identical_to_corresponding_0708_config": true
+    },
+    {
+      "pool_offset_0303": "0x2269bc",
+      "size": 1136,
+      "sha256": "75ff6ee53136d09ef8f7cbcdc42eb26e769b34030879ac784414d5e94408e6a5",
+      "slopes_q8": [
+        -256,
+        -256,
+        -256,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102
+      ],
+      "slopes_divided_by_256": [
+        -1.0,
+        -1.0,
+        -1.0,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375
+      ],
+      "calibration_rows_total": 1,
+      "owners": [
+        [
+          "0xb000004c",
+          "0x42f5",
+          "0x8001028"
+        ]
+      ],
+      "pointer_slots": [
+        "0x1b08a"
+      ],
+      "all_file_occurrences_accounted_for": true,
+      "payload_identical_to_corresponding_0708_config": true
+    },
+    {
+      "pool_offset_0303": "0x226ea0",
+      "size": 1136,
+      "sha256": "3b764c73ca9e72d56afb4fb7ddd42c69788c94c8553053e00531fcce70d1c4b3",
+      "slopes_q8": [
+        -256,
+        -256,
+        -256,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102
+      ],
+      "slopes_divided_by_256": [
+        -1.0,
+        -1.0,
+        -1.0,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375
+      ],
+      "calibration_rows_total": 1,
+      "owners": [
+        [
+          "0xb0000008",
+          "0x4017",
+          "0x8001028"
+        ]
+      ],
+      "pointer_slots": [
+        "0x197ba"
+      ],
+      "all_file_occurrences_accounted_for": true,
+      "payload_identical_to_corresponding_0708_config": true
+    },
+    {
+      "pool_offset_0303": "0x227314",
+      "size": 2212,
+      "sha256": "771411cfb5015acb240937bb9b2621a91ac1852650c7184342c07f101dea0a00",
+      "slopes_q8": [
+        -256,
+        -256,
+        -256,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102,
+        -102
+      ],
+      "slopes_divided_by_256": [
+        -1.0,
+        -1.0,
+        -1.0,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375,
+        -0.3984375
+      ],
+      "calibration_rows_total": 15,
+      "owners": [
+        [
+          "0xb0000008",
+          "0x4017",
+          "0x8001028"
+        ]
+      ],
+      "pointer_slots": [
+        "0x197ca"
+      ],
+      "all_file_occurrences_accounted_for": true,
+      "payload_identical_to_corresponding_0708_config": true
+    }
+  ],
+  "non_target_changed_row_count": 144,
+  "non_target_changed_parameter_counts": {
+    "0x8001038": 72,
+    "0x8001037": 36,
+    "0x800103d": 36
+  },
+  "non_target_changes": [
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          1
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 213225862,
+        "gain_db": -2.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 239243352,
+        "gain_db": -1.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          2
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 169371322,
+        "gain_db": -4.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 213225862,
+        "gain_db": -2.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 134536424,
+        "gain_db": -6.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 190037749,
+        "gain_db": -3.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 106866080,
+        "gain_db": -8.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 169371322,
+        "gain_db": -4.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 84886745,
+        "gain_db": -10.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 150952350,
+        "gain_db": -5.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 134536424,
+        "gain_db": -6.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 119905714,
+        "gain_db": -7.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 53559915,
+        "gain_db": -14.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 95244494,
+        "gain_db": -9.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 42544153,
+        "gain_db": -16.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 75655391,
+        "gain_db": -11.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 30118954,
+        "gain_db": -19.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 60095213,
+        "gain_db": -13.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 21322586,
+        "gain_db": -22.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 42544153,
+        "gain_db": -16.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 13453642,
+        "gain_db": -26.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 26843546,
+        "gain_db": -20.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 8488674,
+        "gain_db": -30.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 15095235,
+        "gain_db": -25.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 4254415,
+        "gain_db": -36.000001
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 7565539,
+        "gain_db": -31.0
+      }
+    },
+    {
+      "subgraph": "0xb0000001",
+      "instance": "0x401f",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 2132259,
+        "gain_db": -41.999998
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 1509524,
+        "gain_db": -44.999997
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          1
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 213225862,
+        "gain_db": -2.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 239243352,
+        "gain_db": -1.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          2
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 169371322,
+        "gain_db": -4.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 213225862,
+        "gain_db": -2.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 134536424,
+        "gain_db": -6.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 190037749,
+        "gain_db": -3.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 106866080,
+        "gain_db": -8.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 169371322,
+        "gain_db": -4.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 84886745,
+        "gain_db": -10.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 150952350,
+        "gain_db": -5.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 67427938,
+        "gain_db": -12.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 119905714,
+        "gain_db": -7.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 53559915,
+        "gain_db": -14.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 95244494,
+        "gain_db": -9.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 42544153,
+        "gain_db": -16.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 75655391,
+        "gain_db": -11.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 30118954,
+        "gain_db": -19.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 60095213,
+        "gain_db": -13.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 21322586,
+        "gain_db": -22.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 42544153,
+        "gain_db": -16.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 13453642,
+        "gain_db": -26.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 26843546,
+        "gain_db": -20.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 8488674,
+        "gain_db": -30.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 15095235,
+        "gain_db": -25.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 4254415,
+        "gain_db": -36.000001
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 7565539,
+        "gain_db": -31.0
+      }
+    },
+    {
+      "subgraph": "0xb0000010",
+      "instance": "0x4069",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 2132259,
+        "gain_db": -41.999998
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 1509524,
+        "gain_db": -44.999997
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          1
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 190037749,
+        "gain_db": -3.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 239243352,
+        "gain_db": -1.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          2
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 134536424,
+        "gain_db": -6.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 213225862,
+        "gain_db": -2.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 95244494,
+        "gain_db": -9.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 190037749,
+        "gain_db": -3.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 67427938,
+        "gain_db": -12.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 169371322,
+        "gain_db": -4.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 47735324,
+        "gain_db": -15.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 150952350,
+        "gain_db": -5.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 0,
+        "step_us": 0,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 33794022,
+        "gain_db": -18.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 119905714,
+        "gain_db": -7.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 23924335,
+        "gain_db": -21.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 95244494,
+        "gain_db": -9.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 16937132,
+        "gain_db": -24.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 75655391,
+        "gain_db": -11.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 11990571,
+        "gain_db": -27.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 60095213,
+        "gain_db": -13.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 8488674,
+        "gain_db": -30.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 42544153,
+        "gain_db": -16.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 6009521,
+        "gain_db": -33.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 26843546,
+        "gain_db": -20.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 4254415,
+        "gain_db": -36.000001
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 15095235,
+        "gain_db": -25.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 3011895,
+        "gain_db": -39.000001
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 7565539,
+        "gain_db": -31.0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 2132259,
+        "gain_db": -41.999998
+      },
+      "0303": {
+        "channel_mask": [
+          "0x3fe",
+          "0x0"
+        ],
+        "gain_q28": 1509524,
+        "gain_db": -44.999997
+      }
+    },
+    {
+      "subgraph": "0xb0000012",
+      "instance": "0x407d",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          0
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 190037749,
+        "gain_db": -3.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 268435456,
+        "gain_db": 0.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          1
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 134536424,
+        "gain_db": -6.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 239243352,
+        "gain_db": -1.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          2
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 95244494,
+        "gain_db": -9.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 213225862,
+        "gain_db": -2.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 67427938,
+        "gain_db": -12.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 190037749,
+        "gain_db": -3.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 53559915,
+        "gain_db": -14.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 169371322,
+        "gain_db": -4.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 37917516,
+        "gain_db": -17.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 150952350,
+        "gain_db": -5.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 0,
+        "step_us": 0,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 26843546,
+        "gain_db": -20.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 119905714,
+        "gain_db": -7.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 19003775,
+        "gain_db": -23.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 95244494,
+        "gain_db": -9.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 13453642,
+        "gain_db": -26.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 75655391,
+        "gain_db": -11.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x6"
+        ],
+        "gain_q28": 9524449,
+        "gain_db": -29.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x6"
+        ],
+        "gain_q28": 60095213,
+        "gain_db": -13.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 6742794,
+        "gain_db": -32.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 42544153,
+        "gain_db": -16.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 5355991,
+        "gain_db": -34.000001
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 26843546,
+        "gain_db": -20.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 4254415,
+        "gain_db": -36.000001
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 15095235,
+        "gain_db": -25.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 3379402,
+        "gain_db": -38.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 7565539,
+        "gain_db": -31.0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 2684355,
+        "gain_db": -39.999999
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 1509524,
+        "gain_db": -44.999997
+      }
+    },
+    {
+      "subgraph": "0xb00000c6",
+      "instance": "0x450b",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          0
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 190037749,
+        "gain_db": -3.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 268435456,
+        "gain_db": 0.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          1
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 134536424,
+        "gain_db": -6.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 239243352,
+        "gain_db": -1.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          2
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 95244494,
+        "gain_db": -9.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 213225862,
+        "gain_db": -2.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 67427938,
+        "gain_db": -12.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 190037749,
+        "gain_db": -3.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          3
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 53559915,
+        "gain_db": -14.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 169371322,
+        "gain_db": -4.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          4
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 37917516,
+        "gain_db": -17.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 150952350,
+        "gain_db": -5.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          5
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 0,
+        "step_us": 0,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 26843546,
+        "gain_db": -20.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 119905714,
+        "gain_db": -7.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          6
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 19003775,
+        "gain_db": -23.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 95244494,
+        "gain_db": -9.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          7
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 13453642,
+        "gain_db": -26.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 75655391,
+        "gain_db": -11.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          8
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x6"
+        ],
+        "gain_q28": 9524449,
+        "gain_db": -29.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x6"
+        ],
+        "gain_q28": 60095213,
+        "gain_db": -13.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          9
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 6742794,
+        "gain_db": -32.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 42544153,
+        "gain_db": -16.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          10
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 5355991,
+        "gain_db": -34.000001
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 26843546,
+        "gain_db": -20.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          11
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 4254415,
+        "gain_db": -36.000001
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 15095235,
+        "gain_db": -25.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          12
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 3379402,
+        "gain_db": -38.0
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 7565539,
+        "gain_db": -31.0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          13
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001037",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x8001038",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 2684355,
+        "gain_db": -39.999999
+      },
+      "0303": {
+        "channel_mask": [
+          "0x7e",
+          "0x0"
+        ],
+        "gain_q28": 1509524,
+        "gain_db": -44.999997
+      }
+    },
+    {
+      "subgraph": "0xb000014a",
+      "instance": "0x48b5",
+      "module": "0x0700101b",
+      "parameter": "0x800103d",
+      "keys": [
+        [
+          "0xa4000000",
+          14
+        ]
+      ],
+      "0708": {
+        "period_ms": 40,
+        "step_us": 0,
+        "ramping_curve": 0
+      },
+      "0303": {
+        "period_ms": 40,
+        "step_us": 1000,
+        "ramping_curve": 0
+      }
+    }
+  ],
+  "candidate_variants": [
+    {
+      "mask": 0,
+      "sha256": "28d2e528e44bf9abb5167c6cc065f9e7ed1a9329b2c28a5288b9f35c72298a34",
+      "size": 2667130,
+      "changed_calibration_rows": 0,
+      "original_file_changed_bytes": 0,
+      "cloned_default_bytes": 0,
+      "all_11965_reference_payloads_verified": true,
+      "all_graph_list_and_property_payloads_preserved": true,
+      "unselected_payloads_and_selected_non_slope_bytes_preserved": true,
+      "original_shared_default_preserved": true,
+      "all_chunks_except_CDDO_and_POOL_byte_identical": true,
+      "file_written": false
+    },
+    {
+      "mask": 1,
+      "sha256": "a94cdd8defee8713bb1a231fa70de2d9882cd9d77b4a0445d69e808d2c73e8fc",
+      "size": 2667262,
+      "changed_calibration_rows": 17,
+      "original_file_changed_bytes": 7,
+      "cloned_default_bytes": 132,
+      "all_11965_reference_payloads_verified": true,
+      "all_graph_list_and_property_payloads_preserved": true,
+      "unselected_payloads_and_selected_non_slope_bytes_preserved": true,
+      "original_shared_default_preserved": true,
+      "all_chunks_except_CDDO_and_POOL_byte_identical": true,
+      "file_written": false
+    },
+    {
+      "mask": 2,
+      "sha256": "f40bae0129eb2648899dc2f0bf6285842a05ce014584325072b35b98a31db504",
+      "size": 2667130,
+      "changed_calibration_rows": 2,
+      "original_file_changed_bytes": 34,
+      "cloned_default_bytes": 0,
+      "all_11965_reference_payloads_verified": true,
+      "all_graph_list_and_property_payloads_preserved": true,
+      "unselected_payloads_and_selected_non_slope_bytes_preserved": true,
+      "original_shared_default_preserved": true,
+      "all_chunks_except_CDDO_and_POOL_byte_identical": true,
+      "file_written": false
+    },
+    {
+      "mask": 3,
+      "sha256": "8606b20b7a6db493559c88052eec90615ac1b22626171da2b88aaea1a41ac517",
+      "size": 2667262,
+      "changed_calibration_rows": 19,
+      "original_file_changed_bytes": 41,
+      "cloned_default_bytes": 132,
+      "all_11965_reference_payloads_verified": true,
+      "all_graph_list_and_property_payloads_preserved": true,
+      "unselected_payloads_and_selected_non_slope_bytes_preserved": true,
+      "original_shared_default_preserved": true,
+      "all_chunks_except_CDDO_and_POOL_byte_identical": true,
+      "file_written": false
+    },
+    {
+      "mask": 4,
+      "sha256": "333340bde3cc107900fdbbf1a62c2668e0935253fd09cae3acafc6e8b9dc83e8",
+      "size": 2667262,
+      "changed_calibration_rows": 17,
+      "original_file_changed_bytes": 39,
+      "cloned_default_bytes": 132,
+      "all_11965_reference_payloads_verified": true,
+      "all_graph_list_and_property_payloads_preserved": true,
+      "unselected_payloads_and_selected_non_slope_bytes_preserved": true,
+      "original_shared_default_preserved": true,
+      "all_chunks_except_CDDO_and_POOL_byte_identical": true,
+      "file_written": false
+    },
+    {
+      "mask": 5,
+      "sha256": "5460a8e3dcede1e36d5226af1a4ecbf21fa98cc6778f7746e94587ada67424cd",
+      "size": 2667262,
+      "changed_calibration_rows": 34,
+      "original_file_changed_bytes": 44,
+      "cloned_default_bytes": 132,
+      "all_11965_reference_payloads_verified": true,
+      "all_graph_list_and_property_payloads_preserved": true,
+      "unselected_payloads_and_selected_non_slope_bytes_preserved": true,
+      "original_shared_default_preserved": true,
+      "all_chunks_except_CDDO_and_POOL_byte_identical": true,
+      "file_written": false
+    },
+    {
+      "mask": 6,
+      "sha256": "6adae089272893a97fd6dfeccf0039cdbbd1b3425fbba69de72ce79d03802d63",
+      "size": 2667262,
+      "changed_calibration_rows": 19,
+      "original_file_changed_bytes": 73,
+      "cloned_default_bytes": 132,
+      "all_11965_reference_payloads_verified": true,
+      "all_graph_list_and_property_payloads_preserved": true,
+      "unselected_payloads_and_selected_non_slope_bytes_preserved": true,
+      "original_shared_default_preserved": true,
+      "all_chunks_except_CDDO_and_POOL_byte_identical": true,
+      "file_written": false
+    },
+    {
+      "mask": 7,
+      "sha256": "202b766c193c70bd8eea278ff88829c399add9a8746d222a8530bb5ad9643bfd",
+      "size": 2667262,
+      "changed_calibration_rows": 36,
+      "original_file_changed_bytes": 78,
+      "cloned_default_bytes": 132,
+      "all_11965_reference_payloads_verified": true,
+      "all_graph_list_and_property_payloads_preserved": true,
+      "unselected_payloads_and_selected_non_slope_bytes_preserved": true,
+      "original_shared_default_preserved": true,
+      "all_chunks_except_CDDO_and_POOL_byte_identical": true,
+      "file_written": false
+    }
+  ],
+  "conclusion": "The same three-group slope-only transformation is structurally adaptable to this exact 0303 ACDB. Preserve the 0303 source; 0708 whole-file assets are unsuitable.",
+  "limits": [
+    "Offline byte/structure validation only; no app support gate or packaged asset was changed.",
+    "No live DSP calibration readback or audible 0303 test performed.",
+    "Changed volume-control ACDB keys are not independently confirmed as the current Android slider mapping.",
+    "No claim about NG2 or hardware companders follows from this ACDB audit."
+  ]
+}

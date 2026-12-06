@@ -1,0 +1,1221 @@
+#!/system/bin/sh
+# Pocket DMG / EVO audio controller. Run in Magisk's mount-master namespace (su -mm).
+# Only the explicit apply/restore/reboot/daemon commands modify device state.
+set -u
+umask 077
+PAYLOAD=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+BASE=/data/adb/dmg_audio_fix
+STATE=$BASE/state
+MODULE=/data/adb/modules/dmg_audio_fix
+ROLLBACK=$BASE/apply-rollback
+OWNER=dmg_audio_fix_v1
+SHARE=ayaneo/share/equalizer_enabled
+SENTINEL=ayaneo/setting/equalizer_enabled
+VENDOR_VOLUME=/vendor/etc/audio_policy_volumes.xml
+VENDOR_MIXER=/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml
+VENDOR_PRIMARY=/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml
+VENDOR_ACDB=/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb
+ACDB_DELTA=/data/vendor/audio/acdbdata/delta
+VOLUME_ORIGINAL=6732440a6237e80159e71cd4b861d94b9aed6908070a43786f9e216bfbb3f2c7
+VOLUME_FIXED=1a896aa218c343b14cbebbe41fe2c9e1b22a273a19d4646c4aad62d034ed75e2
+TABLE_ORIGINAL=2f393725cde400638434bdbd5af18d662393a8c826449819b3cf527fecbbe651
+MIXER_ORIGINAL=fa5720736e0beaa105b93269226762448b4081cebc3958963c49f7577a87d988
+MIXER_FIXED=fbf7c16193b28d27f1201cdf9b8c76696d717557ad4b407dbabf81c31e6ea2d6
+MIXER_ORIGINAL_QUIET=9245cd286d10136f1ac0c8467c18c9458b19e9ec263bc72e5e696871a9607ed3
+MIXER_FIXED_QUIET=497c49e96a5d43df8753d31d757eebd270b093dc0596b2ec7c6ed22148464922
+PRIMARY_ORIGINAL=c3bbaf29e8e2260995182698cd518824e879fc4120b2401c4cec4ee6750d2c7d
+PRIMARY_PCM24=86ab1c93fad5ff281b16ba71a23cefd6ca7822692dad46b3a0da9591df55579c
+ACDB_ORIGINAL=5ea49e3636a83421e52a1eaaa201e59c4b915e9332924cbb283c6bb0da3eee1f
+ACDB_EXPANDER_OFF=bdd200d0edff928c075122b02bc8ecf296c7e0adcb6824e24fcbf8660ba1d43a
+# All runtime hashes are embedded: the boot worker does not need app assets.
+ACDB_MASK_1=$ACDB_EXPANDER_OFF
+ACDB_MASK_2=c7368c945e592dc42cd8de5a4e67802cc726b6079eb0f4e0913968f47104fb78
+ACDB_MASK_3=8dd36e2b81fc15c430685862b2a36112310094f35af7fa10e259f05c9af330f1
+ACDB_MASK_4=f9d8c4ada5ff0ed4e21110bf96c3624fb3f0c6e1770a974eef3cdeb3bb223431
+ACDB_MASK_5=f673d7eac85c8e6bbefbd705f7165260d6476e7efd229a51c69d9029abfe1d8c
+ACDB_MASK_6=639d3c8233054b839679871d27c3ef138a5435f97fef68fc00fc1b5670a14e81
+ACDB_MASK_7=0975ec027af37bc0224cadbf2e244cbbd3721575b10b42c28258b69435e9ae03
+GAMEWINDOW_HASH=20fdc4eff9baa84f6c62081a44b71dc573e0aa8e99dab22ca770a3bbfc260b77
+# Keep boot workers self-contained: profile selection needs no APK assets.
+VOLUME_FIXED_DMG=$VOLUME_FIXED
+VOLUME_EXPECTED_DMG='-758 -53.263157895 -46.631578947 -40 -36.55 -32.525 -28.5 -25.05 -21.025 -17 -14.45 -11.475 -8.5 -5.95 -2.975 0'
+VOLUME_EXPECTED=$VOLUME_EXPECTED_DMG
+VOLUME_PROFILE_SUFFIX=
+TABLE_0708=$TABLE_ORIGINAL
+PRIMARY_0708=$PRIMARY_ORIGINAL
+PRIMARY_PCM24_0708=$PRIMARY_PCM24
+ACDB_0708=$ACDB_ORIGINAL
+ACDB_0708_1=$ACDB_MASK_1
+ACDB_0708_2=$ACDB_MASK_2
+ACDB_0708_3=$ACDB_MASK_3
+ACDB_0708_4=$ACDB_MASK_4
+ACDB_0708_5=$ACDB_MASK_5
+ACDB_0708_6=$ACDB_MASK_6
+ACDB_0708_7=$ACDB_MASK_7
+FIRMWARE_PROFILE=0708
+DEVICE_PROFILE=dmg
+DEVICE_LABEL='Pocket DMG'
+FIRMWARE_TESTING=0
+PROFILE_SUFFIX=
+VOLUME_BUILTIN_PROFILE=0
+VOLUME_BUILTIN=0
+
+select_firmware_profile() {
+    # Reset every profile-dependent value on each call, including unknown builds.
+    VOLUME_FIXED=$VOLUME_FIXED_DMG
+    VOLUME_EXPECTED=$VOLUME_EXPECTED_DMG
+    VOLUME_PROFILE_SUFFIX=
+    TABLE_ORIGINAL=$TABLE_0708
+    PRIMARY_ORIGINAL=$PRIMARY_0708
+    PRIMARY_PCM24=$PRIMARY_PCM24_0708
+    ACDB_ORIGINAL=$ACDB_0708
+    ACDB_MASK_1=$ACDB_0708_1
+    ACDB_MASK_2=$ACDB_0708_2
+    ACDB_MASK_3=$ACDB_0708_3
+    ACDB_MASK_4=$ACDB_0708_4
+    ACDB_MASK_5=$ACDB_0708_5
+    ACDB_MASK_6=$ACDB_0708_6
+    ACDB_MASK_7=$ACDB_0708_7
+    ACDB_EXPANDER_OFF=$ACDB_MASK_1
+    FIRMWARE_PROFILE=unknown
+    DEVICE_PROFILE=unknown
+    DEVICE_LABEL='Unsupported device'
+    FIRMWARE_TESTING=0
+    PROFILE_SUFFIX=
+    VOLUME_BUILTIN_PROFILE=0
+    VOLUME_BUILTIN=0
+    # The build date is shared across models. Runtime callers always supply both
+    # identity fields; one-argument use keeps the legacy offline DMG interface.
+    case "$1:${2-Pocket DMG}:${3-AR02}" in
+        '01.00_20250708_private_user:Pocket DMG:AR02')
+            FIRMWARE_PROFILE=0708; DEVICE_PROFILE=dmg; DEVICE_LABEL='Pocket DMG';;
+        '01.00_20260303_private_user:Pocket DMG:AR02')
+            FIRMWARE_PROFILE=0303
+            DEVICE_PROFILE=dmg
+            DEVICE_LABEL='Pocket DMG'
+            FIRMWARE_TESTING=1
+            PROFILE_SUFFIX=/0303
+            VOLUME_BUILTIN_PROFILE=1
+            TABLE_ORIGINAL=700b3e3979801bc09875e948bfae489d4c488e8b17911e8dcc2eebbfd17bb4ec
+            PRIMARY_ORIGINAL=1831b7a1fd5327c348902e3791f4f418d05ce742058d85d6fed96517701d4aef
+            PRIMARY_PCM24=18c86b5fd0d255bcad59730052ebba36e1fa04af33ae81b2a81c1fdd42ed6b7e
+            ACDB_ORIGINAL=28d2e528e44bf9abb5167c6cc065f9e7ed1a9329b2c28a5288b9f35c72298a34
+            ACDB_MASK_1=a94cdd8defee8713bb1a231fa70de2d9882cd9d77b4a0445d69e808d2c73e8fc
+            ACDB_MASK_2=f40bae0129eb2648899dc2f0bf6285842a05ce014584325072b35b98a31db504
+            ACDB_MASK_3=8606b20b7a6db493559c88052eec90615ac1b22626171da2b88aaea1a41ac517
+            ACDB_MASK_4=333340bde3cc107900fdbbf1a62c2668e0935253fd09cae3acafc6e8b9dc83e8
+            ACDB_MASK_5=5460a8e3dcede1e36d5226af1a4ecbf21fa98cc6778f7746e94587ada67424cd
+            ACDB_MASK_6=6adae089272893a97fd6dfeccf0039cdbbd1b3425fbba69de72ce79d03802d63
+            ACDB_MASK_7=202b766c193c70bd8eea278ff88829c399add9a8746d222a8530bb5ad9643bfd
+            ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
+        '01.00_20250708_private_user:Pocket EVO:AR07')
+            FIRMWARE_PROFILE=evo0708
+            DEVICE_PROFILE=evo
+            DEVICE_LABEL='Pocket EVO'
+            FIRMWARE_TESTING=1
+            PROFILE_SUFFIX=/evo0708
+            VOLUME_PROFILE_SUFFIX=/evo0708
+            VOLUME_FIXED=57d1d4361c0d63afb58d83c42c82fe9f05b72f9615e2f08717e14d229b76a265
+            VOLUME_EXPECTED='-758 -56 -52 -48 -44 -40 -36 -32 -28 -24 -20 -16 -12 -8 -4 0'
+            TABLE_ORIGINAL=a006bfcb33c6faa633bd8de92f3fe63a3953b2263e24588063fbcec6ffbb5292
+            ACDB_ORIGINAL=2567cbcdd251d3824b5136eb67e6ad685540bccf51703c87dd10f8409018f857
+            ACDB_MASK_1=dd94497665ae32b1284778039d8110d13dfdbaec8514ee3bb0c106b70bcd687c
+            ACDB_MASK_2=05a4650b4d8b4f52a54c29f87711b56bb96a4f9fc8d4cba500a696f38f51136c
+            ACDB_MASK_3=a971ade6bc63320eed6b974c510a52c336d9b968caa343c8085932f1964a4fd7
+            ACDB_MASK_4=5c6617916118295bf5dd1c378fbe962605e678082375b1397c948887c85ece3c
+            ACDB_MASK_5=439ea804cf6a117ed4b41a7932a9f15423642b029af73a433d787b7036f6dc17
+            ACDB_MASK_6=e108780efba37821b4e7b857c3717fda50f3f40a820d68cecb8c8249ec8bd25b
+            ACDB_MASK_7=3aebdb7645b8ac3e7597f708f06435e74ee09157ebe74ddca99e262e6205d2c6
+            ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
+        *) return 1;;
+    esac
+}
+LOCKED=0
+LOCK_FD_HELD=0
+MOUNTED_DEBUG=0
+STAGING=
+DAEMON=0
+DAEMON_SLEEP=
+APPLY_PENDING=0
+MEDIA_MUTED_FOR_GAIN_RETURN=0
+
+kv() { printf '%s=%s\n' "$1" "$2"; }
+fail() { kv success 0; kv error "$*"; exit 1; }
+file_sha256() { sha256sum "$1" 2>/dev/null | awk '{print $1}'; }
+read_value() { [ -f "$1" ] && cat "$1"; }
+setting() { settings --user 0 get system "$1" 2>/dev/null; }
+put_setting() {
+    settings --user 0 put system "$1" "$2" >/dev/null 2>&1 || return 1
+    [ "$(setting "$1")" = "$2" ]
+}
+cfg() { [ -f "$STATE/config" ] && awk -F= -v k="$1" '$1==k {print substr($0,index($0,"=")+1); exit}' "$STATE/config"; }
+
+# Custom curves are data only. Never source saved configuration or metadata.
+normalize_volume_curve() {
+    [ "${#1}" -le 180 ] || return 1
+    printf '%s\n' "$1" | LC_ALL=C awk -F, '
+        NR!=1 {bad=1; next}
+        {if(NF!=15)bad=1; for(i=1;i<=NF;i++) {
+            if($i !~ /^-?[0-9]+([.][0-9][0-9]?)?$/)bad=1;
+            v=$i+0; if(v < -96 || v > 0 || (i>1 && v<=prev))bad=1;
+            values[i]=v; prev=v;
+        }}
+        END {if(bad || NR!=1)exit 1; for(i=1;i<=15;i++)printf "%s%.2f",(i==1?"":","),values[i]+0; printf "\n"}'
+}
+
+volume_stock_template() {
+    for volume_template in "$PAYLOAD/config/audio_policy_volumes.original.xml" "$PAYLOAD/audio_policy_volumes.original.xml"; do
+        if [ -f "$volume_template" ] && [ ! -L "$volume_template" ] &&
+           [ "$(file_sha256 "$volume_template")" = "$VOLUME_ORIGINAL" ]; then
+            printf '%s' "$volume_template"; return 0
+        fi
+    done
+    return 1
+}
+
+render_custom_volume() (
+    render_curve=$(normalize_volume_curve "$1") || exit 1
+    render_template=$(volume_stock_template) || exit 1
+    # The exact stock template is hash checked above. Keep every other byte/route.
+    LC_ALL=C awk -v curve="$render_curve" '
+        BEGIN {split(curve, values, ",")}
+        $0=="    <volume stream=\"AUDIO_STREAM_MUSIC\" deviceCategory=\"DEVICE_CATEGORY_SPEAKER\"" {
+            count++; if(count!=1 || getline<=0 || $0!="                                        ref=\"DEFAULT_DEVICE_CATEGORY_SPEAKER_VOLUME_CURVE\"/>")exit 1;
+            print "    <volume stream=\"AUDIO_STREAM_MUSIC\" deviceCategory=\"DEVICE_CATEGORY_SPEAKER\">";
+            print "        <point>1,-9600</point>";
+            for(i=1;i<=15;i++)printf "        <point>%d,%.0f</point>\n",int(100*i/15),values[i]*100;
+            print "    </volume>"; next
+        }
+        {print}
+        END {if(count!=1)exit 1}' "$render_template"
+)
+
+custom_volume_hash() (
+    # Keep the template's trailing blank lines through command substitution.
+    custom_xml=$(render_custom_volume "$1" && printf '.') || exit 1
+    printf '%s' "${custom_xml%.}" | sha256sum | awk '{print $1}'
+)
+
+write_volume_descriptor() {
+    printf 'profile=%s\nbaseline=%s\ntable=%s\ncurve=%s\nboot=%s\n' \
+        "$FIRMWARE_PROFILE" "$VOLUME_ORIGINAL" "$TABLE_ORIGINAL" "$2" "$3" > "$1"
+}
+
+read_volume_descriptor() {
+    # Reconstruct the complete record, including profile identity and stock table.
+    # A saved digest alone is deliberately insufficient to authorize an overlay.
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
+    [ "$(wc -c < "$1")" -le 512 ] || return 1
+    descriptor_curve=$(awk -F= '$1=="curve" {print substr($0,index($0,"=")+1); exit}' "$1")
+    descriptor_curve=$(normalize_volume_curve "$descriptor_curve") || return 1
+    descriptor_expected=$(printf 'profile=%s\nbaseline=%s\ntable=%s\ncurve=%s\nboot=%s\n' \
+        "$FIRMWARE_PROFILE" "$VOLUME_ORIGINAL" "$TABLE_ORIGINAL" "$descriptor_curve" "$2")
+    [ "$(cat "$1")" = "$descriptor_expected" ] || return 1
+    DESCRIPTOR_CURVE=$descriptor_curve
+    DESCRIPTOR_HASH=$(custom_volume_hash "$descriptor_curve") || return 1
+    [ -n "$DESCRIPTOR_HASH" ]
+}
+
+volume_module_policy_valid() {
+    is_owned "$MODULE" || return 0
+    module_volume_path=$MODULE/system/vendor/etc/audio_policy_volumes.xml
+    if [ -e "$MODULE/volume-custom" ] || [ -L "$MODULE/volume-custom" ]; then
+        read_volume_descriptor "$MODULE/volume-custom" any || return 1
+        [ -f "$module_volume_path" ] && [ ! -L "$module_volume_path" ] &&
+            [ "$(file_sha256 "$module_volume_path")" = "$DESCRIPTOR_HASH" ] || return 1
+    elif [ -e "$module_volume_path" ] || [ -L "$module_volume_path" ]; then
+        [ ! -L "$module_volume_path" ] || return 1
+        case "$(file_sha256 "$module_volume_path")" in "$VOLUME_ORIGINAL"|"$VOLUME_FIXED") :;; *) return 1;; esac
+    fi
+}
+
+custom_volume_mounted_matches() {
+    is_owned "$MODULE" || return 1
+    if read_volume_descriptor "$MODULE/volume-custom" any && [ "$VOLUME_HASH" = "$DESCRIPTOR_HASH" ]; then
+        CUSTOM_VOLUME_CSV=$DESCRIPTOR_CURVE; return 0
+    fi
+    # Keep the actual mounted curve through A -> B -> C updates in one boot.
+    # It expires on reboot, when the new module policy is expected to be loaded.
+    descriptor_boot=$(boot_id); [ -n "$descriptor_boot" ] || return 1
+    if read_volume_descriptor "$MODULE/volume-mounted" "$descriptor_boot" && [ "$VOLUME_HASH" = "$DESCRIPTOR_HASH" ]; then
+        CUSTOM_VOLUME_CSV=$DESCRIPTOR_CURVE; return 0
+    fi
+    return 1
+}
+
+boot_id() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
+is_owned() { [ ! -L "$1" ] && [ "$(read_value "$1/owner")" = "$OWNER" ]; }
+is_root() { [ "$(id -u)" = 0 ]; }
+has_magisk() { command -v magisk >/dev/null 2>&1 && magisk -v >/dev/null 2>&1 && [ -d /data/adb/modules ]; }
+mixer_is_quiet() { [ "$1" = "$MIXER_ORIGINAL_QUIET" ] || [ "$1" = "$MIXER_FIXED_QUIET" ]; }
+mixer_gate_off() { [ "$1" = "$MIXER_FIXED" ] || [ "$1" = "$MIXER_FIXED_QUIET" ]; }
+mixer_profile_hash() {
+    case "$1:$2" in
+        0:0) printf '%s' "$MIXER_ORIGINAL";; 1:0) printf '%s' "$MIXER_FIXED";;
+        0:1) printf '%s' "$MIXER_ORIGINAL_QUIET";; 1:1) printf '%s' "$MIXER_FIXED_QUIET";;
+        *) return 1;;
+    esac
+}
+expander_choice() {
+    case "$1" in
+        ll) choice=$(cfg expander_ll); [ -n "$choice" ] || choice=$(cfg expander);;
+        ull) choice=$(cfg expander_ull);;
+        media) choice=$(cfg expander_media);;
+        *) return 1;;
+    esac
+    printf '%s' "${choice:-0}"
+}
+expander_mask() {
+    case "$1:$2:$3" in [01]:[01]:[01]) printf '%s' "$(($1 + 2*$2 + 4*$3))";; *) return 1;; esac
+}
+factory_dsp_choice() {
+    case "$1" in ull_bass_bypass|media_gain_unity) choice=$(cfg "$1");; *) return 1;; esac
+    printf '%s' "${choice:-0}"
+}
+load_factory_dsp_profiles() {
+    # The app and installed worker carry the same generated, source-bound map.
+    [ -f "$PAYLOAD/factory_dsp_profiles.sh" ] && [ ! -L "$PAYLOAD/factory_dsp_profiles.sh" ] || return 1
+    . "$PAYLOAD/factory_dsp_profiles.sh"
+}
+# The Media level option: on the EVO it sets three Media Gain blocks to 0 dB; on
+# the DMG with firmware 0708 the one Media Gain block (-4 dB) and the pregain of
+# the Media filter stage (-6 dB). DMG firmware 0303 has no such calibration here.
+media_gain_unity_supported() {
+    [ "$DEVICE_PROFILE" = evo ] || [ "$FIRMWARE_PROFILE" = 0708 ] || [ "$FIRMWARE_PROFILE" = 0303 ]
+}
+calibration_mask() {
+    calibration_expanders=$(expander_mask "$1" "$2" "$3") || return 1
+    case "$4:$5" in [01]:[01]) :;; *) return 1;; esac
+    [ "$5" = 0 ] || media_gain_unity_supported || return 1
+    printf '%s' "$((calibration_expanders + 8*$4 + 16*$5))"
+}
+expander_profile_hash() {
+    case "$1" in
+        0) printf '%s' "$ACDB_ORIGINAL";; 1) printf '%s' "$ACDB_MASK_1";;
+        2) printf '%s' "$ACDB_MASK_2";; 3) printf '%s' "$ACDB_MASK_3";;
+        4) printf '%s' "$ACDB_MASK_4";; 5) printf '%s' "$ACDB_MASK_5";;
+        6) printf '%s' "$ACDB_MASK_6";; 7) printf '%s' "$ACDB_MASK_7";;
+        *) load_factory_dsp_profiles && factory_dsp_profile_hash "$FIRMWARE_PROFILE" "$1";;
+    esac
+}
+expander_hash_mask() {
+    case "$1" in
+        "$ACDB_ORIGINAL") printf 0;; "$ACDB_MASK_1") printf 1;;
+        "$ACDB_MASK_2") printf 2;; "$ACDB_MASK_3") printf 3;;
+        "$ACDB_MASK_4") printf 4;; "$ACDB_MASK_5") printf 5;;
+        "$ACDB_MASK_6") printf 6;; "$ACDB_MASK_7") printf 7;;
+        *) load_factory_dsp_profiles && factory_dsp_hash_mask "$FIRMWARE_PROFILE" "$1";;
+    esac
+}
+mute_for_gain_return() {
+    [ "$1" = 0 ] || return 0
+    if [ "$(cfg quiet)" != 1 ] && ! mixer_is_quiet "$(file_sha256 "$VENDOR_MIXER")" &&
+        ! mixer_is_quiet "$(file_sha256 "$MODULE/system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml")"; then return 0; fi
+    cmd media_session volume --stream 3 --set 0 >/dev/null 2>&1 || return 1
+    media_volume=$(cmd media_session volume --stream 3 --get 2>/dev/null) || return 1
+    media_index=$(printf '%s\n' "$media_volume" | sed -n 's/.*volume is \([0-9][0-9]*\).*/\1/p')
+    [ "$media_index" = 0 ] || return 1
+    MEDIA_MUTED_FOR_GAIN_RETURN=1
+    kv media_muted_for_gain_return 1
+}
+gamewindow_compatible() {
+    apk_path=$(pm path com.ayaneo.gamewindow 2>/dev/null | sed -n '1s/^package://p')
+    [ -n "$apk_path" ] || return 1
+    if [ "$apk_path" != "${CHECKED_APK_PATH:-}" ]; then
+        CHECKED_APK_HASH=$(file_sha256 "$apk_path")
+        CHECKED_APK_PATH=$apk_path
+    fi
+    [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH" ]
+}
+
+release_lock() {
+    if [ "$LOCKED" = 1 ] && [ "$(read_value "$BASE/operation.lock/pid")" = "$$" ]; then
+        rm -f "$BASE/operation.lock/pid"
+        rmdir "$BASE/operation.lock" 2>/dev/null || :
+    fi
+    LOCKED=0
+    if [ "$LOCK_FD_HELD" = 1 ]; then
+        flock -u 9 9>&9 2>/dev/null || :
+        exec 9>&-
+        LOCK_FD_HELD=0
+    fi
+}
+
+try_operation_lock() {
+    # Kernel flock serializes stale-PID recovery too; it is released after a crash.
+    # Keep the PID directory as inspectable metadata and for old worker versions.
+    OPERATION_LOCK_BUSY=0
+    exec 9>"$BASE/operation.guard" || return 1
+    # Android mksh marks exec-opened FDs close-on-exec; explicitly pass FD9.
+    if ! flock -n 9 9>&9; then OPERATION_LOCK_BUSY=1; exec 9>&-; return 1; fi
+    LOCK_FD_HELD=1
+    if ! mkdir "$BASE/operation.lock" 2>/dev/null; then
+        [ ! -L "$BASE/operation.lock" ] || { release_lock; return 1; }
+        lock_pid=$(read_value "$BASE/operation.lock/pid")
+        case "$lock_pid" in ''|*[!0-9]*) release_lock; return 1;; esac
+        if kill -0 "$lock_pid" 2>/dev/null; then OPERATION_LOCK_BUSY=1; release_lock; return 1; fi
+        rm -f "$BASE/operation.lock/pid"
+        if ! rmdir "$BASE/operation.lock" 2>/dev/null || ! mkdir "$BASE/operation.lock"; then
+            release_lock; return 1
+        fi
+    fi
+    LOCKED=1
+    printf '%s\n' "$$" > "$BASE/operation.lock/pid" || { release_lock; return 1; }
+}
+
+wait_operation_lock() {
+    # Foreground commands may overlap a short background EQ check. Wait only
+    # for ownership to end: never retry a DSP write, remove a live lock or stop
+    # its owner. Workers continue to use the nonblocking try_operation_lock.
+    operation_wait_ticks=0
+    while ! try_operation_lock; do
+        [ "$OPERATION_LOCK_BUSY" = 1 ] || return 1
+        if [ "$operation_wait_ticks" -ge 100 ]; then return 2; fi
+        sleep 0.1 || return 1
+        operation_wait_ticks=$((operation_wait_ticks+1))
+    done
+}
+
+cleanup() {
+    [ "$MOUNTED_DEBUG" = 0 ] || umount /sys/kernel/debug >/dev/null 2>&1
+    if [ "$APPLY_PENDING" = 1 ]; then
+        if is_owned "$ROLLBACK" && [ -f "$ROLLBACK/module.existed" ]; then
+            if [ -d "$ROLLBACK/module" ]; then
+                rollback_apply || kv recovery 'Previous module transaction could not be fully restored; saved recovery files were retained. Do not restart until reviewed.'
+            elif is_owned "$MODULE" && restore_prior_config && restore_apply_eq; then
+                rm -rf "$ROLLBACK"
+                if [ "$(cfg enabled)" = 1 ] && [ ! -f "$MODULE/disable" ] && [ ! -f "$MODULE/remove" ]; then start_daemon; fi
+                kv recovery 'Apply stopped before replacing the previous module; its original configuration was restored.'
+            else kv recovery 'Previous module state needs review; saved recovery files were retained.'; fi
+        elif is_owned "$MODULE"; then
+            if mute_for_gain_return 0; then
+                touch "$MODULE/disable" 2>/dev/null || :
+                if is_owned "$ROLLBACK" && [ -f "$ROLLBACK/config" ]; then restore_prior_config || :
+                else write_config 0 0 aya 0 || :; fi
+                if restore_apply_eq; then
+                    kv recovery 'Incomplete apply disabled its module and restored the previous EQ settings. Restore remains available.'
+                    is_owned "$ROLLBACK" && rm -rf "$ROLLBACK"
+                else kv recovery 'Module disabled but previous EQ settings could not be fully restored; saved recovery files were retained.'; fi
+            else
+                # A new quiet profile is safer than silently scheduling +18 dB.
+                restore_apply_eq || kv recovery 'Previous EQ settings could not be fully restored; saved recovery files were retained.'
+                if mixer_is_quiet "$(file_sha256 "$MODULE/system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml")"; then
+                    rm -f "$MODULE/disable"
+                    write_config "${volume:-0}" "${gate:-0}" "${eq:-aya}" 0 "${precision:-0}" 1 "${expander_ll:-0}" "${expander_ull:-0}" "${expander_media:-0}" "${eq_periodic:-0}" "${volume_mode:-recommended}" "${volume_custom_curve:-}" "${ull_bass_bypass:-0}" "${media_gain_unity:-0}" || :
+                fi
+                kv recovery 'Media mute could not be verified. The quiet profile was retained to avoid a speaker gain increase; retry Restore before restarting.'
+            fi
+        elif is_owned "$ROLLBACK"; then
+            restore_prior_config && restore_apply_eq && rm -rf "$ROLLBACK"
+        fi
+    fi
+    release_lock
+    [ -z "$DAEMON_SLEEP" ] || kill "$DAEMON_SLEEP" 2>/dev/null || :
+    if [ "$DAEMON" = 1 ] && [ "$(read_value "$STATE/daemon.pid")" = "$$" ]; then
+        rm -f "$STATE/daemon.pid" "$STATE/daemon.lock/pid"
+        rmdir "$STATE/daemon.lock" 2>/dev/null || :
+    fi
+    if [ -n "$STAGING" ] && [ -d "$STAGING" ] && [ ! -L "$STAGING" ]; then rm -rf "$STAGING"; fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+conflicts() {
+    for parent in /data/adb/modules /data/adb/modules_update; do
+        [ -d "$parent" ] || continue
+        for candidate in "$parent"/*; do
+            [ -d "$candidate" ] || continue
+            if [ "$candidate" = "$MODULE" ]; then
+                is_owned "$candidate" || { printf '%s' 'Unrecognized module using dmg_audio_fix ID'; return 1; }
+                continue
+            fi
+            # Pending/disabled overlays also require review; they may still be mounted this boot.
+            for relative in system/vendor/etc/audio_policy_volumes.xml system/vendor/etc/default_volume_tables.xml system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb vendor/etc/audio_policy_volumes.xml vendor/etc/default_volume_tables.xml vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb; do
+                if [ -e "$candidate/$relative" ] || [ -L "$candidate/$relative" ]; then
+                    printf 'Overlapping module: %s' "${candidate##*/}"; return 1
+                fi
+            done
+        done
+    done
+    return 0
+}
+
+support_check() {
+    SUPPORT_REASON=
+    CUSTOM_VOLUME_MOUNTED=0
+    CUSTOM_VOLUME_CSV=
+    FIRMWARE=$(getprop ro.build.display.id)
+    select_firmware_profile "$FIRMWARE" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" || SUPPORT_REASON='Unsupported device or firmware; supported profiles are DMG 0708, DMG 0303 and EVO 0708'
+    gamewindow_compatible || SUPPORT_REASON='Unknown AYA GameWindow version; EQ repair requires the inspected APK'
+    VOLUME_HASH=$(file_sha256 "$VENDOR_VOLUME")
+    MIXER_HASH=$(file_sha256 "$VENDOR_MIXER")
+    PRIMARY_HASH=$(file_sha256 "$VENDOR_PRIMARY")
+    ACDB_HASH=$(file_sha256 "$VENDOR_ACDB")
+    TABLE_HASH=$(file_sha256 /vendor/etc/default_volume_tables.xml)
+    [ "$TABLE_HASH" = "$TABLE_ORIGINAL" ] || SUPPORT_REASON='Unknown default volume table'
+    volume_module_policy_valid || SUPPORT_REASON='Unknown or modified app volume policy'
+    case "$VOLUME_HASH" in
+        "$VOLUME_ORIGINAL"|"$VOLUME_FIXED") ;;
+        *) if custom_volume_mounted_matches; then CUSTOM_VOLUME_MOUNTED=1;
+           else SUPPORT_REASON='Unknown music volume policy'; fi;;
+    esac
+    if [ "$VOLUME_BUILTIN_PROFILE" = 1 ] && [ "$TABLE_HASH" = "$TABLE_ORIGINAL" ]; then
+        case "$VOLUME_HASH" in "$VOLUME_ORIGINAL"|"$VOLUME_FIXED") VOLUME_BUILTIN=1;; esac
+        [ "$CUSTOM_VOLUME_MOUNTED" != 1 ] || VOLUME_BUILTIN=1
+    fi
+    case "$MIXER_HASH" in "$MIXER_ORIGINAL"|"$MIXER_FIXED"|"$MIXER_ORIGINAL_QUIET"|"$MIXER_FIXED_QUIET") ;; *) SUPPORT_REASON='Unknown speaker mixer configuration';; esac
+    case "$PRIMARY_HASH" in "$PRIMARY_ORIGINAL"|"$PRIMARY_PCM24") ;; *) SUPPORT_REASON='Unknown primary audio output policy';; esac
+    expander_hash_mask "$ACDB_HASH" >/dev/null || SUPPORT_REASON='Unknown speaker calibration database'
+    if [ "$VOLUME_HASH" = "$VOLUME_FIXED" ] || [ "$MIXER_HASH" = "$MIXER_FIXED" ] || mixer_is_quiet "$MIXER_HASH" || [ "$PRIMARY_HASH" = "$PRIMARY_PCM24" ] || { [ "$ACDB_HASH" != "$ACDB_ORIGINAL" ] && expander_hash_mask "$ACDB_HASH" >/dev/null; }; then
+        is_owned "$MODULE" || SUPPORT_REASON='Patched files are mounted without this app-owned module'
+    fi
+    CONFLICT=$(conflicts) || SUPPORT_REASON=$CONFLICT
+    [ -z "$SUPPORT_REASON" ]
+}
+
+validate_payload() {
+    [ "$(file_sha256 "$PAYLOAD/config/audio_policy_volumes.original.xml")" = "$VOLUME_ORIGINAL" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config$VOLUME_PROFILE_SUFFIX/audio_policy_volumes.fixed.xml")" = "$VOLUME_FIXED" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/default_volume_tables.xml")" = "$TABLE_ORIGINAL" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.original.xml")" = "$MIXER_ORIGINAL" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.fixed.xml")" = "$MIXER_FIXED" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.original_quiet.xml")" = "$MIXER_ORIGINAL_QUIET" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.fixed_quiet.xml")" = "$MIXER_FIXED_QUIET" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/audio_policy_configuration.original.xml")" = "$PRIMARY_ORIGINAL" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/audio_policy_configuration.pcm8_24.xml")" = "$PRIMARY_PCM24" ] || fail 'Payload configuration validation failed'
+    load_factory_dsp_profiles || fail 'Factory DSP profile map is missing'
+    profile_masks=$(factory_dsp_masks "$FIRMWARE_PROFILE") || fail 'Unknown factory DSP profile'
+    for profile_mask in $profile_masks; do
+        [ "$profile_mask" != 0 ] || continue
+        [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$profile_mask.acdb")" = "$(expander_profile_hash "$profile_mask")" ] || fail 'Speaker calibration payload validation failed'
+    done
+    [ -f "$PAYLOAD/module/module.prop" ] && [ -f "$PAYLOAD/module/service.sh" ] || fail 'Module templates are missing'
+}
+
+prepare_state() {
+    if [ -e "$BASE" ] || [ -L "$BASE" ]; then is_owned "$BASE" || fail 'Unrecognized or symlinked state directory';
+    else mkdir -m 700 "$BASE" || fail 'Cannot create root state directory'; printf '%s\n' "$OWNER" > "$BASE/owner"; fi
+    [ ! -L "$STATE" ] || fail 'State directory must not be a symbolic link'
+    mkdir -p "$STATE" || fail 'Cannot create state directory'
+    chmod 700 "$BASE" "$STATE"
+    wait_operation_lock
+    operation_lock_result=$?
+    case "$operation_lock_result" in
+        0) :;;
+        2) kv operation_busy 1; fail operation_busy;;
+        *) fail 'The audio operation lock could not be acquired; its state needs review';;
+    esac
+}
+
+valid_backup() {
+    [ "$(read_value "$STATE/original/complete")" = "$OWNER" ] || return 1
+    for backup_label in share sentinel; do
+        case "$(read_value "$STATE/original/$backup_label.exists")" in
+            0) :;; 1) [ -f "$STATE/original/$backup_label.value" ] || return 1;; *) return 1;;
+        esac
+    done
+}
+
+backup_eq() {
+    if [ -e "$STATE/original" ]; then valid_backup || fail 'Original EQ backup is incomplete or unrecognized'; return 0; fi
+    temp=$STATE/original.new
+    [ ! -e "$temp" ] && [ ! -L "$temp" ] || fail 'Incomplete EQ backup needs review'
+    mkdir "$temp" || fail 'Cannot create EQ backup'
+    all_settings=$(settings --user 0 list system 2>/dev/null) || fail 'Cannot read Android system settings'
+    [ -n "$all_settings" ] || fail 'Android settings are not ready'
+    for label in share sentinel; do
+        if [ "$label" = share ]; then key=$SHARE; else key=$SENTINEL; fi
+        if printf '%s\n' "$all_settings" | grep -q "^$key="; then
+            printf '1\n' > "$temp/$label.exists"
+            original_value=$(setting "$key") || fail 'Cannot read an original EQ setting value'
+            printf '%s\n' "$original_value" > "$temp/$label.value"
+        else printf '0\n' > "$temp/$label.exists"; fi
+    done
+    printf '%s\n' "$OWNER" > "$temp/complete"
+    mv "$temp" "$STATE/original" || fail 'Cannot finish EQ backup'
+}
+
+restore_eq_values() {
+    eq_snapshot=$1
+    [ "$(read_value "$eq_snapshot/complete")" = "$OWNER" ] || return 1
+    # Restore the actual AYA switch before removing its startup sentinel.
+    for label in share sentinel; do
+        if [ "$label" = share ]; then key=$SHARE; else key=$SENTINEL; fi
+        case "$(read_value "$eq_snapshot/$label.exists")" in
+            1) [ -f "$eq_snapshot/$label.value" ] && put_setting "$key" "$(cat "$eq_snapshot/$label.value")" || return 1;;
+            0) settings --user 0 delete system "$key" >/dev/null 2>&1 || return 1
+               restored_settings=$(settings --user 0 list system 2>/dev/null) || return 1
+               printf '%s\n' "$restored_settings" | grep -q "^$key=" && return 1;;
+            *) return 1;;
+        esac
+    done
+    return 0
+}
+
+restore_eq() {
+    valid_backup && restore_eq_values "$STATE/original"
+}
+
+snapshot_apply_eq() {
+    is_owned "$ROLLBACK" || return 1
+    mkdir "$ROLLBACK/eq" || return 1
+    apply_settings=$(settings --user 0 list system 2>/dev/null) || return 1
+    [ -n "$apply_settings" ] || return 1
+    for label in share sentinel; do
+        if [ "$label" = share ]; then key=$SHARE; else key=$SENTINEL; fi
+        if printf '%s\n' "$apply_settings" | grep -q "^$key="; then
+            printf '1\n' > "$ROLLBACK/eq/$label.exists" || return 1
+            apply_value=$(setting "$key") || return 1
+            printf '%s\n' "$apply_value" > "$ROLLBACK/eq/$label.value" || return 1
+        else printf '0\n' > "$ROLLBACK/eq/$label.exists" || return 1; fi
+    done
+    printf '%s\n' "$OWNER" > "$ROLLBACK/eq/complete"
+}
+
+restore_apply_eq() {
+    [ -f "$ROLLBACK/eq.mutated" ] || return 0
+    is_owned "$ROLLBACK" && restore_eq_values "$ROLLBACK/eq"
+}
+
+eq_presence() {
+    # Never construct AudioEffect: that could create an engine while inspecting it.
+    if [ "${FLINGER_SNAPSHOT_READY:-0}" = 1 ]; then flinger=$FLINGER_SNAPSHOT;
+    else flinger=$(dumpsys -t 1 media.audio_flinger 2>/dev/null) || { printf unknown; return; }; fi
+    [ -n "$flinger" ] || { printf unknown; return; }
+    # This supported firmware emits these sections in every complete dump.
+    # dumpsys can print a timeout/failure message while returning exit code 0.
+    printf '%s\n' "$flinger" | awk '
+        tolower($0) ~ /dump timeout|failed to dump|error dumping|permission denial|can.t find service/ {bad=1}
+        /^Libraries loaded:/ {libraries=1}
+        /^Output thread .*type [0-9]+/ {output=1}
+        /^TimeCheck:/ {timecheck=1}
+        /^retired \[.*\]$/ {complete=1}
+        END {exit (bad || !libraries || !output || !timecheck || !complete)}' || { printf unknown; return; }
+    aya_pids=$(pidof com.ayaneo.gamewindow 2>/dev/null)
+    [ -n "$aya_pids" ] || { printf off; return; }
+    printf '%s\n' "$flinger" | awk -v pids="$aya_pids" '
+        BEGIN {split(pids,a," "); for(i in a) owned[a[i]]=1}
+        /^Historical Thread Log/ {live=0}
+        /^Input thread / {live=0}
+        /^Output thread / {live=1; candidate=0; session=-1}
+        !live {next}
+        /effects for session/ {session=$NF}
+        /Effect ID [0-9]+:/ {candidate=0}
+        /Session State Registered Enabled Suspended/ {getline; enabled=$4}
+        /- UUID: e0e6539b-1781-7261-676f-6d7573696340/ {if(session==0 && enabled=="y") candidate=1}
+        candidate && ($1 in owned) && $2==2147483647 && $3=="yes" {found=1}
+        END {print (found ? "on" : "off")}'
+}
+
+enforce_eq() {
+    eq_selection=$1
+    gamewindow_compatible || return 1
+    [ "$(setting "$SENTINEL")" = 0 ] || put_setting "$SENTINEL" 0 || return 1
+    share_value=$(setting "$SHARE") || return 1
+    # AYA mode preserves the actual user-controlled enable choice.
+    [ "$eq_selection" != aya ] || [ "$share_value" != 1 ] || return 0
+    eq_release_sent=0
+    if [ "$share_value" = 1 ]; then
+        put_setting "$SHARE" 0 || return 1
+        eq_release_sent=1
+    elif [ "$eq_selection" = off ] && [ "$share_value" != 0 ]; then
+        put_setting "$SHARE" 0 || return 1
+    fi
+    # One logical check allows delayed service readiness/release. Four one-second
+    # dumpsys calls + three one-second waits + one 0.3s pulse stay bounded.
+    FLINGER_SNAPSHOT_READY=0
+    eq_attempt=0
+    while [ "$eq_attempt" -lt 4 ]; do
+        case "$(eq_presence)" in
+            off) return 0;;
+            on) if [ "$eq_release_sent" = 0 ]; then
+                    # A 0->0 write does not notify Settings observers.
+                    put_setting "$SHARE" 1 || return 1
+                    sleep 0.3
+                    put_setting "$SHARE" 0 || return 1
+                    eq_release_sent=1
+                fi;;
+            *) :;; # Unknown is not evidence that the engine is absent.
+        esac
+        eq_attempt=$((eq_attempt+1))
+        [ "$eq_attempt" -ge 4 ] || sleep 1
+    done
+    return 1
+}
+
+eq_check_done() {
+    current_boot=$(boot_id)
+    [ -n "$current_boot" ] && [ "$(read_value "$STATE/eq.checked")" = "$current_boot:$1" ]
+}
+
+record_eq_check() {
+    current_boot=$(boot_id)
+    [ -n "$current_boot" ] || return 1
+    printf '%s:%s\n' "$current_boot" "$1" > "$STATE/eq.checked.new" &&
+        mv "$STATE/eq.checked.new" "$STATE/eq.checked"
+}
+
+stop_daemon() {
+    # Apply/Restore invalidates the previous check before touching EQ settings.
+    # A failed Apply can then restart the old worker to repair its saved mode.
+    rm -f "$STATE/eq.checked" "$STATE/eq.checked.new"
+    daemon_pid=$(read_value "$STATE/daemon.pid")
+    case "$daemon_pid" in ''|*[!0-9]*) return 0;; esac
+    if [ -r "/proc/$daemon_pid/cmdline" ]; then
+        daemon_cmd=$(tr '\000' ' ' < "/proc/$daemon_pid/cmdline")
+        case "$daemon_cmd" in *"$MODULE/backend/dmgaudio.sh daemon"*)
+            kill "$daemon_pid" 2>/dev/null || :
+            tries=0
+            while kill -0 "$daemon_pid" 2>/dev/null && [ "$tries" -lt 20 ]; do sleep 0.1; tries=$((tries+1)); done
+            kill -0 "$daemon_pid" 2>/dev/null && fail 'Previous EQ worker has not stopped'
+            ;;
+            *) : ;; # Reused/unrelated PID: never signal it.
+        esac
+    fi
+    rm -f "$STATE/daemon.pid"
+}
+
+start_daemon() {
+    nohup sh "$MODULE/service.sh" > "$STATE/service.log" 2>&1 < /dev/null 9>&- &
+}
+
+write_config() {
+    # The legacy alias remains LL-only; new callers persist all three choices.
+    config_volume_mode=${11-$(cfg volume_mode)}; config_volume_mode=${config_volume_mode:-recommended}
+    case "$config_volume_mode" in recommended|custom) :;; *) return 1;; esac
+    config_volume_curve=${12-$(cfg volume_custom_curve)}
+    if [ -n "$config_volume_curve" ]; then config_volume_curve=$(normalize_volume_curve "$config_volume_curve") || return 1; fi
+    case "${13:-0}:${14:-0}" in [01]:[01]) :;; *) return 1;; esac
+    printf 'volume=%s\ngate=%s\neq=%s\nenabled=%s\nprecision=%s\nquiet=%s\nexpander=%s\nexpander_ll=%s\nexpander_ull=%s\nexpander_media=%s\neq_periodic=%s\npending_boot_id=%s\nvolume_mode=%s\nvolume_custom_curve=%s\null_bass_bypass=%s\nmedia_gain_unity=%s\n' "$1" "$2" "$3" "$4" "${5:-0}" "${6:-0}" "${7:-0}" "${7:-0}" "${8:-0}" "${9:-0}" "${10:-0}" "$(boot_id)" "$config_volume_mode" "$config_volume_curve" "${13:-0}" "${14:-0}" > "$STATE/config.new" &&
+    mv "$STATE/config.new" "$STATE/config"
+}
+
+begin_apply_transaction() {
+    [ ! -e "$ROLLBACK" ] && [ ! -L "$ROLLBACK" ] || fail 'A previous apply transaction needs review'
+    mkdir "$ROLLBACK" || fail 'Cannot create apply rollback state'
+    printf '%s\n' "$OWNER" > "$ROLLBACK/owner" || fail 'Cannot identify apply rollback state'
+    if [ -f "$STATE/config" ]; then
+        cp "$STATE/config" "$ROLLBACK/config" || fail 'Cannot preserve prior configuration'
+    else touch "$ROLLBACK/config.absent" || fail 'Cannot preserve absent configuration'; fi
+    if [ -e "$MODULE" ]; then
+        is_owned "$MODULE" || fail 'Cannot preserve an unrecognized module'
+        touch "$ROLLBACK/module.existed" || fail 'Cannot preserve prior module state'
+    fi
+    APPLY_PENDING=1
+}
+
+restore_prior_config() {
+    is_owned "$ROLLBACK" || return 1
+    if [ -f "$ROLLBACK/config" ]; then
+        cp "$ROLLBACK/config" "$STATE/config.rollback" && mv "$STATE/config.rollback" "$STATE/config"
+    elif [ -f "$ROLLBACK/config.absent" ]; then rm -f "$STATE/config"
+    else return 1; fi
+}
+
+rollback_apply() {
+    is_owned "$ROLLBACK" && is_owned "$ROLLBACK/module" || return 1
+    if [ -e "$MODULE" ]; then
+        is_owned "$MODULE" || return 1
+        [ ! -e "$ROLLBACK/failed-module" ] || return 1
+        mv "$MODULE" "$ROLLBACK/failed-module" || return 1
+    fi
+    if ! mv "$ROLLBACK/module" "$MODULE"; then
+        [ ! -d "$ROLLBACK/failed-module" ] || mv "$ROLLBACK/failed-module" "$MODULE"
+        return 1
+    fi
+    restore_prior_config && restore_apply_eq || return 1
+    rm -rf "$ROLLBACK"
+    if [ "$(cfg enabled)" = 1 ] && [ ! -f "$MODULE/disable" ] && [ ! -f "$MODULE/remove" ]; then start_daemon; fi
+    kv recovery 'Incomplete apply restored the previous owned module and exact configuration; speaker gain was not changed.'
+}
+
+stage_module() {
+    STAGING=/data/adb/modules/.dmg_audio_fix.stage.$$
+    [ ! -e "$STAGING" ] && [ ! -L "$STAGING" ] || fail 'Staging path already exists'
+    mkdir -p "$STAGING/system/vendor/etc/audio/sku_kalama" "$STAGING/backend" || fail 'Cannot create module staging directory'
+    cp "$PAYLOAD/module/module.prop" "$STAGING/module.prop" && cp "$PAYLOAD/module/service.sh" "$STAGING/service.sh" || fail 'Cannot copy module templates'
+    cp "$PAYLOAD/dmgaudio.sh" "$STAGING/backend/dmgaudio.sh" || fail 'Cannot copy service backend'
+    cp "$PAYLOAD/factory_dsp_profiles.sh" "$STAGING/backend/factory_dsp_profiles.sh" || fail 'Cannot copy factory DSP profile map'
+    [ ! -f "$PAYLOAD/probe.dex" ] || cp "$PAYLOAD/probe.dex" "$STAGING/backend/probe.dex" || fail 'Cannot copy diagnostic probe'
+    stock_volume_template=$(volume_stock_template) || fail 'Known stock volume template is missing'
+    cp "$stock_volume_template" "$STAGING/backend/audio_policy_volumes.original.xml" || fail 'Cannot stage volume template'
+    if [ "${CUSTOM_VOLUME_MOUNTED:-0}" = 1 ]; then
+        write_volume_descriptor "$STAGING/volume-mounted" "$CUSTOM_VOLUME_CSV" "$(boot_id)" || fail 'Cannot preserve mounted curve identity'
+    fi
+    if [ "$1" = 1 ]; then
+        if [ "${volume_mode:-recommended}" = custom ]; then
+            volume_custom_curve=$(normalize_volume_curve "$volume_custom_curve") || fail 'Invalid custom volume curve'
+            render_custom_volume "$volume_custom_curve" > "$STAGING/system/vendor/etc/audio_policy_volumes.xml" || fail 'Cannot stage custom volume curve'
+            write_volume_descriptor "$STAGING/volume-custom" "$volume_custom_curve" any || fail 'Cannot identify custom volume curve'
+            [ "$(file_sha256 "$STAGING/system/vendor/etc/audio_policy_volumes.xml")" = "$(custom_volume_hash "$volume_custom_curve")" ] || fail 'Custom volume curve validation failed'
+        elif [ "$VOLUME_BUILTIN_PROFILE" = 0 ]; then
+            cp "$PAYLOAD/config$VOLUME_PROFILE_SUFFIX/audio_policy_volumes.fixed.xml" "$STAGING/system/vendor/etc/audio_policy_volumes.xml" || fail 'Cannot stage volume policy'
+        fi
+    fi
+    mixer_variant=
+    case "$2:${4:-0}" in
+        0:0) :;; 1:0) mixer_variant=fixed;;
+        0:1) mixer_variant=original_quiet;; 1:1) mixer_variant=fixed_quiet;;
+        *) fail 'Invalid speaker mixer options';;
+    esac
+    if [ -n "$mixer_variant" ]; then
+        cp "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.$mixer_variant.xml" "$STAGING/system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml" || fail 'Cannot stage mixer policy'
+    fi
+    if [ "${3:-0}" = 1 ]; then
+        mkdir -p "$STAGING/system/vendor/etc/audio/sku_kalama_qssi" || fail 'Cannot create primary policy directory'
+        cp "$PAYLOAD/config$PROFILE_SUFFIX/audio_policy_configuration.pcm8_24.xml" "$STAGING/system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml" || fail 'Cannot stage primary precision policy'
+    fi
+    staged_expander_mask=$(calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}") || fail 'Invalid speaker calibration options'
+    if [ "$staged_expander_mask" != 0 ]; then
+        mkdir -p "$STAGING/system/vendor/etc/acdbdata/kalama_qrd_dvt" || fail 'Cannot create speaker calibration directory'
+        cp "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$staged_expander_mask.acdb" "$STAGING/system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb" || fail 'Cannot stage speaker expander calibration'
+        [ "$(file_sha256 "$STAGING/system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb")" = "$(expander_profile_hash "$staged_expander_mask")" ] || fail 'Staged speaker calibration validation failed'
+    fi
+    printf '%s\n' "$OWNER" > "$STAGING/owner"
+    # Enable only after settings and the requested configuration are committed.
+    touch "$STAGING/disable" || fail 'Cannot mark staging module disabled'
+    chmod -R 755 "$STAGING" || fail 'Cannot set module directory permissions'
+    find "$STAGING" -type f -exec chmod 644 {} \;
+    chmod 755 "$STAGING/service.sh" "$STAGING/backend/dmgaudio.sh"
+    chown -R 0:0 "$STAGING" || fail 'Cannot set module ownership'
+    chcon -R u:object_r:system_file:s0 "$STAGING" || fail 'Cannot label module files for Magisk'
+    find "$STAGING/system/vendor/etc" -type f -exec chcon u:object_r:vendor_configs_file:s0 {} \; || fail 'Cannot label vendor configuration files'
+    previous=$ROLLBACK/module
+    [ ! -e "$previous" ] && [ ! -L "$previous" ] || fail 'A previous module transaction needs review'
+    if [ -e "$MODULE" ]; then is_owned "$MODULE" || fail 'Refusing to replace unknown module'; mv "$MODULE" "$previous" || fail 'Cannot save previous module'; fi
+    if ! mv "$STAGING" "$MODULE"; then
+        fail 'Cannot publish staged module'
+    fi
+    STAGING=
+}
+
+gate_status() {
+    GATE_STATUS=unknown
+    QUIET_ROUTE_ACTIVE=0
+    mixer_dump=$(tinymix 2>/dev/null) || return
+    [ -n "$mixer_dump" ] || return
+    left=$(printf '%s\n' "$mixer_dump" | awk '/WSA_RX0 INP0 /{print $NF;exit}')
+    right=$(printf '%s\n' "$mixer_dump" | awk '/WSA_RX1 INP0 /{print $NF;exit}')
+    [ -n "$left" ] && [ -n "$right" ] || return
+    other_inputs=$(printf '%s\n' "$mixer_dump" | awk '/WSA_RX[01] INP[12] |WSA_RX[01] MIX INP |WSA_RX0 INT0 SIDETONE MIX / {if($NF!="ZERO") print $NF}')
+    [ -z "$other_inputs" ] || return
+    if [ "$left" = ZERO ] && [ "$right" = ZERO ]; then GATE_STATUS=idle; return; fi
+    detector=
+    for registers in /sys/kernel/debug/regmap/*lpass*/*registers; do
+        [ -r "$registers" ] || continue
+        register_dump=$(cat "$registers" 2>/dev/null) || continue
+        detector=$(printf '%s\n' "$register_dump" | awk '$1=="2780:" {print $2;exit}')
+        [ -z "$detector" ] || break
+    done
+    if [ -n "$detector" ]; then
+        path_left=$(printf '%s\n' "$register_dump" | awk '$1=="2400:" {print $2;exit}')
+        path_right=$(printf '%s\n' "$register_dump" | awk '$1=="2480:" {print $2;exit}')
+        case "$path_left:$path_right" in [0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]) ;;
+            *) return;;
+        esac
+        # RX_PATH_CTL bit 5 is set on stream start and cleared on path power-down.
+        # A retained mux selection alone cannot prove that a speaker path is powered.
+        path_left_on=$((0x$path_left & 32)); path_right_on=$((0x$path_right & 32))
+        if [ "$path_left_on" = 0 ] && [ "$path_right_on" = 0 ]; then GATE_STATUS=idle; return; fi
+        [ "$left" = ZERO ] || [ "$path_left_on" != 0 ] || return
+        [ "$right" = ZERO ] || [ "$path_right_on" != 0 ] || return
+        if [ "$left" = RX0 ] && [ "$right" = RX1 ] && [ "$path_left_on" != 0 ] && [ "$path_right_on" != 0 ]; then QUIET_ROUTE_ACTIVE=1; fi
+    fi
+    case "$detector" in
+        00) GATE_STATUS=off_clock_verified;;
+        01|02|03) GATE_STATUS=clock_on;;
+        *) if mixer_gate_off "$MIXER_HASH"; then GATE_STATUS=configured_off; else GATE_STATUS=original; fi;;
+    esac
+}
+
+precision_runtime() {
+    # Inspect only current output-thread headers. Historical/deep-buffer formats
+    # and app track source formats must not certify the primary HAL sink.
+    [ -n "${FLINGER_SNAPSHOT:-}" ] || { printf unknown; return; }
+    printf '%s\n' "$FLINGER_SNAPSHOT" | awk '
+        function finish() {
+            if (live && primary) {
+                primaries++
+                if (standby_n==1 && standby=="no" && rate_n==1 && hal_n==1 && channels_n==1 && mask_n==1 && processing_n==1 && stream_n==1) {
+                    complete++
+                    if (mixer && fast && rate==48000 && hal=="0x4" && channels==2 && mask ~ /^0x0*3$/ && processing=="0x5") valid++
+                }
+            }
+        }
+        function reset() {
+            primary=fast=mixer=standby_n=rate_n=hal_n=channels_n=mask_n=processing_n=stream_n=0
+            standby=rate=hal=channels=mask=processing=""
+        }
+        /^Output thread / {
+            finish(); reset(); live=1; mixer=($0 ~ /type 0 \(MIXER\):$/); next
+        }
+        /^(Historical Thread Log|Input thread )/ {finish(); reset(); live=0; next}
+        !live {next}
+        /^  Standby:/ {standby=$2; standby_n++; next}
+        /^  Sample rate:/ {rate=$3; rate_n++; next}
+        /^  HAL format:/ {hal=$3; hal_n++; next}
+        /^  Channel count:/ {channels=$3; channels_n++; next}
+        /^  Channel mask:/ {mask=$3; mask_n++; next}
+        /^  Processing format:/ {processing=$3; processing_n++; next}
+        /^  AudioStreamOut:/ {
+            stream_n++
+            primary=($0 ~ /AUDIO_OUTPUT_FLAG_PRIMARY[|)]/)
+            fast=($0 ~ /AUDIO_OUTPUT_FLAG_FAST[|)]/)
+        }
+        END {
+            finish()
+            if (primaries!=1 || complete!=1) print "unknown"
+            else print ((valid==1) ? "verified_pcm24" : "format_mismatch")
+        }'
+}
+
+quiet_status() {
+    QUIET_STATUS=unknown
+    QUIET_RAW_LEFT=$(printf '%s\n' "${mixer_dump:-}" | awk '/WSA_RX0 Digital Volume / {value=$NF; count++} END {if(count==1) print value}')
+    QUIET_RAW_RIGHT=$(printf '%s\n' "${mixer_dump:-}" | awk '/WSA_RX1 Digital Volume / {value=$NF; count++} END {if(count==1) print value}')
+    case "$MIXER_HASH" in
+        "$MIXER_ORIGINAL"|"$MIXER_FIXED") QUIET_STATUS=original;;
+        "$MIXER_ORIGINAL_QUIET"|"$MIXER_FIXED_QUIET") QUIET_STATUS=configured;;
+    esac
+    if [ "$enabled" = 1 ]; then
+        quiet_expected=$(mixer_profile_hash "${requested_gate:-0}" "$requested_quiet")
+        if [ "$requested_quiet" = 1 ] && [ "$MIXER_HASH" != "$quiet_expected" ]; then QUIET_STATUS=pending; REBOOT_REQUIRED=1; fi
+        if [ "$requested_quiet" = 0 ] && mixer_is_quiet "$MIXER_HASH"; then QUIET_STATUS=pending; REBOOT_REQUIRED=1; fi
+    elif [ "$enabled" = 0 ] && mixer_is_quiet "$MIXER_HASH"; then
+        QUIET_STATUS=pending; REBOOT_REQUIRED=1
+    fi
+    # A route may intentionally select a different gain; retain configured then.
+    # Raw 66 alone does not prove the reboot-persistent profile is installed.
+    if [ "$QUIET_STATUS" = configured ] && is_owned "$MODULE" && [ "${QUIET_ROUTE_ACTIVE:-0}" = 1 ] &&
+        [ "$QUIET_RAW_LEFT" = 66 ] && [ "$QUIET_RAW_RIGHT" = 66 ]; then QUIET_STATUS=active_verified; fi
+}
+
+expander_delta_clear() {
+    # Persisted calibration overrides can supersede the vendor ACDB. Do not guess
+    # whether an unknown entry is relevant to this graph.
+    [ ! -L "$ACDB_DELTA" ] || return 1
+    if [ ! -e "$ACDB_DELTA" ]; then
+        delta_parent=${ACDB_DELTA%/*}
+        [ -d "$delta_parent" ] && [ -r "$delta_parent" ] && [ -x "$delta_parent" ]
+        return $?
+    fi
+    [ -d "$ACDB_DELTA" ] || return 1
+    delta_entries=$(ls -A "$ACDB_DELTA" 2>/dev/null) || return 1
+    [ -z "$delta_entries" ]
+}
+
+expander_group_status() {
+    mounted_bit=$((EXPANDER_MOUNTED_MASK & $1))
+    desired_bit=$((EXPANDER_DESIRED_MASK & $1))
+    if [ "$EXPANDER_MOUNTED_MASK" != "$EXPANDER_DESIRED_MASK" ] && { [ "$mounted_bit" != 0 ] || [ "$desired_bit" != 0 ]; }; then
+        printf pending
+    elif [ "$mounted_bit" != 0 ]; then
+        if [ "$EXPANDER_DELTA_STATUS" = clear ]; then printf configured; else printf unknown; fi
+    else printf original; fi
+}
+
+expander_status() {
+    EXPANDER_STATUS=unknown
+    EXPANDER_LL_STATUS=unknown
+    EXPANDER_ULL_STATUS=unknown
+    EXPANDER_MEDIA_STATUS=unknown
+    ULL_BASS_BYPASS_STATUS=unknown
+    MEDIA_GAIN_UNITY_STATUS=unknown
+    EXPANDER_MOUNTED_MASK=unknown
+    EXPANDER_DESIRED_MASK=unknown
+    if expander_delta_clear; then EXPANDER_DELTA_STATUS=clear; else EXPANDER_DELTA_STATUS=possible_override; fi
+    EXPANDER_MOUNTED_MASK=$(expander_hash_mask "${ACDB_HASH:-}") || { EXPANDER_MOUNTED_MASK=unknown; return; }
+    saved_expander_mask=$(calibration_mask "${requested_expander_ll:-${requested_expander:-0}}" "${requested_expander_ull:-0}" "${requested_expander_media:-0}" "${requested_ull_bass_bypass:-0}" "${requested_media_gain_unity:-0}") || return
+    [ "${MODULE_STATUS:-absent}" != conflict ] || return
+    if [ "$EXPANDER_MOUNTED_MASK" != 0 ]; then is_owned "$MODULE" || return; fi
+    EXPANDER_DESIRED_MASK=0
+    if [ "${enabled:-0}" = 1 ]; then
+        if [ "${MODULE_STATUS:-absent}" = enabled ] && is_owned "$MODULE"; then
+            EXPANDER_DESIRED_MASK=$saved_expander_mask
+        elif [ "${MODULE_STATUS:-absent}" != disabled ] && [ "$saved_expander_mask" != 0 ]; then
+            EXPANDER_DESIRED_MASK=unknown
+            return
+        fi
+    fi
+    [ "$EXPANDER_MOUNTED_MASK" = "$EXPANDER_DESIRED_MASK" ] || REBOOT_REQUIRED=1
+    EXPANDER_LL_STATUS=$(expander_group_status 1)
+    EXPANDER_ULL_STATUS=$(expander_group_status 2)
+    EXPANDER_MEDIA_STATUS=$(expander_group_status 4)
+    ULL_BASS_BYPASS_STATUS=$(expander_group_status 8)
+    if media_gain_unity_supported; then MEDIA_GAIN_UNITY_STATUS=$(expander_group_status 16)
+    else MEDIA_GAIN_UNITY_STATUS=unsupported; fi
+    EXPANDER_STATUS=$EXPANDER_LL_STATUS # Legacy UI alias is LL-only.
+}
+
+report() {
+    if is_root; then ROOT_STATUS=1; else ROOT_STATUS=0; fi
+    if has_magisk; then MAGISK_STATUS=1; else MAGISK_STATUS=0; fi
+    if support_check; then SUPPORTED=1; else SUPPORTED=0; fi
+    MODULE_STATUS=absent
+    if [ -e "$MODULE" ]; then
+        if ! is_owned "$MODULE"; then MODULE_STATUS=conflict
+        elif [ -f "$MODULE/disable" ] || [ -f "$MODULE/remove" ]; then MODULE_STATUS=disabled
+        else MODULE_STATUS=enabled; fi
+    fi
+    requested_volume=$(cfg volume); requested_gate=$(cfg gate); requested_eq=$(cfg eq)
+    requested_volume_mode=$(cfg volume_mode); requested_volume_mode=${requested_volume_mode:-recommended}
+    requested_volume_curve=$(cfg volume_custom_curve)
+    [ "$VOLUME_BUILTIN" != 1 ] || [ "$requested_volume_mode" = custom ] || requested_volume=0
+    VOLUME_DESIRED_HASH=$VOLUME_ORIGINAL
+    if [ "${requested_volume:-0}" = 1 ]; then
+        if [ "$requested_volume_mode" = custom ]; then
+            if requested_volume_curve=$(normalize_volume_curve "$requested_volume_curve") &&
+               VOLUME_DESIRED_HASH=$(custom_volume_hash "$requested_volume_curve"); then
+                VOLUME_EXPECTED="-758 $(printf '%s' "$requested_volume_curve" | tr ',' ' ')"
+            else
+                VOLUME_DESIRED_HASH=invalid
+                SUPPORTED=0; SUPPORT_REASON='Saved custom volume curve is invalid'
+            fi
+        elif [ "$VOLUME_BUILTIN" != 1 ]; then VOLUME_DESIRED_HASH=$VOLUME_FIXED; fi
+    fi
+    requested_eq_periodic=$(cfg eq_periodic); requested_eq_periodic=${requested_eq_periodic:-0}
+    requested_precision=$(cfg precision); requested_precision=${requested_precision:-0}
+    requested_quiet=$(cfg quiet); requested_quiet=${requested_quiet:-0}
+    requested_expander_ll=$(expander_choice ll)
+    requested_expander_ull=$(expander_choice ull)
+    requested_expander_media=$(expander_choice media)
+    requested_ull_bass_bypass=$(factory_dsp_choice ull_bass_bypass)
+    requested_media_gain_unity=$(factory_dsp_choice media_gain_unity)
+    requested_expander=$requested_expander_ll
+    enabled=$(cfg enabled)
+    REBOOT_REQUIRED=0
+    if [ -n "$(cfg pending_boot_id)" ] && [ "$(cfg pending_boot_id)" = "$(boot_id)" ]; then REBOOT_REQUIRED=1; fi
+    VOLUME_STATUS=unknown
+    case "$VOLUME_HASH" in "$VOLUME_ORIGINAL") VOLUME_STATUS=original;; "$VOLUME_FIXED") VOLUME_STATUS=configured;; esac
+    [ "${CUSTOM_VOLUME_MOUNTED:-0}" != 1 ] || VOLUME_STATUS=custom_configured
+    if [ "$VOLUME_BUILTIN" = 1 ] && [ "${CUSTOM_VOLUME_MOUNTED:-0}" != 1 ]; then VOLUME_STATUS=firmware_fixed; fi
+    PRECISION_STATUS=unknown
+    case "$PRIMARY_HASH" in "$PRIMARY_ORIGINAL") PRECISION_STATUS=original;; "$PRIMARY_PCM24") PRECISION_STATUS=configured;; esac
+    if [ "$enabled" = 1 ]; then
+        if [ "$VOLUME_HASH" != "$VOLUME_DESIRED_HASH" ]; then VOLUME_STATUS=pending; REBOOT_REQUIRED=1; fi
+        requested_mixer=$(mixer_profile_hash "${requested_gate:-0}" "$requested_quiet")
+        [ "$MIXER_HASH" = "$requested_mixer" ] || REBOOT_REQUIRED=1
+        if [ "$requested_precision" = 1 ] && [ "$PRIMARY_HASH" != "$PRIMARY_PCM24" ]; then PRECISION_STATUS=pending; REBOOT_REQUIRED=1; fi
+        if [ "$requested_precision" = 0 ] && [ "$PRIMARY_HASH" != "$PRIMARY_ORIGINAL" ]; then PRECISION_STATUS=pending; REBOOT_REQUIRED=1; fi
+    elif [ "$enabled" = 0 ]; then
+        if [ "$VOLUME_HASH" != "$VOLUME_ORIGINAL" ] || [ "$MIXER_HASH" != "$MIXER_ORIGINAL" ] || [ "$PRIMARY_HASH" != "$PRIMARY_ORIGINAL" ]; then REBOOT_REQUIRED=1; fi
+        [ "$PRIMARY_HASH" = "$PRIMARY_ORIGINAL" ] || PRECISION_STATUS=pending
+    fi
+    if [ "${DO_PROBE:-0}" = 1 ] && [ -f "$PAYLOAD/probe.dex" ]; then
+        probe_result=$(CLASSPATH="$PAYLOAD/probe.dex" app_process /system/bin AudioProbe inspect 2>/dev/null)
+        curve_ok=$(printf '%s\n' "$probe_result" | awk -F= -v expected="$VOLUME_EXPECTED" '
+            BEGIN {split(expected,e," ")}
+            /^curve_[0-9]+=/ {i=substr($1,7)+0; if(NF!=2 || $2 !~ /^-?[0-9]+([.][0-9]+)?$/ || i<0 || i>15 || seen[i]++) bad=1; d=($2+0)-e[i+1]; if(d<0)d=-d; if(i==0){if($2+0>-100)bad=1}else if(d>0.002)bad=1; count++}
+            /^probe_error=/ {bad=1}
+            /^probe_ok=/ {if($0!="probe_ok=1" || probe_seen++)bad=1}
+            END {print ((count==16 && probe_seen==1 && !bad) ? 1 : 0)}')
+        if [ "$curve_ok" = 1 ] && [ "$VOLUME_HASH" = "$VOLUME_DESIRED_HASH" ]; then
+            if [ "$requested_volume_mode" = custom ] && [ "${requested_volume:-0}" = 1 ]; then VOLUME_STATUS=custom_verified
+            elif [ "$VOLUME_BUILTIN" = 1 ]; then VOLUME_STATUS=firmware_fixed_verified
+            elif [ "$VOLUME_HASH" = "$VOLUME_FIXED" ]; then VOLUME_STATUS=fixed_verified; fi
+        fi
+        printf '%s\n' "$probe_result" | grep -E '^(curve_[0-9]+|probe_error)=' || :
+    fi
+    gate_status
+    quiet_status
+    expander_status
+    # One snapshot serves both observations; it creates neither audio nor effects.
+    FLINGER_SNAPSHOT=$(dumpsys media.audio_flinger 2>/dev/null) || FLINGER_SNAPSHOT=
+    FLINGER_SNAPSHOT_READY=1
+    PRECISION_RUNTIME=$(precision_runtime)
+    if [ "$PRECISION_STATUS" = configured ]; then
+        case "$PRECISION_RUNTIME" in verified_pcm24|format_mismatch) PRECISION_STATUS=$PRECISION_RUNTIME;; esac
+    fi
+    EQ_STATUS=$(eq_presence)
+    EQ_MODE=unmanaged
+    [ "$enabled" != 1 ] || EQ_MODE=$requested_eq
+    kv root "$ROOT_STATUS"; kv supported "$SUPPORTED"; kv firmware "$FIRMWARE"; kv magisk "$MAGISK_STATUS"
+    kv firmware_profile "$FIRMWARE_PROFILE"; kv firmware_testing "$FIRMWARE_TESTING"; kv volume_builtin "$VOLUME_BUILTIN"
+    kv device_profile "$DEVICE_PROFILE"; kv device_label "$DEVICE_LABEL"
+    kv volume_mode "$requested_volume_mode"; kv volume_custom_curve "$requested_volume_curve"
+    if [ "${requested_volume:-0}" = 1 ] || [ "$VOLUME_BUILTIN" = 1 ]; then kv volume_expected_curve "$VOLUME_EXPECTED"; fi
+    kv module "$MODULE_STATUS"; kv volume_state "$VOLUME_STATUS"; kv gate_state "$GATE_STATUS"
+    kv precision_state "$PRECISION_STATUS"; kv precision_requested "$requested_precision"
+    kv quiet_state "$QUIET_STATUS"; kv quiet_requested "$requested_quiet"
+    kv expander_state "$EXPANDER_STATUS"; kv expander_requested "$requested_expander"
+    kv expander_ll_state "$EXPANDER_LL_STATUS"; kv expander_ll_requested "$requested_expander_ll"
+    kv expander_ull_state "$EXPANDER_ULL_STATUS"; kv expander_ull_requested "$requested_expander_ull"
+    kv expander_media_state "$EXPANDER_MEDIA_STATUS"; kv expander_media_requested "$requested_expander_media"
+    kv ull_bass_bypass_state "$ULL_BASS_BYPASS_STATUS"; kv ull_bass_bypass_requested "$requested_ull_bass_bypass"
+    kv media_gain_unity_state "$MEDIA_GAIN_UNITY_STATUS"; kv media_gain_unity_requested "$requested_media_gain_unity"
+    if media_gain_unity_supported; then kv media_gain_unity_supported 1; else kv media_gain_unity_supported 0; fi
+    kv expander_mounted_mask "$EXPANDER_MOUNTED_MASK"; kv expander_desired_mask "$EXPANDER_DESIRED_MASK"
+    kv expander_delta_state "$EXPANDER_DELTA_STATUS"
+    kv quiet_raw_left "${QUIET_RAW_LEFT:-unknown}"; kv quiet_raw_right "${QUIET_RAW_RIGHT:-unknown}"
+    kv eq_state "$EQ_STATUS"; kv eq_mode "$EQ_MODE"; kv reboot_required "$REBOOT_REQUIRED"
+    # The loaded files differ from the saved choices, and nothing was applied
+    # or restored in this boot: a restart has already not loaded them and
+    # another will not either. The module does not hold the saved choices; it
+    # was removed, replaced by the stock starter module, or switched off.
+    if [ "$REBOOT_REQUIRED" = 1 ] && [ "$(cfg pending_boot_id)" != "$(boot_id)" ]; then kv saved_not_loaded 1
+    else kv saved_not_loaded 0; fi
+    kv eq_periodic_requested "$requested_eq_periodic"
+    kv volume_requested "${requested_volume:-0}"; kv gate_requested "${requested_gate:-0}"; kv eq_desired "${requested_eq:-aya}"
+    kv eq_share_value "$(setting "$SHARE")"; kv eq_sentinel_value "$(setting "$SENTINEL")"
+    if is_root && is_owned "$BASE" && valid_backup && { [ ! -e "$MODULE" ] || is_owned "$MODULE"; }; then kv can_restore 1; else kv can_restore 0; fi
+    [ -z "$SUPPORT_REASON" ] || kv support_reason "$SUPPORT_REASON"
+    kv gate_note 'Idle detector status only; amplifier NG2 configuration and audible behavior are not certified by this reading.'
+    kv precision_note 'Primary output format only; listening improvement and other route compatibility require separate validation.'
+    kv quiet_note 'Quiet speaker mode lowers shared speaker gain and maximum output by 18 dB. Route-specific gains remain unchanged.'
+    kv expander_note 'Speaker calibration file status only; live DSP state is not verified. Changes and removal require a restart to reload the calibration database.'
+}
+
+daemon_run() {
+    is_root && is_owned "$BASE" && is_owned "$MODULE" || exit 1
+    # A pid lock prevents duplicate boot/app workers. Commands are verified before signaling.
+    if ! mkdir "$STATE/daemon.lock" 2>/dev/null; then
+        existing=$(read_value "$STATE/daemon.lock/pid")
+        case "$existing" in ''|*[!0-9]*) exit 0;; *)
+            if [ -r "/proc/$existing/cmdline" ] && tr '\000' ' ' < "/proc/$existing/cmdline" | grep -Fq "$MODULE/backend/dmgaudio.sh daemon"; then exit 0; fi;;
+        esac
+        [ ! -L "$STATE/daemon.lock" ] || exit 1
+        rm -f "$STATE/daemon.lock/pid"; rmdir "$STATE/daemon.lock" 2>/dev/null && mkdir "$STATE/daemon.lock" || exit 1
+    fi
+    DAEMON=1
+    printf '%s\n' "$$" > "$STATE/daemon.lock/pid"
+    printf '%s\n' "$$" > "$STATE/daemon.pid"
+    while [ "$(getprop sys.boot_completed)" != 1 ]; do
+        [ ! -f "$MODULE/disable" ] && [ ! -f "$MODULE/remove" ] && [ "$(cfg enabled)" = 1 ] || exit 0
+        sleep 2 & DAEMON_SLEEP=$!; wait "$DAEMON_SLEEP" || :; DAEMON_SLEEP=
+    done
+    first_eq_check=1
+    while is_owned "$MODULE" && [ ! -f "$MODULE/disable" ] && [ ! -f "$MODULE/remove" ] && [ "$(cfg enabled)" = 1 ]; do
+        if try_operation_lock; then
+            worker_eq=$(cfg eq)
+            worker_periodic=$(cfg eq_periodic); worker_periodic=${worker_periodic:-0}
+            case "$worker_eq:$worker_periodic" in aya:[01]|off:[01]) ;; *) release_lock; exit 1;; esac
+            support_check || { release_lock; exit 1; }
+            check_result=0
+            # Apply already checked EQ in this boot. Do not immediately repeat
+            # it when its worker starts, or when boot service is started twice.
+            if [ "$first_eq_check" != 1 ] || ! eq_check_done "$worker_eq"; then
+                enforce_eq "$worker_eq" && record_eq_check "$worker_eq" || check_result=1
+            fi
+            first_eq_check=0
+            release_lock
+            if [ "$worker_periodic" = 0 ]; then exit "$check_result"; fi
+        fi
+        sleep 15 & DAEMON_SLEEP=$!; wait "$DAEMON_SLEEP" || :; DAEMON_SLEEP=
+    done
+}
+
+stop_live_speaker_eq() {
+    live_eq=$BASE/system-eq
+    [ -e "$live_eq" ] || [ -L "$live_eq" ] || return 0
+    # Run before taking operation.guard: the EQ controller takes the same lock.
+    # Never execute a script from an unknown or writable runtime directory.
+    [ ! -L "$BASE" ] && is_owned "$BASE" &&
+        [ "$(stat -c %u:%a "$BASE" 2>/dev/null)" = 0:700 ] &&
+        [ ! -L "$live_eq" ] && [ -d "$live_eq" ] &&
+        [ "$(stat -c %u:%a "$live_eq" 2>/dev/null)" = 0:700 ] ||
+        fail 'Cannot restore an unrecognized speaker EQ runtime'
+    for live_eq_file in owner system_eq.sh dmgaudio.sh; do
+        [ ! -L "$live_eq/$live_eq_file" ] && [ -f "$live_eq/$live_eq_file" ] &&
+            [ "$(stat -c %u "$live_eq/$live_eq_file" 2>/dev/null)" = 0 ] ||
+            fail 'Cannot execute an unprotected speaker EQ controller'
+        case "$(stat -c %a "$live_eq/$live_eq_file" 2>/dev/null)" in
+            400|500|600|700) :;; *) fail 'Speaker EQ controller permissions are not protected';;
+        esac
+    done
+    [ "$(read_value "$live_eq/owner")" = dmg_system_eq_test_v1 ] ||
+        fail 'Cannot restore an unknown speaker EQ runtime'
+    /system/bin/sh "$live_eq/system_eq.sh" stop ||
+        fail 'Speaker EQ restoration must finish before changing Ayaneo Equalizer or restoring all settings'
+}
+
+[ "${DMG_AUDIO_LIBRARY_ONLY:-0}" != 1 ] || return 0
+
+command=${1:-inspect}
+case "$command" in
+    inspect) [ "$#" -le 1 ] || fail 'Unexpected arguments'; report; kv success 1;;
+    verify)
+        [ "$#" = 1 ] || fail 'Unexpected arguments'
+        if is_root && ! grep -q ' /sys/kernel/debug debugfs ' /proc/mounts; then
+            mount -t debugfs debugfs /sys/kernel/debug >/dev/null 2>&1 && MOUNTED_DEBUG=1
+        fi
+        DO_PROBE=1; report; kv success 1;;
+    apply)
+        [ "$#" = 4 ] || [ "$#" = 5 ] || [ "$#" = 6 ] || [ "$#" = 7 ] || [ "$#" = 9 ] || [ "$#" = 10 ] || [ "$#" = 11 ] || [ "$#" = 12 ] || [ "$#" = 14 ] || fail 'Usage: apply <volume 0|1> <gate 0|1> <aya|off> [precision 0|1 [quiet 0|1 [ll 0|1]]] or apply <volume> <gate> <aya|off> <precision> <quiet> <ll> <ull> <media> [eq_periodic 0|1 [recommended|custom [15 comma-separated dB levels [ull_bass_bypass 0|1 media_gain_unity 0|1]]]]'
+        volume=$2; gate=$3; eq=$4
+        case "$volume:$gate:$eq" in [01]:[01]:aya|[01]:[01]:off) ;; [01]:[01]:repair) eq=aya;; *) fail 'Invalid option';; esac
+        is_root || fail 'Root permission is required'
+        has_magisk || fail 'Magisk is required for a reversible vendor overlay'
+        support_check || fail "$SUPPORT_REASON"
+        validate_payload
+        if [ "$#" -ge 11 ]; then volume_mode=${11}; else volume_mode=$(cfg volume_mode); volume_mode=${volume_mode:-recommended}; fi
+        case "$volume_mode" in recommended|custom) :;; *) fail 'Invalid volume curve mode';; esac
+        if [ "$#" -ge 12 ]; then volume_custom_curve=${12}; else volume_custom_curve=$(cfg volume_custom_curve); fi
+        if [ -n "$volume_custom_curve" ] || [ "$volume_mode" = custom ]; then
+            volume_custom_curve=$(normalize_volume_curve "$volume_custom_curve") || fail 'Custom curve requires 15 strictly increasing levels from -96 to 0 dB, with at most two decimal places'
+        fi
+        [ "$VOLUME_BUILTIN" != 1 ] || [ "$volume_mode" = custom ] || volume=0
+        [ "$eq" = off ] || stop_live_speaker_eq
+        prepare_state
+        if [ "$#" -ge 5 ]; then precision=$5; else precision=$(cfg precision); precision=${precision:-0}; fi
+        case "$precision" in 0|1) ;; *) fail 'Invalid precision option';; esac
+        if [ "$#" -ge 6 ]; then quiet=$6; else quiet=$(cfg quiet); quiet=${quiet:-0}; fi
+        case "$quiet" in 0|1) ;; *) fail 'Invalid quiet speaker option';; esac
+        if [ "$#" -ge 7 ]; then expander_ll=$7; else expander_ll=$(expander_choice ll); fi
+        if [ "$#" -ge 9 ]; then expander_ull=$8; expander_media=$9;
+        else expander_ull=$(expander_choice ull); expander_media=$(expander_choice media); fi
+        if [ "$#" -ge 10 ]; then eq_periodic=${10}; else eq_periodic=$(cfg eq_periodic); eq_periodic=${eq_periodic:-0}; fi
+        case "$eq_periodic" in 0|1) ;; *) fail 'Invalid periodic EQ option';; esac
+        if [ "$#" = 14 ]; then ull_bass_bypass=${13}; media_gain_unity=${14}
+        else ull_bass_bypass=$(factory_dsp_choice ull_bass_bypass); media_gain_unity=$(factory_dsp_choice media_gain_unity); fi
+        expander_selected_mask=$(calibration_mask "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity") || fail 'Invalid speaker calibration option; Media volume reduction removal requires Pocket EVO'
+        if [ "$expander_selected_mask" != 0 ]; then
+            expander_delta_clear || fail 'Saved audio calibration overrides are present or unreadable; speaker calibration changes require review'
+        fi
+        backup_eq
+        mute_for_gain_return "$quiet" || fail 'Cannot verify media is muted; speaker gain removal was not staged'
+        stop_daemon
+        begin_apply_transaction
+        snapshot_apply_eq || fail 'Cannot preserve the current EQ settings'
+        stage_module "$volume" "$gate" "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity"
+        write_config "$volume" "$gate" "$eq" 0 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" || fail 'Cannot record the staged options'
+        touch "$ROLLBACK/eq.mutated" || fail 'Cannot record the EQ rollback state'
+        enforce_eq "$eq" || fail 'Immediate EQ setting update failed. Restore is available.'
+        write_config "$volume" "$gate" "$eq" 1 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" || fail 'Cannot commit the requested options'
+        rm -f "$MODULE/disable" || fail 'Cannot enable the prepared module'
+        APPLY_PENDING=0
+        is_owned "$ROLLBACK" && rm -rf "$ROLLBACK"
+        record_eq_check "$eq" || kv eq_check_note 'EQ was verified; its worker will repeat the check because the boot marker could not be saved.'
+        start_daemon
+        report; kv reboot_required 1; kv success 1
+        [ "$MEDIA_MUTED_FOR_GAIN_RETURN" = 0 ] || kv gain_return_note 'Media was muted before scheduling the return to stock speaker gain.'
+        if [ "$MEDIA_MUTED_FOR_GAIN_RETURN" = 1 ]; then
+            kv summary 'Media was muted before scheduling stock speaker gain. Options staged; restart Android to load the audio policy, mixer and calibration.'
+        else kv summary 'Options staged in the app-owned Magisk module. Restart Android to load the audio policy, mixer and calibration. No amplifier protection settings were changed.'; fi;;
+    restore)
+        [ "$#" = 1 ] || fail 'Unexpected arguments'
+        is_root || fail 'Root permission is required'
+        is_owned "$BASE" || fail 'No app-owned backup is available'
+        [ ! -e "$MODULE" ] || is_owned "$MODULE" || fail 'Refusing to modify an unknown module'
+        stop_live_speaker_eq
+        prepare_state
+        mute_for_gain_return 0 || fail 'Cannot verify media is muted; restore did not disable the speaker gain profile'
+        [ ! -d "$MODULE" ] || touch "$MODULE/disable" || fail 'Cannot disable own module'
+        stop_daemon
+        write_config 0 0 aya 0 || fail 'Restore completed but state update failed'
+        restore_eq || fail 'EQ backup restoration failed; module remains disabled'
+        report; kv reboot_required 1; kv success 1
+        [ "$MEDIA_MUTED_FOR_GAIN_RETURN" = 0 ] || kv gain_return_note 'Media was muted before scheduling the return to stock speaker gain.'
+        if [ "$MEDIA_MUTED_FOR_GAIN_RETURN" = 1 ]; then
+            kv summary 'Media was muted before scheduling stock speaker gain. Module disabled and original EQ settings restored; restart Android to remove audio overlays.'
+        else kv summary 'App-owned module disabled and original EQ key values/existence restored. Restart Android to remove existing audio overlays.'; fi;;
+    reboot)
+        [ "$#" = 1 ] || fail 'Unexpected arguments'; is_root || fail 'Root permission is required'
+        if is_owned "$BASE" && is_owned "$MODULE" && mixer_is_quiet "$(file_sha256 "$VENDOR_MIXER")" &&
+            { [ "$(cfg quiet)" != 1 ] || [ "$(cfg enabled)" != 1 ] || [ -f "$MODULE/disable" ] || [ -f "$MODULE/remove" ]; }; then
+            prepare_state
+            mute_for_gain_return 0 || fail 'Cannot verify media is muted; restart cancelled before stock speaker gain returns'
+        fi
+        kv success 1; reboot;;
+    daemon) [ "$#" = 1 ] || exit 1; daemon_run;;
+    *) fail 'Unknown command';;
+esac

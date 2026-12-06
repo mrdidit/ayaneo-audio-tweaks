@@ -1,0 +1,17 @@
+curve_0=-758.0
+curve_1=-53.263157
+curve_2=-46.631577
+curve_3=-40.0
+curve_4=-36.55
+curve_5=-32.525
+curve_6=-28.5
+curve_7=-25.05
+curve_8=-21.025
+curve_9=-17.0
+curve_10=-14.45
+curve_11=-11.475
+curve_12=-8.5
+curve_13=-5.95
+curve_14=-2.9749994
+curve_15=0.0
+probe_ok=1

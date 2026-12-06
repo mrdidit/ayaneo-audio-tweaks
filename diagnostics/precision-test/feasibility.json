@@ -1,0 +1,95 @@
+{
+  "status": "UNAPPLIED local research candidate only; not an app payload or installed module",
+  "device_writes_performed": false,
+  "readiness_required": "Installation/staging is authorized. Wait for explicit user readiness before the next listening test; no automatic playback or volume-changing listening test.",
+  "active_policy_device_path": "/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml",
+  "active_policy_path_evidence": "diagnostics/baseline/audio_policy.txt line 38",
+  "source_path": "diagnostics/config/audio/sku_kalama_qssi/audio_policy_configuration.xml",
+  "source_sha256": "c3bbaf29e8e2260995182698cd518824e879fc4120b2401c4cec4ee6750d2c7d",
+  "candidate_path": "diagnostics/precision-test/audio_policy_configuration.pcm8_24.candidate.xml",
+  "candidate_sha256": "86ab1c93fad5ff281b16ba71a23cefd6ca7822692dad46b3a0da9591df55579c",
+  "change": {
+    "mixPort": "primary output",
+    "format_before": "AUDIO_FORMAT_PCM_16_BIT",
+    "format_after": "AUDIO_FORMAT_PCM_8_24_BIT",
+    "replacement_count": 1,
+    "sample_rate": 48000,
+    "channels": "AUDIO_CHANNEL_OUT_STEREO",
+    "flags": "AUDIO_OUTPUT_FLAG_FAST AUDIO_OUTPUT_FLAG_PRIMARY",
+    "all_other_bytes_preserved": true
+  },
+  "validation": {
+    "xml_parses": true,
+    "all_other_xml_structure_and_attributes_identical": true,
+    "physical_device_or_hal_acceptance_tested": false
+  },
+  "recommendation": "Try PCM_8_24_BIT first: 24 significant bits in a 32-bit container. The related Qualcomm PAL HAL maps it to PAL_AUDIO_FMT_PCM_S24_LE. PCM_24_BIT_PACKED is a meaningful alternative but maps to S24_3LE and is a less direct match for the saved speaker S24_LE backend configuration.",
+  "feasibility": [
+    "The saved qssi primary output currently advertises only PCM_16_BIT at 48 kHz, stereo, FAST|PRIMARY. Other output profiles advertise higher precision formats, but that does not by itself prove primary support.",
+    "AOSP Android 13 explicitly permits PCM_8_24_BIT and PCM_24_BIT_PACKED as mixed PCM sink formats. Its FastMixer startup is not restricted to a 16-bit hardware sink; the normal mixer intermediate format remains float when extended precision buffers are enabled.",
+    "Related public Qualcomm PAL AudioStream code maps FAST to PAL_STREAM_LOW_LATENCY and handles its requested PCM format with the same generic format selection as deep-buffer and other PCM output streams. No blanket 16-bit FAST forcing was found in this reference source.",
+    "Saved sku_kalama QRD resource-manager speaker configuration declares PAL_AUDIO_FMT_PCM_S24_LE and comments that a DSP module currently prevents Q31 speaker support. This favors 24-bit over claiming 32-bit end-to-end support; exact runtime selection of that resource-manager file is not proven here."
+  ],
+  "positive_ab_result": "The user reported the level-matched index2/raw84 versus index6/raw66 test was much much nicer. B was about 0.132 dB louder. This supports moving attenuation downstream but does not prove a specific quantizer or rule out level-dependent processing.",
+  "why_not_permanent_wsa_volume_remapping": "WSA_RX digital volume affects the shared speaker signal, including other mixed streams, and can be reset by route changes. Secretly changing Android media indices would also change normal UI semantics. A higher precision primary output is the cleaner candidate if the actual HAL accepts it.",
+  "limits": [
+    "The Qualcomm source is a related public implementation, not a verified source match for the proprietary AYANEO audio HAL binary. Runtime acceptance remains unknown.",
+    "A policy edit may be rejected, negotiated back to 16-bit, fail audio startup, or expose a vendor DSP limitation. The XML label alone is not evidence that 24-bit reaches the hardware.",
+    "Changing the primary output precision applies to that output across its routes, not just speaker music. Wired/headset or other primary routes require later compatibility checks.",
+    "The existing curve, all volume indices, detector settings, EQ settings, speaker safety controls, and WSA gains are unchanged by this local candidate."
+  ],
+  "future_test_acceptance_criteria": [
+    "Installation/staging is authorized, with rollback and the known-good policy retained. Before a listening comparison, wait for the user to confirm readiness; do not start playback automatically.",
+    "Keep Android media index2 and WSA_RX0/1 raw84 for the next comparison; do not combine this with the temporary gain-remapping test.",
+    "After policy reload, confirm AudioFlinger reports the primary HAL sink as AUDIO_FORMAT_PCM_8_24_BIT (0x4), 48000 Hz, stereo, with FAST|PRIMARY and float processing preserved; a 16-bit app source is expected and does not invalidate the test.",
+    "Verify playback, format, latency/buffer behavior, underruns/errors, and actual listening improvement. Confirm normal volume buttons and mute retain their behavior.",
+    "If HAL remains 16-bit or playback fails, revert the candidate and report the negotiated/error evidence rather than treat the policy edit as a successful fix."
+  ],
+  "sources": [
+    {
+      "url": "https://android.googlesource.com/platform/frameworks/av/+/refs/heads/android13-release/services/audioflinger/AudioFlinger.h#456",
+      "evidence": "kEnableExtendedPrecision=true; isValidPcmSinkFormat permits PCM_8_24_BIT and PCM_24_BIT_PACKED."
+    },
+    {
+      "url": "https://android.googlesource.com/platform/frameworks/av/+/refs/heads/android13-release/services/audioflinger/Threads.cpp#4716",
+      "evidence": "FastMixer startup conditions are spatializer and frame-count/configuration based, not a 16-bit hardware format restriction; float intermediate selected when mixer/effect buffers enabled."
+    },
+    {
+      "url": "https://android.googlesource.com/platform/frameworks/av/+/refs/heads/android13-release/services/audioflinger/FastMixer.cpp#485",
+      "evidence": "Float mixer output converts to hardware sink format via memcpy_by_audio_format."
+    },
+    {
+      "url": "https://android.googlesource.com/platform/system/media/+/refs/heads/android13-release/audio_utils/format.c#43",
+      "evidence": "Float-to-i16 dispatch invokes memcpy_to_i16_from_float."
+    },
+    {
+      "url": "https://android.googlesource.com/platform/system/media/+/refs/heads/android13-release/audio_utils/primitives.c#93",
+      "evidence": "Float-to-i16 conversion uses clamp16_from_float per sample; this conversion has no dither."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AI2202/vendor_qcom_opensource_audio-hal_primary-hal/topaz-davinci/hal/AudioStream.cpp",
+      "lines": [
+        1609,
+        2566
+      ],
+      "evidence": "FAST maps to LOW_LATENCY; output PCM format/bit-width selected through generic format tables for LOW_LATENCY and related streams."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AI2202/vendor_qcom_opensource_audio-hal_primary-hal/topaz-davinci/hal/AudioStream.h",
+      "lines": [
+        284,
+        303,
+        313
+      ],
+      "evidence": "PCM_8_24_BIT maps S24_LE; PCM_24_BIT_PACKED maps S24_3LE; ALSA-supported-format map preserves each."
+    },
+    {
+      "path": "diagnostics/config/audio/sku_kalama/resourcemanager_kalama_qrd.xml",
+      "line": 714,
+      "evidence": "Saved speaker backend declares PAL_AUDIO_FMT_PCM_S24_LE; comments describe current Q31 limitation."
+    }
+  ],
+  "actual_hal_followup": "See actual-hal-analysis.json: read-only disassembly of the actual July HAL confirms requested PCM8_24 format is retained in the FAST Open branch and maps to PAL S24_LE. Runtime/DSP acceptance remains untested.",
+  "authorization_update": "User authorizes preparing and installing/staging the precision option now; it remains experimental and unheard. Wait for user readiness before any listening test. Stage pending reboot; do not infer authorization to start playback from installation authorization.",
+  "symptom_scope_update": "User clarified that step5 is where the continuous buzz ceases; remaining reported symptoms concern steps1 through4."
+}

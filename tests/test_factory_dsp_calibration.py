@@ -1,0 +1,241 @@
+"""Independent byte accounting for optional factory DSP calibration assets."""
+from pathlib import Path
+import hashlib
+import json
+import re
+import shlex
+import struct
+import subprocess
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import patch_factory_dsp as factory
+from patch_mbdrc_expander import Acdb
+
+# Offsets and bodies independently decoded from the stock calibration images.
+# The expander-only images are already covered by their independent suites.
+SLOTS = {
+    '0708': {'ull': (0x1b206, 0x1b232), 'gain': (0x19762,), 'pregain': (0x1974a,)},
+    '0303': {'ull': (0x1b09a, 0x1b0c6), 'gain': (0x1977e,), 'pregain': (0x19766,)},
+    'evo0708': {'ull': (0x1b7e2, 0x1b81a), 'gain': (0x19d32, 0x1c616, 0x1c6d2), 'pregain': ()},
+}
+BYPASS = bytes.fromhex(
+    '02000000060000000000000000000100000000400000000000000000000000000000000002000000'
+    'f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000')
+UNITY = bytes.fromhex('00200000')
+# The other consumers of the stock pregain body, which keep it.
+PREGAIN_SHARED = {'0708': (0x1a5fa, 0x1be82), '0303': (0x1a48e, 0x1bd16)}
+# DMG Media filter stage: one record for left and right (mask 6), Q27.
+STOCK_PREGAIN = bytes.fromhex('0100000006000000000000004a0c0204')
+UNITY_PREGAIN = bytes.fromhex('01000000060000000000000000000008')
+
+
+def media_payloads(profile):
+    selected = {slot: UNITY for slot in SLOTS[profile]['gain']}
+    selected.update({slot: UNITY_PREGAIN for slot in SLOTS[profile]['pregain']})
+    return selected
+
+
+def independent_expected(base, profile, mask):
+    """Account for every output byte using fixed target offsets, not generator rows."""
+    expected = bytearray(base)
+    acdb = Acdb(base)
+    start, length = acdb.chunks['POOL']
+    payloads = {}
+    if mask & 8:
+        payloads.update({slot: BYPASS for slot in SLOTS[profile]['ull']})
+    if mask & 16:
+        payloads.update(media_payloads(profile))
+    suffix = bytearray()
+    used = {}
+    # New bodies are appended in the order of the calibration table, which is not slot order.
+    order = [row.pointer_offset for row in acdb.calibrations()]
+    for slot, body in sorted(payloads.items(), key=lambda item: order.index(item[0])):
+        if body not in used:
+            used[body] = length + len(suffix)
+            suffix += struct.pack('<I', len(body)) + body
+        struct.pack_into('<I', expected, slot, used[body])
+    if suffix:
+        struct.pack_into('<I', expected, 8, len(base) - 12 + len(suffix))
+        struct.pack_into('<I', expected, start - 4, length + len(suffix))
+    return bytes(expected[:start + length] + suffix + expected[start + length:])
+
+
+class FactoryDspCalibrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.stock, cls.assets, cls.manifests = {}, {}, {}
+        for profile, spec in factory.PROFILES.items():
+            cls.stock[profile] = spec['source'].read_bytes()
+            cls.assets[profile] = {0: cls.stock[profile]}
+            cls.manifests[profile] = json.loads((spec['asset_dir'] / 'factory-dsp-variants.json').read_text())
+            for mask in range(1, spec['max_mask'] + 1):
+                cls.assets[profile][mask] = (spec['asset_dir'] / f'QRD_DVT_acdb_cal.expander_{mask}.acdb').read_bytes()
+
+    def test_all_96_assets_match_independent_exact_byte_plan(self):
+        count = 0
+        for profile, variants in self.assets.items():
+            for mask, data in variants.items():
+                with self.subTest(profile=profile, mask=mask):
+                    self.assertEqual(data, independent_expected(variants[mask & 7], profile, mask))
+                    count += 1
+        self.assertEqual(count, 96)
+
+    def test_released_variants_zero_through_seven_unchanged(self):
+        for profile, spec in factory.PROFILES.items():
+            for mask in range(8):
+                with self.subTest(profile=profile, mask=mask):
+                    self.assertEqual(hashlib.sha256(self.assets[profile][mask]).hexdigest(),
+                                     spec['legacy'].EXPECTED_OUTPUT_SHA256[mask])
+
+    def test_every_calibration_identity_and_unselected_payload_preserved(self):
+        for profile, variants in self.assets.items():
+            for mask, data in variants.items():
+                with self.subTest(profile=profile, mask=mask):
+                    base = Acdb(variants[mask & 7])
+                    out = Acdb(data)
+                    before, after = base.calibrations(), out.calibrations()
+                    self.assertEqual(len(before), len(after))
+                    selected = ({slot: BYPASS for slot in SLOTS[profile]['ull']} if mask & 8 else {})
+                    if mask & 16:
+                        selected.update(media_payloads(profile))
+                    changed = 0
+                    for old, new in zip(before, after):
+                        self.assertEqual(old.identity(), new.identity())
+                        self.assertEqual(new.payload, selected.get(old.pointer_offset, old.payload))
+                        if old.payload != new.payload:
+                            changed += 1
+                    self.assertEqual(changed, (2 if mask & 8 else 0) + (len(media_payloads(profile)) if mask & 16 else 0))
+                    self.assertEqual(base.graphs(), out.graphs())
+
+    def test_bypass_is_exact_tested_stereo_payload_and_preserves_other_channels(self):
+        fixture = (ROOT / 'diagnostics/system-eq-investigation/eq-ull-audition-fixtures.h').read_text()
+        match = re.search(r'ull_bypass_config\[\]=\{([^}]+)\}', fixture)
+        self.assertIsNotNone(match)
+        self.assertEqual(BYPASS, bytes(map(int, match.group(1).split(','))))
+        self.assertEqual(BYPASS, factory.ULL_BYPASS)
+        self.assertEqual(len(BYPASS), 76)
+        self.assertEqual(struct.unpack_from('<III', BYPASS), (2, 6, 0))
+        self.assertEqual(struct.unpack_from('<II', BYPASS, 40), (0xfffffff8, 0xffff0007))
+        self.assertEqual(BYPASS[48:], factory.STOCK_ULL[12:])
+        self.assertEqual(struct.unpack_from('<5i', BYPASS, 16), (1 << 30, 0, 0, 0, 0))
+
+    def test_original_pool_and_non_parameter_chunks_preserve_aliased_gain(self):
+        for mask, data in self.assets['evo0708'].items():
+            if not mask & 16:
+                continue
+            with self.subTest(mask=mask):
+                base = Acdb(self.assets['evo0708'][mask & 7])
+                out = Acdb(data)
+                oldpool = base.chunk_bytes('POOL')
+                self.assertEqual(out.chunk_bytes('POOL')[:len(oldpool)], oldpool)
+                # The offload Q13 gain is aliased by parameter 08001035 and
+                # data references in later chunks. Every original consumer
+                # must still see 0x16a7, even though our Gain sees 0x2000.
+                self.assertEqual(out.pool(0xed258)[1], bytes.fromhex('a7160000'))
+                alias = [r for r in out.calibrations() if
+                         (r.subgraph, r.instance, r.parameter) == (0xb000000e, 0x403e, 0x08001035)
+                         and r.keys == ((0xa4000000, 3),)]
+                self.assertEqual(len(alias), 1)
+                self.assertEqual(alias[0].pool_offset, 0xed258)
+                self.assertEqual(alias[0].payload, bytes.fromhex('a7160000'))
+                for tag in base.chunks:
+                    if tag not in ('CDDO', 'POOL'):
+                        self.assertEqual(base.chunk_bytes(tag), out.chunk_bytes(tag), tag)
+
+    def test_dmg_media_level_changes_one_gain_and_one_pregain_only(self):
+        for profile in ('0708', '0303'):
+            gain_slot, = SLOTS[profile]['gain']
+            pregain_slot, = SLOTS[profile]['pregain']
+            stock = Acdb(self.stock[profile])
+            gain, = [r for r in stock.calibrations() if r.pointer_offset == gain_slot]
+            pregain, = [r for r in stock.calibrations() if r.pointer_offset == pregain_slot]
+            # 5168 / 8192 is -4.0 dB; 0x04020c4a / 2^27 is -6.0 dB.
+            self.assertEqual((gain.subgraph, gain.instance, gain.parameter, gain.payload),
+                             (0xb0000008, 0x42e6, 0x08001006, bytes.fromhex('30140000')))
+            self.assertEqual((pregain.subgraph, pregain.instance, pregain.parameter, pregain.payload),
+                             (0xb0000008, 0x40e5, 0x08001021, STOCK_PREGAIN))
+            for mask, data in self.assets[profile].items():
+                if not mask & 16:
+                    continue
+                with self.subTest(profile=profile, mask=mask):
+                    base = Acdb(self.assets[profile][mask & 7])
+                    out = Acdb(data)
+                    oldpool = base.chunk_bytes('POOL')
+                    self.assertEqual(out.chunk_bytes('POOL')[:len(oldpool)], oldpool)
+                    # The stock pregain body is shared with other modules. They keep
+                    # it: only the Media stage's own pointer moves.
+                    self.assertEqual(out.pool(pregain.pool_offset)[1], STOCK_PREGAIN)
+                    rows = {r.pointer_offset: r for r in out.calibrations()}
+                    for other in PREGAIN_SHARED[profile]:
+                        self.assertEqual((rows[other].pool_offset, rows[other].payload),
+                                         (pregain.pool_offset, STOCK_PREGAIN))
+                    self.assertEqual(rows[pregain_slot].payload, UNITY_PREGAIN)
+                    self.assertEqual(rows[gain_slot].payload, UNITY)
+                    # The stage's enables and filters, and the Gain block's enable, are as shipped.
+                    for old, new in zip(base.calibrations(), out.calibrations()):
+                        if (old.subgraph, old.instance) in ((0xb0000008, 0x40e5), (0xb0000008, 0x42e6)) \
+                                and old.pointer_offset not in (pregain_slot, gain_slot):
+                            self.assertEqual((old.pool_offset, old.payload), (new.pool_offset, new.payload))
+                    for tag in base.chunks:
+                        if tag not in ('CDDO', 'POOL'):
+                            self.assertEqual(base.chunk_bytes(tag), out.chunk_bytes(tag), tag)
+
+    def test_generator_reproduces_new_feature_combinations(self):
+        for profile in self.assets:
+            for mask in (8, 15, 16, 24, 31):
+                with self.subTest(profile=profile, mask=mask):
+                    data, report = factory.make_variant(self.stock[profile], profile, mask)
+                    self.assertEqual(data, self.assets[profile][mask])
+                    self.assertEqual(report['sha256'], hashlib.sha256(data).hexdigest())
+
+    def test_manifest_and_shell_native_tables_cover_every_hash(self):
+        shell = ROOT / 'app/src/main/assets/payload/factory_dsp_profiles.sh'
+        native = ROOT / 'tools/native/eq_factory_dsp_profiles.h'
+        self.assertEqual(shell.read_text(), factory.render_shell(self.manifests))
+        self.assertEqual(native.read_text(), factory.render_native(self.manifests))
+        native_rows = re.findall(r'\{"([^"]+)", "([0-9a-f]{64})", (\d+)u\}', native.read_text())
+        self.assertEqual(len(native_rows), 96)
+        lines = []
+        for profile, manifest in self.manifests.items():
+            self.assertEqual(manifest['factory_options_default'],
+                             {'ull_bass_bypass': False, 'media_gain_unity': False})
+            expected_hash_list = ''.join(f'{v["sha256"]}  {v["asset"]}\n'
+                                         for m, v in manifest['variants'].items() if int(m))
+            self.assertEqual((factory.PROFILES[profile]['asset_dir'] /
+                              'factory-dsp-variants.sha256').read_text(), expected_hash_list)
+            for mask, variant in manifest['variants'].items():
+                digest = hashlib.sha256(self.assets[profile][int(mask)]).hexdigest()
+                self.assertEqual(variant['sha256'], digest)
+                self.assertIn((profile, digest, mask), native_rows)
+                lines.append(f'test "$(factory_dsp_profile_hash {profile} {mask})" = {digest} || exit 1')
+                lines.append(f'test "$(factory_dsp_hash_mask {profile} {digest})" = {mask} || exit 2')
+            expected_masks = ' '.join(map(str, self.assets[profile]))
+            lines.append(f'test "$(factory_dsp_masks {profile})" = "{expected_masks}" || exit 3')
+        for profile, value in (('0708', '32'), ('0303', '32'), ('evo0708', '32'),
+                               ('unknown', '0'), ('0708', '-1'), ('0708', '08')):
+            lines.append(f'! factory_dsp_profile_hash {profile} {value} || exit 4')
+        lines.append('! factory_dsp_hash_mask evo0708 invalid || exit 5')
+        script = '. ' + shlex.quote(str(shell)) + '\n' + '\n'.join(lines)
+        result = subprocess.run(['sh', '-c', script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_wrong_firmware_modified_inputs_and_invalid_masks_fail_closed(self):
+        source = self.stock['0708']
+        for profile, data, mask in [('evo0708', source, 8), ('0303', source, 8),
+                                    ('0708', self.assets['0708'][8], 8),
+                                    ('0708', source[:-1], 8), ('missing', source, 0)]:
+            with self.subTest(profile=profile, mask=mask):
+                with self.assertRaises(ValueError):
+                    factory.make_variant(data, profile, mask)
+        for profile in self.assets:
+            for mask in (-1, factory.PROFILES[profile]['max_mask'] + 1, True, 8.0, '8'):
+                with self.subTest(profile=profile, mask=mask):
+                    with self.assertRaises(ValueError):
+                        factory.make_variant(self.stock[profile], profile, mask)
+
+
+if __name__ == '__main__':
+    unittest.main()

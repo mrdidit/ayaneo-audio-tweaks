@@ -8,7 +8,7 @@ final class Options {
     private static final String FILE = "options";
     /** Blips for moving, sliders, apply and cancel. */
     static boolean sounds = true;
-    /** Y explains the control in focus. */
+    /** Y, or a long press on the touch screen, explains a control. */
     static boolean hints = true;
     /** Left and right also cross between the page menu and the page. Off keeps the two apart. */
     static boolean freeNavigation;

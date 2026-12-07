@@ -47,7 +47,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends Activity implements Help.Shower {
     static final String APP_NAME = "Ayaneo Audio Tweaks";
     /** Opened from the coffee shop card on the Settings page, after asking. */
     private static final String KOFI_PAGE = "https://ko-fi.com/mrdidit";
@@ -274,8 +274,9 @@ public final class MainActivity extends Activity {
         int navigationSize = rail ? dp(86) : dp(66);
         // The navigation is a rounded panel like the cards, set in from the screen edge.
         int navigationInset = dp(12);
-        contentWidth = Math.min(dp(700), rail ? metrics.widthPixels - navigationSize - navigationInset
-                : metrics.widthPixels);
+        // The pages take the whole width beside the menu, so a wider screen such as the Pocket EVO's
+        // is filled with the same gaps as the Pocket DMG's instead of leaving empty bands at the sides.
+        contentWidth = rail ? metrics.widthPixels - navigationSize - navigationInset : metrics.widthPixels;
         LinearLayout frame = new LinearLayout(this);
         frame.setOrientation(rail ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         frame.setBackgroundColor(Ui.BACKGROUND);
@@ -517,7 +518,9 @@ public final class MainActivity extends Activity {
     private View buildOverview() {
         LinearLayout body = Ui.column(this);
         FrameLayout hero = new FrameLayout(this);
-        hero.setBackground(Ui.outlined(this, Ui.SURFACE, 20, Ui.STROKE));
+        // Framed like the cards below it: the same border and shadow, so its right edge lines up with theirs.
+        hero.setBackground(new Ui.PixelBox(this, Ui.SURFACE, Ui.STROKE, 2, 4, false));
+        hero.setPadding(0, 0, dp(4), dp(4));
         hero.setClipToOutline(true);
         ImageView art = new ImageView(this);
         art.setImageResource(R.drawable.app_wallpaper);
@@ -535,7 +538,8 @@ public final class MainActivity extends Activity {
         lines.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         hero.addView(lines, new FrameLayout.LayoutParams(-1, -1));
         // The picture covers the box's own border, so the frame is drawn again on top.
-        hero.setForeground(Ui.box(this, Color.TRANSPARENT, Ui.STROKE));
+        hero.setForeground(new android.graphics.drawable.InsetDrawable(
+                Ui.box(this, Color.TRANSPARENT, Ui.STROKE), 0, 0, dp(4), dp(4)));
         LinearLayout heroText = Ui.column(this);
         heroText.setGravity(Gravity.BOTTOM);
         heroText.setPadding(dp(18), dp(14), dp(18), dp(16));
@@ -610,6 +614,8 @@ public final class MainActivity extends Activity {
         hintParams.setMarginStart(dp(4));
         body.addView(tilesHint, hintParams);
         tileGrid = Ui.column(this);
+        // The tiles have no shadow: they end where the frames of the cards above them end.
+        tileGrid.setPadding(0, 0, dp(4), 0);
         Ui.add(body, tileGrid, 2);
         int columns = contentWidth >= dp(430) ? 2 : 1;
         LinearLayout line = null;
@@ -1120,10 +1126,10 @@ public final class MainActivity extends Activity {
                 + "and stop, which the Speaker EQ cannot work through. The floating tile shows that path while "
                 + "this app is open. The route check lets it close first, and so does a Media sample.");
         Ui.addDivider(pad, 10);
-        Switch hints = setting(pad, "Explain with Y", "Y opens a short explanation of the control in focus.",
+        Switch hints = setting(pad, "Explain with Y", "Y, or a long press on the screen, opens a short explanation of a control.",
                 Options.hints, 0, value -> Options.hints = value);
-        Help.set(hints, "Explain with Y", "With this on, pressing Y on a control opens a window like this one that "
-                + "says what the control does and when it takes effect. Off makes Y do nothing.");
+        Help.set(hints, "Explain with Y", "With this on, pressing Y on a control, or holding a finger on it, opens a window "
+                + "like this one that says what the control does and when it takes effect. Off makes both do nothing.");
         Ui.addDivider(pad, 10);
         Switch free = setting(pad, "Free navigation", "Off: the D-pad stays inside the page, A opens a page and B "
                 + "goes back to the menu. On: left and right also cross between the menu and the page.",
@@ -1733,11 +1739,11 @@ public final class MainActivity extends Activity {
     }
 
     /** The pop-up that Y opens: what the control in focus does, and when it takes effect. */
-    private void explain(String title, String text) {
+    @Override public void explain(String title, String text) {
         if (explainDialog != null && explainDialog.isShowing()) explainDialog.dismiss();
         LinearLayout body = dialogBody(title, null);
         Ui.add(body, Ui.label(this, text, 15, Ui.TEXT), 10);
-        Ui.add(body, Ui.label(this, "Y explains the control in focus. Settings can switch this off.", 12, Ui.FAINT), 12);
+        Ui.add(body, Ui.label(this, "Y or a long press explains a control. Settings can switch this off.", 12, Ui.FAINT), 12);
         Button close = Ui.sound(Ui.button(this, "Got it", Ui.BUTTON_TONAL), Sfx.BACK);
         LinearLayout actions = Ui.row(this);
         actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));

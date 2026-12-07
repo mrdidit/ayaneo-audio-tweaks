@@ -55,9 +55,15 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
-- A small animated coffee shop at the end of the Settings page. Pressing it
-  asks "Saved your sanity? Ko-fi?"; only "Caffeine unlocked" opens the
-  developer's Ko-fi page in the browser. The app has no network permission.
+- Pocket EVO held sideways: the pages now fill the whole width beside the
+  menu. On its 1920 x 1080 screen they used to stop short, with wide empty
+  bands on both sides; they now keep the same gaps as on the Pocket DMG.
+- On the Overview page the header card and the state tiles now line up with
+  the cards below them: the header has the same frame and shadow as a card.
+- On the touch screen, a long press on a control opens the same explanation
+  as Y on a controller. Faders and sliders are not affected, and the
+  controller works as before. "Explain with Y" in Settings switches both.
+- Tested on a Pocket EVO and on a Pocket DMG with firmware 0303: both work.
 
 From 0.6.0
 - Speaker EQ on the Pocket DMG with firmware 0303. It has the same audio

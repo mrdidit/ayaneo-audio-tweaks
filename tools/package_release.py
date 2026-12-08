@@ -55,6 +55,33 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
+- Pocket S mini (firmware 0123, GameWindow 1.5.106), marked testing: every
+  tweak, and the Speaker EQ on Primary, ULL and Media, as on the DMG and EVO.
+  Its game (Primary) path has a factory bass cut and a -6 dB pregain; Disable
+  ULL bass cut and Remove Media volume reduction remove them too. The Ayaneo
+  Equalizer start-up bug was not seen on the S mini; keeping the Ayaneo
+  Equalizer off is still recommended. A device with an earlier S mini test
+  build applied is recognised: Apply selections and restart once.
+- Exact volume (experimental): switches for music playback and for low
+  latency games, with their own Overview tiles.
+- Game audio path (experimental): Ultra low latency or Low latency (Primary)
+  for games that ask for the fastest output, such as GameNative, on every
+  supported device. The firmware's own choice is the default.
+- The Tweaks page now comes before the Equalizer page.
+- Speaker EQ on hi-res (88.2-192 kHz) and mono music on the direct PCM and
+  compressed offload Media outputs.
+- Live tiles: the ULL bass cut tile, and the Media gain tile on the DMG, are
+  read from the DSP during playback.
+- Preamp Curve peak mode: lowers the level by the curve's highest point, so
+  boosts cannot clip and less level is lost than with Auto.
+- Touching a fader's cap selects that band for the controller.
+- Delay EQ writes: Off to 10 seconds while you keep editing.
+- In-app updates: Settings > Updates checks GitHub, downloads and checks the
+  release, and installs it after you confirm. Optional daily notification,
+  off by default. The app contacts GitHub only for this and sends no
+  personal data.
+
+From 0.6.2
 - Pocket EVO held sideways: the pages now fill the whole width beside the
   menu. On its 1920 x 1080 screen they used to stop short, with wide empty
   bands on both sides; they now keep the same gaps as on the Pocket DMG.
@@ -177,7 +204,8 @@ From 0.5.2
 - Attention text uses the theme's own colour and no longer amber.
 - A new icon: five equaliser faders with no frame, shaped by the launcher.
 
-Experimental speaker EQ: Pocket DMG 0708 and 0303, Pocket EVO 0708. Disable
+Experimental speaker EQ: Pocket DMG 0708 and 0303, Pocket EVO 0708, Pocket
+S mini 0123 (testing). Disable
 the Ayaneo Equalizer first (Tweaks page). Opening or installing never enables
 it. On DMG 0303 it is new in 0.6.0 and has not been heard yet.
 
@@ -221,10 +249,10 @@ behavior, DMG listening and Media gain removal need device validation.
 Supported device profiles (exact model, type and firmware required):
 - Pocket DMG / AR02: 01.00_20250708_private_user (0708)
 - Pocket DMG / AR02: 01.00_20260303_private_user (0303, March 2026)
-- Pocket EVO / AR07: 01.00_20250708_private_user (0708, Testing)
+- Pocket EVO / AR07: 01.00_20250708_private_user (0708)
+- Pocket S mini / AR16: 01.00_20260123_private_user (0123, Testing; GameWindow 1.5.106)
 The app verifies each profile's own audio files and the inspected AYA GameWindow
 APK before applying fixes. Files mixed between devices or builds are rejected.
-Pocket S mini is not supported for applying fixes.
 
 0303 support is new and needs playback/reboot feedback from users. Its expander
 patches use the 0303 calibration and preserve that build's DSP gain/ramp settings.

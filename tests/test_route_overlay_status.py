@@ -1,5 +1,6 @@
 """Exercise the real route-overlay formatter on a host JVM, without Android or root."""
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -148,6 +149,60 @@ public final class RouteStatusHarness {
         self.assertIn('32 kHz source; needs 48 or 44.1 kHz', body)
         self.assertIn('1 source channels; needs stereo', body)
         self.assertIn('Unknown source format; needs 16/24/32-bit PCM or a music codec', body)
+
+    def test_hires_and_mono_are_supported_only_on_direct_pcm_and_compressed_media(self):
+        # Mirrors the native gate: the stream type, not the profile name, widens the rule.
+        for path in ('media_shared', 'media_offload'):
+            for stream in ('direct_pcm', 'compressed_offload'):
+                for rate, text in ((88200, '88.2 kHz'), (96000, '96 kHz'), (176400, '176.4 kHz'), (192000, '192 kHz')):
+                    for channels, name in ((1, 'mono'), (2, 'stereo')):
+                        with self.subTest(path=path, stream=stream, rate=rate, channels=channels):
+                            state, _, body = self.parse(snapshot(row(path, stream=stream, source_rate=rate,
+                                                                     source_channels=channels)))
+                            self.assertEqual(state, 'SUPPORTED')
+                            self.assertIn('16-bit PCM · ' + text + ' · ' + name + ' → speaker 48 kHz 24-bit', body)
+        # Elsewhere a supported hi-res or mono row is a contradiction and never green.
+        for path, stream in (('media_shared', 'deep_buffer'), ('media_deep_buffer', 'deep_buffer'),
+                             ('media_shared', None), ('primary', 'direct_pcm'), ('ull1', 'direct_pcm'),
+                             ('media_shared', 'other')):
+            for change in ({'source_rate': 96000}, {'source_channels': 1}):
+                extra = dict(change) if stream is None else dict(change, stream=stream)
+                with self.subTest(path=path, stream=stream, change=change):
+                    self.assertEqual(self.parse(snapshot(row(path, **extra)))[0], 'ERROR')
+        state, _, body = self.parse(snapshot(row('media_shared', stream='direct_pcm', source_rate=96000,
+                                                 source_channels=6)))
+        self.assertEqual(state, 'ERROR')
+
+    def test_stream_type_is_shown_before_the_source(self):
+        # route_N_stream from the helper, as a short prefix of the source line; nothing when unknown.
+        expected = {'deep_buffer': 'Deep buffer · ', 'direct_pcm': 'Direct PCM · ',
+                    'compressed_offload': 'Compressed · ', 'low_latency': 'Primary · ',
+                    'ultra_low_latency': 'ULL · ', 'spatial': 'Spatial · ', 'other': '', 'none': ''}
+        for stream, prefix in expected.items():
+            with self.subTest(stream=stream):
+                state, _, body = self.parse(snapshot(row('media_shared', stream=stream)))
+                self.assertEqual(state, 'SUPPORTED')
+                self.assertEqual(body.split('\n')[1], prefix + '16-bit PCM · 48 kHz · stereo → speaker 48 kHz 24-bit')
+                state, _, body = self.parse(snapshot(row('media_shared', False, 64, stream=stream, source_rate=32000)))
+                self.assertEqual(state, 'UNSUPPORTED')
+                self.assertEqual(body.split('\n')[1], prefix + '16-bit PCM · 32 kHz · stereo')
+        # An older helper without the field shows the lines as before.
+        _, _, body = self.parse(snapshot(row('media_shared')))
+        self.assertEqual(body.split('\n')[1], '16-bit PCM · 48 kHz · stereo → speaker 48 kHz 24-bit')
+        # Every name the helper can print is one the tile knows (or deliberately leaves out).
+        native = (ROOT / 'tools/native/eq_discovery.h').read_text()
+        names = set(re.findall(r'return "([a-z_]+)";', native.split('static const char *stream_name(', 1)[1].split('\n}', 1)[0]))
+        self.assertEqual(names, set(expected))
+
+    def test_reject_reasons_name_the_wider_rule_where_it_applies(self):
+        _, _, body = self.parse(snapshot(row('media_shared', False, 64 | 128, stream='direct_pcm',
+                                             source_rate=352800, source_channels=6)))
+        self.assertIn('352.8 kHz source; needs 44.1, 48, 88.2, 96, 176.4 or 192 kHz', body)
+        self.assertIn('6 source channels; needs mono or stereo', body)
+        _, _, body = self.parse(snapshot(row('media_shared', False, 64 | 128, stream='deep_buffer',
+                                             source_rate=96000, source_channels=1)))
+        self.assertIn('96 kHz source; needs 48 or 44.1 kHz', body)
+        self.assertIn('1 source channels; needs stereo', body)
 
     def test_source_format_reasons_name_the_actual_problem(self):
         for changes, expected in [

@@ -49,14 +49,22 @@ def toolchain():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT/'app/src/main/assets/payload/system-eq-native')
+    # Bench builds only: keep the journal in another root-owned folder. The app's helper never sets this.
+    parser.add_argument('--bench-journal-directory')
     args = parser.parse_args()
     compiler, linker, nm_tool = toolchain()
     libraries = ROOT/'diagnostics/system-eq-investigation/evo-live'
     obj = ROOT/'.build/eq-native-tools/system-eq.o'
     obj.parent.mkdir(parents=True, exist_ok=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    if args.bench_journal_directory is not None:
+        if not args.bench_journal_directory.startswith('/data/local/tmp/') or '"' in args.bench_journal_directory:
+            raise SystemExit('A bench journal directory must be under /data/local/tmp/')
+        if args.output.resolve() == (ROOT/'app/src/main/assets/payload/system-eq-native').resolve():
+            raise SystemExit('A bench build cannot replace the app helper; pass --output')
+    defines = [] if args.bench_journal_directory is None else ['-DEQ_JOURNAL_DIRECTORY="%s"' % args.bench_journal_directory]
     compile_cmd = [str(compiler), '--target=aarch64-linux-android33', '-O2', '-Wall', '-Wextra', '-Werror',
-                   '-Wno-unused-function', '-fPIE', '-fno-stack-protector', '-ffreestanding', '-c',
+                   '-Wno-unused-function', '-fPIE', '-fno-stack-protector', '-ffreestanding', *defines, '-c',
                    str(ROOT/'tools/native/system_eq.c'), '-o', str(obj)]
     link_cmd = [str(linker), '-flavor', 'gnu', '-m', 'aarch64linux', '-pie', '--dynamic-linker', '/system/bin/linker64',
                 '-e', '_start', '-z', 'max-page-size=65536', '-z', 'relro', '-z', 'now', str(obj),
@@ -76,7 +84,9 @@ def main():
              'sha256': hashlib.sha256(args.output.read_bytes()).hexdigest(),
              'sources': {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
              'compile': compile_cmd, 'link': link_cmd}
-    (ROOT/'.build/eq-native-tools/system-eq-build.json').write_text(json.dumps(proof, indent=2)+'\n')
+    if defines:
+        proof['bench_journal_directory'] = args.bench_journal_directory
+    (ROOT/'.build/eq-native-tools/system-eq-build.json' if not defines else ROOT/'.build/eq-native-tools/system-eq-bench-build.json').write_text(json.dumps(proof, indent=2)+'\n')
     print(json.dumps({'output': str(args.output), 'sha256': proof['sha256'], 'device_execution': False}))
 
 

@@ -1091,6 +1091,22 @@ class SystemEqBackendTest(unittest.TestCase):
         self.assertEqual(self.calls()[-1], self.v3_native() + '|1')
         self.assertEqual((self.runtime / 'config').read_bytes(), original)
 
+    def test_v3_curve_peak_is_saved_as_peak_and_applied_as_manual(self):
+        # The app computes the Curve peak level; the helper applies it like a manual level.
+        paths = (('peak', -8, (4, 4, 4, 2, 2, -6, -6, -6, -6, -6)),
+                 ('auto', 0, (0, 0, 0, 0, 0, 0, 0, 0, 0, 2)),
+                 ('peak', 0, (0,) * 10))
+        result = self.result(self.on_v3(paths))
+        self.assert_v3_report(result, paths)
+        native = [('manual' if mode == 'peak' else mode, preamp, gains) for mode, preamp, gains in paths]
+        self.assertEqual(self.calls(), [self.v3_native(native) + '|0'])
+        state = self.saved()
+        self.assertEqual((state['headroom_mode'], state['headroom_mode_media']), ('peak', 'peak'))
+        self.assertEqual(self.tick().returncode, 0)
+        self.assertEqual(self.calls()[-1], self.v3_native(native) + '|1')
+        bad = self.run_backend('set-v3', 1, *self.v3_values((('loud', 0, (0,) * 10),) + paths[1:]))
+        self.assertNotEqual(bad.returncode, 0)
+
     def test_v3_inspect_and_restart_keep_every_path_without_reenabling(self):
         self.on_v3()
         original = (self.runtime / 'config').read_bytes()

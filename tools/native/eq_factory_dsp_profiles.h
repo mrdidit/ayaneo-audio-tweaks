@@ -101,10 +101,44 @@ static const struct eq_factory_dsp_hash eq_factory_dsp_hashes[] = {
  {"evo0708", "6848739218707903190902609b744d027a6086e1d1295e2ca8793b77519ea67c", 29u},
  {"evo0708", "6c57359023dfd7bbb7a2740ce90c677a5539469e5123fc5f3ad750a9dac1bb07", 30u},
  {"evo0708", "fc99b822424bbd8a62f858c36f56f3d612c3d8214dfffaf499b59faae5fb123b", 31u},
+ {"smini0123", "d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c", 0u},
+ {"smini0123", "5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2", 1u},
+ {"smini0123", "b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9", 2u},
+ {"smini0123", "b53420b133d7907680cf543fdaec9880e83bec8ea88c00442230f304fa8c7fff", 3u},
+ {"smini0123", "bba9ce6f46326758293b33aae3a86d5b84b514f174f511b31aa527a4fb6d98a7", 4u},
+ {"smini0123", "96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456", 5u},
+ {"smini0123", "3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842", 6u},
+ {"smini0123", "d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4", 7u},
+ {"smini0123", "2b71382697bc64eb326f260ca80e6e8a452d51dc509a761612f5d5124ddad0b7", 8u},
+ {"smini0123", "f70e0823d1db6a01683c650b9c1853c80feb0ddd54f6bbc8d1071d28580cfafa", 9u},
+ {"smini0123", "9004f97b96bb6f3babded38865f2f75d2c8e7c248a5a76f185fc4b2e4a87b60c", 10u},
+ {"smini0123", "4efedc04e37e92130d2aef7d8d9aaa212309e3ec82a2f36a9322a9c5250af2c9", 11u},
+ {"smini0123", "9d511997f37257b27714d1cd50ae8c193e2bef54596f77c5d744f32e60873fcc", 12u},
+ {"smini0123", "8f39f7324287bf4a380cfac769deba19e61004c0e3b6af41915c65f73ee3b2ab", 13u},
+ {"smini0123", "12e7cdcb90d6b1285534b2fcc072a554d54d8ce4cf6cac0957058ec56b839098", 14u},
+ {"smini0123", "56ba9587b9efda2a88c474b262ff231cefc7e16105331b8cd11d1dca679ad6d2", 15u},
+ {"smini0123", "d971973b054742e956be3ea3fb91f82c7a9f14c19e230cc85505a5442ef9a10d", 16u},
+ {"smini0123", "48ea6fb095dc8ca114006e9e750bcc5e8a59968973a922f80c29229772ceb84c", 17u},
+ {"smini0123", "f51fbc07c72cea54a2469da5cd81aaa17c2e50a1be45f72b143a06234f08fa1d", 18u},
+ {"smini0123", "f977168eb30ed5b3452c6124c34b0993e7c6a61e2a853ba4db423fac12e4b662", 19u},
+ {"smini0123", "b07df9d28976f8d7904a2223a2626b0ef24ce59f969d3e0bada028d6f645dde3", 20u},
+ {"smini0123", "8adeee65750f58e5498fbb859d582572c6a6e408ac656666d50fec16728609c2", 21u},
+ {"smini0123", "767e8d014ab04bb15cab6881ecd2fe260949715b8e2b74e2a104f948009e7283", 22u},
+ {"smini0123", "58192aa64190da41f4d679241ce6a92e3e74f6231cf251d0c40649199669529f", 23u},
+ {"smini0123", "09a2ed188e6b7350da7acf6926cc4bf2b232e965bff2493805b8a14ac0bb0c01", 24u},
+ {"smini0123", "3320301f531c41ff15937629282425ca36eb51ec7e6ab4bfd7a285d773ffad42", 25u},
+ {"smini0123", "fb81d1662b572818c5ab09e341639cafa4985c3eff24556776a2e3350d2bf295", 26u},
+ {"smini0123", "77e464c7f1bd1e139abb49ba970a8f2bd595aad17ec3a574cf42fdf603f7fe8e", 27u},
+ {"smini0123", "2a60200d2e39d677a6ea5cc413a242a8d23a9c1189bc93b3b7c42539d6a4a008", 28u},
+ {"smini0123", "537fef9c6450775dbd71f6e2fc812fd17c775d1b1cfbd98d31f80ab032198271", 29u},
+ {"smini0123", "ea0bcd47dda1cdebd2e13a1ad1f2845134dbfdfab7b3af6638cc518b28f350ea", 30u},
+ {"smini0123", "c031cc7c89415e8aa2d3c49caabb0d07805be5241a7a1c67225c6448aa7779cd", 31u},
 };
 #define EQ_FACTORY_DSP_HASH_COUNT (sizeof(eq_factory_dsp_hashes)/sizeof(eq_factory_dsp_hashes[0]))
 static const unsigned char eq_factory_ull_bypass_config[76] = {2,0,0,0,6,0,0,0,0,0,0,0,0,0,1,0,0,0,0,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,248,255,255,255,7,0,255,255,0,0,1,0,121,103,156,61,149,233,50,136,171,88,72,58,69,157,105,136,213,115,27,56,2,0,0,0};
 /* DMG 0708 with the Media gain flag: the Media filter stage is loaded with unity pregain. */
 static const unsigned char eq_factory_dmg_media_stock_pregain[16] = {1,0,0,0,6,0,0,0,0,0,0,0,74,12,2,4};
 static const unsigned char eq_factory_dmg_media_unity_pregain[16] = {1,0,0,0,6,0,0,0,0,0,0,0,0,0,0,8};
+/* S mini Primary: the ULL bass flag loads one unity stage; the Media gain flag loads unity pregain. */
+static const unsigned char eq_factory_smini_primary_bypass_config[40] = {1,0,0,0,6,0,0,0,0,0,0,0,0,0,1,0,0,0,0,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0};
 #endif

@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Pocket DMG / EVO audio controller. Run in Magisk's mount-master namespace (su -mm).
+# Pocket DMG / EVO / S mini audio controller. Run in Magisk's mount-master namespace (su -mm).
 # Only the explicit apply/restore/reboot/daemon commands modify device state.
 set -u
 umask 077
@@ -16,6 +16,17 @@ VENDOR_MIXER=/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml
 VENDOR_PRIMARY=/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml
 VENDOR_ACDB=/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb
 ACDB_DELTA=/data/vendor/audio/acdbdata/delta
+VENDOR_RM=/vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml
+# PAL resource manager: stock, and the exact-volume variants that change only
+# <config_volume> (tools/make_exact_volume_variants.py). Bit 1: direct PCM and
+# compressed offload (music); bit 2: ULL/MMAP. Deep buffer and low latency are never listed.
+RM_ORIGINAL=b5e115d0eedf689cfe27b2e10b2315cb5e68e3fa3c61a33221e92eaf2a625c10
+RM_MUSIC=fd0ddb4b465cc94e4209e97078a40f6007bb274898d1f59db814abf3b666c99a
+RM_ULL=90a28eed9e6a64f687168d83d10b4859412eb7a5fc4287b5d648d6685c0d9b11
+RM_BOTH=f1c12983f31f062fd30ffb9690ba691325e989a044f662e543f3a7d981513eaa
+EXACT_VOLUME_SUPPORTED=0
+EXACT_VOLUME_REASON=
+EXACT_VOLUME_MOUNTED_MASK=unknown
 VOLUME_ORIGINAL=6732440a6237e80159e71cd4b861d94b9aed6908070a43786f9e216bfbb3f2c7
 VOLUME_FIXED=1a896aa218c343b14cbebbe41fe2c9e1b22a273a19d4646c4aad62d034ed75e2
 TABLE_ORIGINAL=2f393725cde400638434bdbd5af18d662393a8c826449819b3cf527fecbbe651
@@ -41,6 +52,12 @@ VOLUME_FIXED_DMG=$VOLUME_FIXED
 VOLUME_EXPECTED_DMG='-758 -53.263157895 -46.631578947 -40 -36.55 -32.525 -28.5 -25.05 -21.025 -17 -14.45 -11.475 -8.5 -5.95 -2.975 0'
 VOLUME_EXPECTED=$VOLUME_EXPECTED_DMG
 VOLUME_PROFILE_SUFFIX=
+MIXER_PROFILE_SUFFIX=
+MIXER_ORIGINAL_DMG=$MIXER_ORIGINAL
+MIXER_FIXED_DMG=$MIXER_FIXED
+MIXER_ORIGINAL_QUIET_DMG=$MIXER_ORIGINAL_QUIET
+MIXER_FIXED_QUIET_DMG=$MIXER_FIXED_QUIET
+GAMEWINDOW_HASH_DMG=$GAMEWINDOW_HASH
 TABLE_0708=$TABLE_ORIGINAL
 PRIMARY_0708=$PRIMARY_ORIGINAL
 PRIMARY_PCM24_0708=$PRIMARY_PCM24
@@ -59,12 +76,27 @@ FIRMWARE_TESTING=0
 PROFILE_SUFFIX=
 VOLUME_BUILTIN_PROFILE=0
 VOLUME_BUILTIN=0
+# Game audio path: the 0708/EVO policy connects the low latency (MMAP) output to the
+# speaker, the 0303/S mini policy does not. The two policies differ only in those route
+# lines, so each one's files are the other's switched variant.
+PRIMARY_0303=1831b7a1fd5327c348902e3791f4f418d05ce742058d85d6fed96517701d4aef
+PRIMARY_PCM24_0303=18c86b5fd0d255bcad59730052ebba36e1fa04af33ae81b2a81c1fdd42ed6b7e
+FACTORY_GAME_PATH=ull
+PRIMARY_ALT=$PRIMARY_0303
+PRIMARY_PCM24_ALT=$PRIMARY_PCM24_0303
+ALT_POLICY_SUFFIX=/0303
 
 select_firmware_profile() {
     # Reset every profile-dependent value on each call, including unknown builds.
     VOLUME_FIXED=$VOLUME_FIXED_DMG
     VOLUME_EXPECTED=$VOLUME_EXPECTED_DMG
     VOLUME_PROFILE_SUFFIX=
+    MIXER_PROFILE_SUFFIX=
+    MIXER_ORIGINAL=$MIXER_ORIGINAL_DMG
+    MIXER_FIXED=$MIXER_FIXED_DMG
+    MIXER_ORIGINAL_QUIET=$MIXER_ORIGINAL_QUIET_DMG
+    MIXER_FIXED_QUIET=$MIXER_FIXED_QUIET_DMG
+    GAMEWINDOW_HASH=$GAMEWINDOW_HASH_DMG
     TABLE_ORIGINAL=$TABLE_0708
     PRIMARY_ORIGINAL=$PRIMARY_0708
     PRIMARY_PCM24=$PRIMARY_PCM24_0708
@@ -84,6 +116,11 @@ select_firmware_profile() {
     PROFILE_SUFFIX=
     VOLUME_BUILTIN_PROFILE=0
     VOLUME_BUILTIN=0
+    # 0708 and EVO ship the ULL game path; their switched variant is the 0303 file.
+    FACTORY_GAME_PATH=ull
+    PRIMARY_ALT=$PRIMARY_0303
+    PRIMARY_PCM24_ALT=$PRIMARY_PCM24_0303
+    ALT_POLICY_SUFFIX=/0303
     # The build date is shared across models. Runtime callers always supply both
     # identity fields; one-argument use keeps the legacy offline DMG interface.
     case "$1:${2-Pocket DMG}:${3-AR02}" in
@@ -99,6 +136,10 @@ select_firmware_profile() {
             TABLE_ORIGINAL=700b3e3979801bc09875e948bfae489d4c488e8b17911e8dcc2eebbfd17bb4ec
             PRIMARY_ORIGINAL=1831b7a1fd5327c348902e3791f4f418d05ce742058d85d6fed96517701d4aef
             PRIMARY_PCM24=18c86b5fd0d255bcad59730052ebba36e1fa04af33ae81b2a81c1fdd42ed6b7e
+            FACTORY_GAME_PATH=primary
+            PRIMARY_ALT=$PRIMARY_0708
+            PRIMARY_PCM24_ALT=$PRIMARY_PCM24_0708
+            ALT_POLICY_SUFFIX=
             ACDB_ORIGINAL=28d2e528e44bf9abb5167c6cc065f9e7ed1a9329b2c28a5288b9f35c72298a34
             ACDB_MASK_1=a94cdd8defee8713bb1a231fa70de2d9882cd9d77b4a0445d69e808d2c73e8fc
             ACDB_MASK_2=f40bae0129eb2648899dc2f0bf6285842a05ce014584325072b35b98a31db504
@@ -126,6 +167,44 @@ select_firmware_profile() {
             ACDB_MASK_5=439ea804cf6a117ed4b41a7932a9f15423642b029af73a433d787b7036f6dc17
             ACDB_MASK_6=e108780efba37821b4e7b857c3717fda50f3f40a820d68cecb8c8249ec8bd25b
             ACDB_MASK_7=3aebdb7645b8ac3e7597f708f06435e74ee09157ebe74ddca99e262e6205d2c6
+            ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
+        # Pocket S mini: same platform and speaker amplifiers. Its volume policy,
+        # resource manager and primary output policy are byte-identical to the
+        # DMG's (the primary policy to 0303's); its volume table, mixer, ACDB
+        # and GameWindow are its own (tools/patch_mbdrc_expander_smini.py).
+        # The firmware's own speaker curve already has even low steps, so the
+        # volume fix is not applied; custom curves work as on 0303.
+        '01.00_20260123_private_user:Pocket S mini:AR16')
+            FIRMWARE_PROFILE=smini0123
+            DEVICE_PROFILE=smini
+            DEVICE_LABEL='Pocket S mini'
+            FIRMWARE_TESTING=1
+            PROFILE_SUFFIX=/smini0123
+            MIXER_PROFILE_SUFFIX=/smini0123
+            VOLUME_BUILTIN_PROFILE=1
+            VOLUME_EXPECTED='-758 -44 -40 -34 -28 -24 -20 -16 -12 -8 -6 -4.8 -3.6 -1.8 -0.8 0'
+            TABLE_ORIGINAL=3c3f7a62c1bab688d607ae552dfe608d3408f51d5d60f6e807167b11a92484b0
+            PRIMARY_ORIGINAL=1831b7a1fd5327c348902e3791f4f418d05ce742058d85d6fed96517701d4aef
+            PRIMARY_PCM24=18c86b5fd0d255bcad59730052ebba36e1fa04af33ae81b2a81c1fdd42ed6b7e
+            FACTORY_GAME_PATH=primary
+            PRIMARY_ALT=$PRIMARY_0708
+            PRIMARY_PCM24_ALT=$PRIMARY_PCM24_0708
+            ALT_POLICY_SUFFIX=
+            MIXER_ORIGINAL=883018c133186660d7dd06a97a65052c992e6b8444e325f12eff468a452720c6
+            MIXER_FIXED=a99e97bdf23e06cafd1d693aa820f25a11c96bbc87efe69697d9b3432ffe8129
+            MIXER_ORIGINAL_QUIET=b65dbb76b88d1d79339b84048c18ea5d402d70d5bbc374cee4a604d54da6eb19
+            MIXER_FIXED_QUIET=5a854620413416e4690427ede1c9d88fed327858285d3466fa23af7a4892dfaa
+            # GameWindow 1.5.106 (code 226): at start it reads the share key it
+            # observes; the startup defect of 1.5.66 was not seen on this device.
+            GAMEWINDOW_HASH=ef5ad78d306ea392e90ca6c1b8d8f0aee33c0ad90bc0dd8d0b61b8545782da80
+            ACDB_ORIGINAL=d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c
+            ACDB_MASK_1=5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2
+            ACDB_MASK_2=b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9
+            ACDB_MASK_3=b53420b133d7907680cf543fdaec9880e83bec8ea88c00442230f304fa8c7fff
+            ACDB_MASK_4=bba9ce6f46326758293b33aae3a86d5b84b514f174f511b31aa527a4fb6d98a7
+            ACDB_MASK_5=96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456
+            ACDB_MASK_6=3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842
+            ACDB_MASK_7=d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4
             ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
         *) return 1;;
     esac
@@ -279,9 +358,49 @@ load_factory_dsp_profiles() {
 }
 # The Media level option: on the EVO it sets three Media Gain blocks to 0 dB; on
 # the DMG (firmware 0708 and 0303) the one Media Gain block (-4 dB) and the
-# pregain of the Media filter stage (-6 dB).
+# pregain of the Media filter stage (-6 dB); on the S mini the one Media Gain
+# block (-3 dB), its Media filter stage being off at the factory.
 media_gain_unity_supported() {
-    [ "$DEVICE_PROFILE" = evo ] || [ "$FIRMWARE_PROFILE" = 0708 ] || [ "$FIRMWARE_PROFILE" = 0303 ]
+    [ "$DEVICE_PROFILE" = evo ] || [ "$FIRMWARE_PROFILE" = 0708 ] || [ "$FIRMWARE_PROFILE" = 0303 ] ||
+        [ "$FIRMWARE_PROFILE" = smini0123 ]
+}
+exact_volume_choice() {
+    case "$1" in exact_volume_music|exact_volume_ull) choice=$(cfg "$1");; *) return 1;; esac
+    printf '%s' "${choice:-0}"
+}
+exact_volume_mask() {
+    case "$1:$2" in [01]:[01]) printf '%s' "$(($1 + 2*$2))";; *) return 1;; esac
+}
+exact_volume_variant() {
+    case "$1" in 1) printf music;; 2) printf ull;; 3) printf both;; *) return 1;; esac
+}
+exact_volume_hash() {
+    case "$1" in
+        0) printf '%s' "$RM_ORIGINAL";; 1) printf '%s' "$RM_MUSIC";;
+        2) printf '%s' "$RM_ULL";; 3) printf '%s' "$RM_BOTH";; *) return 1;;
+    esac
+}
+exact_volume_hash_mask() {
+    case "$1" in
+        "$RM_ORIGINAL") printf 0;; "$RM_MUSIC") printf 1;;
+        "$RM_ULL") printf 2;; "$RM_BOTH") printf 3;; *) return 1;;
+    esac
+}
+# Only the exact-volume switches depend on this file: an unknown file turns them
+# off and leaves every other option available.
+exact_volume_support() {
+    EXACT_VOLUME_SUPPORTED=0
+    EXACT_VOLUME_REASON=
+    EXACT_VOLUME_MOUNTED_MASK=$(exact_volume_hash_mask "${RM_HASH:-}") || {
+        EXACT_VOLUME_MOUNTED_MASK=unknown
+        EXACT_VOLUME_REASON='Unknown audio resource manager configuration'; return 1; }
+    if [ "$EXACT_VOLUME_MOUNTED_MASK" != 0 ] && ! is_owned "$MODULE"; then
+        EXACT_VOLUME_REASON='Exact volume file is mounted without this app-owned module'; return 1
+    fi
+    # Another module that overlays this file, pending or disabled too.
+    exact_volume_owner=$(conflicts 'system/vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml') || {
+        EXACT_VOLUME_REASON=$exact_volume_owner; return 1; }
+    EXACT_VOLUME_SUPPORTED=1
 }
 calibration_mask() {
     calibration_expanders=$(expander_mask "$1" "$2" "$3") || return 1
@@ -306,6 +425,31 @@ expander_hash_mask() {
         "$ACDB_MASK_6") printf 6;; "$ACDB_MASK_7") printf 7;;
         *) load_factory_dsp_profiles && factory_dsp_hash_mask "$FIRMWARE_PROFILE" "$1";;
     esac
+}
+# A mounted file of this app's own earlier build whose bytes the current build no
+# longer makes (the S mini test build before its Primary filter edits). It counts
+# as ours, so Apply can replace it, but it is never the current file: a restart
+# is always pending while it is mounted.
+acdb_superseded_mask() {
+    load_factory_dsp_profiles && factory_dsp_superseded_mask "$FIRMWARE_PROFILE" "$1"
+}
+# Expected primary policy hash for <precision 0|1> <game path ull|primary>.
+primary_policy_hash() {
+    case "$2" in ull|primary) :;; *) return 1;; esac
+    if [ "$2" = "$FACTORY_GAME_PATH" ]; then
+        case "$1" in 0) printf '%s' "$PRIMARY_ORIGINAL";; 1) printf '%s' "$PRIMARY_PCM24";; *) return 1;; esac
+    else
+        case "$1" in 0) printf '%s' "$PRIMARY_ALT";; 1) printf '%s' "$PRIMARY_PCM24_ALT";; *) return 1;; esac
+    fi
+}
+# "<precision> <game path>" of a known primary policy hash of this profile.
+primary_policy_parts() {
+    for policy_pair in 0:ull 1:ull 0:primary 1:primary; do
+        policy_hash=$(primary_policy_hash "${policy_pair%:*}" "${policy_pair#*:}") || continue
+        [ -n "$1" ] && [ "$policy_hash" = "$1" ] || continue
+        printf '%s %s' "${policy_pair%:*}" "${policy_pair#*:}"; return 0
+    done
+    return 1
 }
 mute_for_gain_return() {
     [ "$1" = 0 ] || return 0
@@ -401,7 +545,7 @@ cleanup() {
                 restore_apply_eq || kv recovery 'Previous EQ settings could not be fully restored; saved recovery files were retained.'
                 if mixer_is_quiet "$(file_sha256 "$MODULE/system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml")"; then
                     rm -f "$MODULE/disable"
-                    write_config "${volume:-0}" "${gate:-0}" "${eq:-aya}" 0 "${precision:-0}" 1 "${expander_ll:-0}" "${expander_ull:-0}" "${expander_media:-0}" "${eq_periodic:-0}" "${volume_mode:-recommended}" "${volume_custom_curve:-}" "${ull_bass_bypass:-0}" "${media_gain_unity:-0}" || :
+                    write_config "${volume:-0}" "${gate:-0}" "${eq:-aya}" 0 "${precision:-0}" 1 "${expander_ll:-0}" "${expander_ull:-0}" "${expander_media:-0}" "${eq_periodic:-0}" "${volume_mode:-recommended}" "${volume_custom_curve:-}" "${ull_bass_bypass:-0}" "${media_gain_unity:-0}" "${exact_volume_music:-0}" "${exact_volume_ull:-0}" "${game_path:-}" || :
                 fi
                 kv recovery 'Media mute could not be verified. The quiet profile was retained to avoid a speaker gain increase; retry Restore before restarting.'
             fi
@@ -421,6 +565,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
 conflicts() {
+    conflict_paths=${1:-system/vendor/etc/audio_policy_volumes.xml system/vendor/etc/default_volume_tables.xml system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb vendor/etc/audio_policy_volumes.xml vendor/etc/default_volume_tables.xml vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb}
     for parent in /data/adb/modules /data/adb/modules_update; do
         [ -d "$parent" ] || continue
         for candidate in "$parent"/*; do
@@ -430,7 +575,7 @@ conflicts() {
                 continue
             fi
             # Pending/disabled overlays also require review; they may still be mounted this boot.
-            for relative in system/vendor/etc/audio_policy_volumes.xml system/vendor/etc/default_volume_tables.xml system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb vendor/etc/audio_policy_volumes.xml vendor/etc/default_volume_tables.xml vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb; do
+            for relative in $conflict_paths; do
                 if [ -e "$candidate/$relative" ] || [ -L "$candidate/$relative" ]; then
                     printf 'Overlapping module: %s' "${candidate##*/}"; return 1
                 fi
@@ -445,13 +590,15 @@ support_check() {
     CUSTOM_VOLUME_MOUNTED=0
     CUSTOM_VOLUME_CSV=
     FIRMWARE=$(getprop ro.build.display.id)
-    select_firmware_profile "$FIRMWARE" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" || SUPPORT_REASON='Unsupported device or firmware; supported profiles are DMG 0708, DMG 0303 and EVO 0708'
+    select_firmware_profile "$FIRMWARE" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" || SUPPORT_REASON='Unsupported device or firmware; supported profiles are DMG 0708, DMG 0303, EVO 0708 and S mini 0123'
     gamewindow_compatible || SUPPORT_REASON='Unknown AYA GameWindow version; EQ repair requires the inspected APK'
     VOLUME_HASH=$(file_sha256 "$VENDOR_VOLUME")
     MIXER_HASH=$(file_sha256 "$VENDOR_MIXER")
     PRIMARY_HASH=$(file_sha256 "$VENDOR_PRIMARY")
     ACDB_HASH=$(file_sha256 "$VENDOR_ACDB")
     TABLE_HASH=$(file_sha256 /vendor/etc/default_volume_tables.xml)
+    RM_HASH=$(file_sha256 "$VENDOR_RM")
+    exact_volume_support || :
     [ "$TABLE_HASH" = "$TABLE_ORIGINAL" ] || SUPPORT_REASON='Unknown default volume table'
     volume_module_policy_valid || SUPPORT_REASON='Unknown or modified app volume policy'
     case "$VOLUME_HASH" in
@@ -464,9 +611,10 @@ support_check() {
         [ "$CUSTOM_VOLUME_MOUNTED" != 1 ] || VOLUME_BUILTIN=1
     fi
     case "$MIXER_HASH" in "$MIXER_ORIGINAL"|"$MIXER_FIXED"|"$MIXER_ORIGINAL_QUIET"|"$MIXER_FIXED_QUIET") ;; *) SUPPORT_REASON='Unknown speaker mixer configuration';; esac
-    case "$PRIMARY_HASH" in "$PRIMARY_ORIGINAL"|"$PRIMARY_PCM24") ;; *) SUPPORT_REASON='Unknown primary audio output policy';; esac
-    expander_hash_mask "$ACDB_HASH" >/dev/null || SUPPORT_REASON='Unknown speaker calibration database'
-    if [ "$VOLUME_HASH" = "$VOLUME_FIXED" ] || [ "$MIXER_HASH" = "$MIXER_FIXED" ] || mixer_is_quiet "$MIXER_HASH" || [ "$PRIMARY_HASH" = "$PRIMARY_PCM24" ] || { [ "$ACDB_HASH" != "$ACDB_ORIGINAL" ] && expander_hash_mask "$ACDB_HASH" >/dev/null; }; then
+    primary_policy_parts "$PRIMARY_HASH" >/dev/null || SUPPORT_REASON='Unknown primary audio output policy'
+    expander_hash_mask "$ACDB_HASH" >/dev/null || acdb_superseded_mask "$ACDB_HASH" >/dev/null ||
+        SUPPORT_REASON='Unknown speaker calibration database'
+    if [ "$VOLUME_HASH" = "$VOLUME_FIXED" ] || [ "$MIXER_HASH" = "$MIXER_FIXED" ] || mixer_is_quiet "$MIXER_HASH" || { [ "$PRIMARY_HASH" != "$PRIMARY_ORIGINAL" ] && primary_policy_parts "$PRIMARY_HASH" >/dev/null; } || { [ "$ACDB_HASH" != "$ACDB_ORIGINAL" ] && expander_hash_mask "$ACDB_HASH" >/dev/null; } || acdb_superseded_mask "$ACDB_HASH" >/dev/null || { [ "$RM_HASH" != "$RM_ORIGINAL" ] && exact_volume_hash_mask "$RM_HASH" >/dev/null; }; then
         is_owned "$MODULE" || SUPPORT_REASON='Patched files are mounted without this app-owned module'
     fi
     CONFLICT=$(conflicts) || SUPPORT_REASON=$CONFLICT
@@ -477,12 +625,14 @@ validate_payload() {
     [ "$(file_sha256 "$PAYLOAD/config/audio_policy_volumes.original.xml")" = "$VOLUME_ORIGINAL" ] &&
     [ "$(file_sha256 "$PAYLOAD/config$VOLUME_PROFILE_SUFFIX/audio_policy_volumes.fixed.xml")" = "$VOLUME_FIXED" ] &&
     [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/default_volume_tables.xml")" = "$TABLE_ORIGINAL" ] &&
-    [ "$(file_sha256 "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.original.xml")" = "$MIXER_ORIGINAL" ] &&
-    [ "$(file_sha256 "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.fixed.xml")" = "$MIXER_FIXED" ] &&
-    [ "$(file_sha256 "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.original_quiet.xml")" = "$MIXER_ORIGINAL_QUIET" ] &&
-    [ "$(file_sha256 "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.fixed_quiet.xml")" = "$MIXER_FIXED_QUIET" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.original.xml")" = "$MIXER_ORIGINAL" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.fixed.xml")" = "$MIXER_FIXED" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.original_quiet.xml")" = "$MIXER_ORIGINAL_QUIET" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.fixed_quiet.xml")" = "$MIXER_FIXED_QUIET" ] &&
     [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/audio_policy_configuration.original.xml")" = "$PRIMARY_ORIGINAL" ] &&
     [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/audio_policy_configuration.pcm8_24.xml")" = "$PRIMARY_PCM24" ] || fail 'Payload configuration validation failed'
+    [ "$(file_sha256 "$PAYLOAD/config$ALT_POLICY_SUFFIX/audio_policy_configuration.original.xml")" = "$PRIMARY_ALT" ] &&
+    [ "$(file_sha256 "$PAYLOAD/config$ALT_POLICY_SUFFIX/audio_policy_configuration.pcm8_24.xml")" = "$PRIMARY_PCM24_ALT" ] || fail 'Payload configuration validation failed'
     load_factory_dsp_profiles || fail 'Factory DSP profile map is missing'
     profile_masks=$(factory_dsp_masks "$FIRMWARE_PROFILE") || fail 'Unknown factory DSP profile'
     for profile_mask in $profile_masks; do
@@ -685,8 +835,17 @@ write_config() {
     case "$config_volume_mode" in recommended|custom) :;; *) return 1;; esac
     config_volume_curve=${12-$(cfg volume_custom_curve)}
     if [ -n "$config_volume_curve" ]; then config_volume_curve=$(normalize_volume_curve "$config_volume_curve") || return 1; fi
-    case "${13:-0}:${14:-0}" in [01]:[01]) :;; *) return 1;; esac
+    case "${13:-0}:${14:-0}:${15:-0}:${16:-0}" in [01]:[01]:[01]:[01]) :;; *) return 1;; esac
+    case "${17:-$FACTORY_GAME_PATH}" in ull|primary) :;; *) return 1;; esac
+    # The exact-volume keys are written only when a switch is on, so a config
+    # without them is byte for byte the one earlier versions wrote.
+    config_exact=
+    if [ "${15:-0}:${16:-0}" != 0:0 ]; then config_exact=$(printf 'exact_volume_music=%s\nexact_volume_ull=%s\n' "${15}" "${16}"); fi
+    # Likewise the game path, only when it is not the firmware's own.
+    if [ "${17:-$FACTORY_GAME_PATH}" != "$FACTORY_GAME_PATH" ]; then config_exact=${config_exact:+$config_exact
+}game_path=${17}; fi
     printf 'volume=%s\ngate=%s\neq=%s\nenabled=%s\nprecision=%s\nquiet=%s\nexpander=%s\nexpander_ll=%s\nexpander_ull=%s\nexpander_media=%s\neq_periodic=%s\npending_boot_id=%s\nvolume_mode=%s\nvolume_custom_curve=%s\null_bass_bypass=%s\nmedia_gain_unity=%s\n' "$1" "$2" "$3" "$4" "${5:-0}" "${6:-0}" "${7:-0}" "${7:-0}" "${8:-0}" "${9:-0}" "${10:-0}" "$(boot_id)" "$config_volume_mode" "$config_volume_curve" "${13:-0}" "${14:-0}" > "$STATE/config.new" &&
+    { [ -z "$config_exact" ] || printf '%s\n' "$config_exact" >> "$STATE/config.new"; } &&
     mv "$STATE/config.new" "$STATE/config"
 }
 
@@ -759,17 +918,31 @@ stage_module() {
         *) fail 'Invalid speaker mixer options';;
     esac
     if [ -n "$mixer_variant" ]; then
-        cp "$PAYLOAD/config/mixer_paths_kalama_qrd_dvt.$mixer_variant.xml" "$STAGING/system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml" || fail 'Cannot stage mixer policy'
+        cp "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.$mixer_variant.xml" "$STAGING/system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml" || fail 'Cannot stage mixer policy'
     fi
-    if [ "${3:-0}" = 1 ]; then
+    staged_game_path=${12:-$FACTORY_GAME_PATH}
+    case "${3:-0}:$staged_game_path" in [01]:ull|[01]:primary) :;; *) fail 'Invalid primary output options';; esac
+    primary_source=
+    if [ "$staged_game_path" != "$FACTORY_GAME_PATH" ]; then
+        primary_policy=original; [ "${3:-0}" = 0 ] || primary_policy=pcm8_24
+        primary_source=config$ALT_POLICY_SUFFIX/audio_policy_configuration.$primary_policy.xml
+    elif [ "${3:-0}" = 1 ]; then primary_source=config$PROFILE_SUFFIX/audio_policy_configuration.pcm8_24.xml; fi
+    if [ -n "$primary_source" ]; then
         mkdir -p "$STAGING/system/vendor/etc/audio/sku_kalama_qssi" || fail 'Cannot create primary policy directory'
-        cp "$PAYLOAD/config$PROFILE_SUFFIX/audio_policy_configuration.pcm8_24.xml" "$STAGING/system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml" || fail 'Cannot stage primary precision policy'
+        cp "$PAYLOAD/$primary_source" "$STAGING/system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml" || fail 'Cannot stage primary precision policy'
+        [ "$(file_sha256 "$STAGING/system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml")" = "$(primary_policy_hash "${3:-0}" "$staged_game_path")" ] || fail 'Staged primary policy validation failed'
     fi
     staged_expander_mask=$(calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}") || fail 'Invalid speaker calibration options'
     if [ "$staged_expander_mask" != 0 ]; then
         mkdir -p "$STAGING/system/vendor/etc/acdbdata/kalama_qrd_dvt" || fail 'Cannot create speaker calibration directory'
         cp "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$staged_expander_mask.acdb" "$STAGING/system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb" || fail 'Cannot stage speaker expander calibration'
         [ "$(file_sha256 "$STAGING/system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb")" = "$(expander_profile_hash "$staged_expander_mask")" ] || fail 'Staged speaker calibration validation failed'
+    fi
+    staged_exact_mask=$(exact_volume_mask "${10:-0}" "${11:-0}") || fail 'Invalid exact volume options'
+    if [ "$staged_exact_mask" != 0 ]; then
+        staged_exact_variant=$(exact_volume_variant "$staged_exact_mask") || fail 'Invalid exact volume options'
+        cp "$PAYLOAD/config/resourcemanager_kalama_qrd.$staged_exact_variant.xml" "$STAGING/system/vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml" || fail 'Cannot stage exact volume configuration'
+        [ "$(file_sha256 "$STAGING/system/vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml")" = "$(exact_volume_hash "$staged_exact_mask")" ] || fail 'Staged exact volume configuration validation failed'
     fi
     printf '%s\n' "$OWNER" > "$STAGING/owner"
     # Enable only after settings and the requested configuration are committed.
@@ -909,6 +1082,9 @@ expander_group_status() {
     desired_bit=$((EXPANDER_DESIRED_MASK & $1))
     if [ "$EXPANDER_MOUNTED_MASK" != "$EXPANDER_DESIRED_MASK" ] && { [ "$mounted_bit" != 0 ] || [ "$desired_bit" != 0 ]; }; then
         printf pending
+    elif [ "${ACDB_SUPERSEDED:-0}" = 1 ] && [ $(($1 & 24)) != 0 ] && [ "$mounted_bit" != 0 ]; then
+        # The earlier build's factory DSP change lacks the current Primary edits.
+        printf pending
     elif [ "$mounted_bit" != 0 ]; then
         if [ "$EXPANDER_DELTA_STATUS" = clear ]; then printf configured; else printf unknown; fi
     else printf original; fi
@@ -924,7 +1100,11 @@ expander_status() {
     EXPANDER_MOUNTED_MASK=unknown
     EXPANDER_DESIRED_MASK=unknown
     if expander_delta_clear; then EXPANDER_DELTA_STATUS=clear; else EXPANDER_DELTA_STATUS=possible_override; fi
-    EXPANDER_MOUNTED_MASK=$(expander_hash_mask "${ACDB_HASH:-}") || { EXPANDER_MOUNTED_MASK=unknown; return; }
+    ACDB_SUPERSEDED=0
+    if ! EXPANDER_MOUNTED_MASK=$(expander_hash_mask "${ACDB_HASH:-}"); then
+        EXPANDER_MOUNTED_MASK=$(acdb_superseded_mask "${ACDB_HASH:-}") || { EXPANDER_MOUNTED_MASK=unknown; return; }
+        ACDB_SUPERSEDED=1
+    fi
     saved_expander_mask=$(calibration_mask "${requested_expander_ll:-${requested_expander:-0}}" "${requested_expander_ull:-0}" "${requested_expander_media:-0}" "${requested_ull_bass_bypass:-0}" "${requested_media_gain_unity:-0}") || return
     [ "${MODULE_STATUS:-absent}" != conflict ] || return
     if [ "$EXPANDER_MOUNTED_MASK" != 0 ]; then is_owned "$MODULE" || return; fi
@@ -938,6 +1118,7 @@ expander_status() {
         fi
     fi
     [ "$EXPANDER_MOUNTED_MASK" = "$EXPANDER_DESIRED_MASK" ] || REBOOT_REQUIRED=1
+    [ "$ACDB_SUPERSEDED" = 0 ] || REBOOT_REQUIRED=1
     EXPANDER_LL_STATUS=$(expander_group_status 1)
     EXPANDER_ULL_STATUS=$(expander_group_status 2)
     EXPANDER_MEDIA_STATUS=$(expander_group_status 4)
@@ -945,6 +1126,40 @@ expander_status() {
     if media_gain_unity_supported; then MEDIA_GAIN_UNITY_STATUS=$(expander_group_status 16)
     else MEDIA_GAIN_UNITY_STATUS=unsupported; fi
     EXPANDER_STATUS=$EXPANDER_LL_STATUS # Legacy UI alias is LL-only.
+}
+
+exact_volume_group_status() {
+    if [ "$EXACT_VOLUME_SUPPORTED" != 1 ]; then printf unsupported; return; fi
+    mounted_bit=$((EXACT_VOLUME_MOUNTED_MASK & $1))
+    desired_bit=$((EXACT_VOLUME_DESIRED_MASK & $1))
+    # Per switch: the other switch changing does not change what this one does after the restart.
+    if [ "$mounted_bit" != "$desired_bit" ]; then
+        printf pending
+    elif [ "$mounted_bit" != 0 ]; then printf configured
+    else printf original; fi
+}
+
+exact_volume_status() {
+    EXACT_VOLUME_MUSIC_STATUS=unknown
+    EXACT_VOLUME_ULL_STATUS=unknown
+    EXACT_VOLUME_DESIRED_MASK=unknown
+    if [ "$EXACT_VOLUME_SUPPORTED" != 1 ]; then
+        EXACT_VOLUME_MUSIC_STATUS=unsupported; EXACT_VOLUME_ULL_STATUS=unsupported; return
+    fi
+    saved_exact_mask=$(exact_volume_mask "$requested_exact_volume_music" "$requested_exact_volume_ull") || return
+    [ "${MODULE_STATUS:-absent}" != conflict ] || return
+    EXACT_VOLUME_DESIRED_MASK=0
+    if [ "${enabled:-0}" = 1 ]; then
+        if [ "${MODULE_STATUS:-absent}" = enabled ] && is_owned "$MODULE"; then
+            EXACT_VOLUME_DESIRED_MASK=$saved_exact_mask
+        elif [ "${MODULE_STATUS:-absent}" != disabled ] && [ "$saved_exact_mask" != 0 ]; then
+            EXACT_VOLUME_DESIRED_MASK=unknown
+            return
+        fi
+    fi
+    [ "$EXACT_VOLUME_MOUNTED_MASK" = "$EXACT_VOLUME_DESIRED_MASK" ] || REBOOT_REQUIRED=1
+    EXACT_VOLUME_MUSIC_STATUS=$(exact_volume_group_status 1)
+    EXACT_VOLUME_ULL_STATUS=$(exact_volume_group_status 2)
 }
 
 report() {
@@ -981,6 +1196,9 @@ report() {
     requested_expander_media=$(expander_choice media)
     requested_ull_bass_bypass=$(factory_dsp_choice ull_bass_bypass)
     requested_media_gain_unity=$(factory_dsp_choice media_gain_unity)
+    requested_exact_volume_music=$(exact_volume_choice exact_volume_music)
+    requested_exact_volume_ull=$(exact_volume_choice exact_volume_ull)
+    requested_game_path=$(cfg game_path); requested_game_path=${requested_game_path:-$FACTORY_GAME_PATH}
     requested_expander=$requested_expander_ll
     enabled=$(cfg enabled)
     REBOOT_REQUIRED=0
@@ -990,16 +1208,27 @@ report() {
     [ "${CUSTOM_VOLUME_MOUNTED:-0}" != 1 ] || VOLUME_STATUS=custom_configured
     if [ "$VOLUME_BUILTIN" = 1 ] && [ "${CUSTOM_VOLUME_MOUNTED:-0}" != 1 ]; then VOLUME_STATUS=firmware_fixed; fi
     PRECISION_STATUS=unknown
-    case "$PRIMARY_HASH" in "$PRIMARY_ORIGINAL") PRECISION_STATUS=original;; "$PRIMARY_PCM24") PRECISION_STATUS=configured;; esac
+    GAME_PATH_STATUS=unknown
+    mounted_precision=unknown; mounted_game_path=unknown
+    if mounted_policy=$(primary_policy_parts "$PRIMARY_HASH"); then
+        mounted_precision=${mounted_policy% *}; mounted_game_path=${mounted_policy#* }
+        if [ "$mounted_precision" = 1 ]; then PRECISION_STATUS=configured; else PRECISION_STATUS=original; fi
+        if [ "$mounted_game_path" = "$FACTORY_GAME_PATH" ]; then GAME_PATH_STATUS=original; else GAME_PATH_STATUS=configured; fi
+    fi
     if [ "$enabled" = 1 ]; then
         if [ "$VOLUME_HASH" != "$VOLUME_DESIRED_HASH" ]; then VOLUME_STATUS=pending; REBOOT_REQUIRED=1; fi
         requested_mixer=$(mixer_profile_hash "${requested_gate:-0}" "$requested_quiet")
         [ "$MIXER_HASH" = "$requested_mixer" ] || REBOOT_REQUIRED=1
-        if [ "$requested_precision" = 1 ] && [ "$PRIMARY_HASH" != "$PRIMARY_PCM24" ]; then PRECISION_STATUS=pending; REBOOT_REQUIRED=1; fi
-        if [ "$requested_precision" = 0 ] && [ "$PRIMARY_HASH" != "$PRIMARY_ORIGINAL" ]; then PRECISION_STATUS=pending; REBOOT_REQUIRED=1; fi
+        desired_primary=$(primary_policy_hash "$requested_precision" "$requested_game_path") || desired_primary=
+        if [ "$PRIMARY_HASH" != "$desired_primary" ]; then
+            REBOOT_REQUIRED=1
+            [ "$requested_precision" = "$mounted_precision" ] || PRECISION_STATUS=pending
+            [ "$requested_game_path" = "$mounted_game_path" ] || GAME_PATH_STATUS=pending
+        fi
     elif [ "$enabled" = 0 ]; then
         if [ "$VOLUME_HASH" != "$VOLUME_ORIGINAL" ] || [ "$MIXER_HASH" != "$MIXER_ORIGINAL" ] || [ "$PRIMARY_HASH" != "$PRIMARY_ORIGINAL" ]; then REBOOT_REQUIRED=1; fi
-        [ "$PRIMARY_HASH" = "$PRIMARY_ORIGINAL" ] || PRECISION_STATUS=pending
+        [ "$mounted_precision" = 0 ] || PRECISION_STATUS=pending
+        [ "$mounted_game_path" = "$FACTORY_GAME_PATH" ] || GAME_PATH_STATUS=pending
     fi
     if [ "${DO_PROBE:-0}" = 1 ] && [ -f "$PAYLOAD/probe.dex" ]; then
         probe_result=$(CLASSPATH="$PAYLOAD/probe.dex" app_process /system/bin AudioProbe inspect 2>/dev/null)
@@ -1019,6 +1248,7 @@ report() {
     gate_status
     quiet_status
     expander_status
+    exact_volume_status
     # One snapshot serves both observations; it creates neither audio nor effects.
     FLINGER_SNAPSHOT=$(dumpsys media.audio_flinger 2>/dev/null) || FLINGER_SNAPSHOT=
     FLINGER_SNAPSHOT_READY=1
@@ -1036,6 +1266,8 @@ report() {
     if [ "${requested_volume:-0}" = 1 ] || [ "$VOLUME_BUILTIN" = 1 ]; then kv volume_expected_curve "$VOLUME_EXPECTED"; fi
     kv module "$MODULE_STATUS"; kv volume_state "$VOLUME_STATUS"; kv gate_state "$GATE_STATUS"
     kv precision_state "$PRECISION_STATUS"; kv precision_requested "$requested_precision"
+    kv game_path_factory "$FACTORY_GAME_PATH"; kv game_path_state "$GAME_PATH_STATUS"; kv game_path_requested "$requested_game_path"
+    [ "$mounted_game_path" = unknown ] || kv game_path_mounted "$mounted_game_path"
     kv quiet_state "$QUIET_STATUS"; kv quiet_requested "$requested_quiet"
     kv expander_state "$EXPANDER_STATUS"; kv expander_requested "$requested_expander"
     kv expander_ll_state "$EXPANDER_LL_STATUS"; kv expander_ll_requested "$requested_expander_ll"
@@ -1045,6 +1277,11 @@ report() {
     kv media_gain_unity_state "$MEDIA_GAIN_UNITY_STATUS"; kv media_gain_unity_requested "$requested_media_gain_unity"
     if media_gain_unity_supported; then kv media_gain_unity_supported 1; else kv media_gain_unity_supported 0; fi
     kv expander_mounted_mask "$EXPANDER_MOUNTED_MASK"; kv expander_desired_mask "$EXPANDER_DESIRED_MASK"
+    kv acdb_superseded "${ACDB_SUPERSEDED:-0}"
+    kv exact_volume_supported "$EXACT_VOLUME_SUPPORTED"; [ -z "$EXACT_VOLUME_REASON" ] || kv exact_volume_reason "$EXACT_VOLUME_REASON"
+    kv exact_volume_music_state "$EXACT_VOLUME_MUSIC_STATUS"; kv exact_volume_music_requested "$requested_exact_volume_music"
+    kv exact_volume_ull_state "$EXACT_VOLUME_ULL_STATUS"; kv exact_volume_ull_requested "$requested_exact_volume_ull"
+    kv exact_volume_mounted_mask "$EXACT_VOLUME_MOUNTED_MASK"; kv exact_volume_desired_mask "$EXACT_VOLUME_DESIRED_MASK"
     kv expander_delta_state "$EXPANDER_DELTA_STATUS"
     kv quiet_raw_left "${QUIET_RAW_LEFT:-unknown}"; kv quiet_raw_right "${QUIET_RAW_RIGHT:-unknown}"
     kv eq_state "$EQ_STATUS"; kv eq_mode "$EQ_MODE"; kv reboot_required "$REBOOT_REQUIRED"
@@ -1140,7 +1377,7 @@ case "$command" in
         fi
         DO_PROBE=1; report; kv success 1;;
     apply)
-        [ "$#" = 4 ] || [ "$#" = 5 ] || [ "$#" = 6 ] || [ "$#" = 7 ] || [ "$#" = 9 ] || [ "$#" = 10 ] || [ "$#" = 11 ] || [ "$#" = 12 ] || [ "$#" = 14 ] || fail 'Usage: apply <volume 0|1> <gate 0|1> <aya|off> [precision 0|1 [quiet 0|1 [ll 0|1]]] or apply <volume> <gate> <aya|off> <precision> <quiet> <ll> <ull> <media> [eq_periodic 0|1 [recommended|custom [15 comma-separated dB levels [ull_bass_bypass 0|1 media_gain_unity 0|1]]]]'
+        [ "$#" = 4 ] || [ "$#" = 5 ] || [ "$#" = 6 ] || [ "$#" = 7 ] || [ "$#" = 9 ] || [ "$#" = 10 ] || [ "$#" = 11 ] || [ "$#" = 12 ] || [ "$#" = 14 ] || [ "$#" = 16 ] || [ "$#" = 17 ] || fail 'Usage: apply <volume 0|1> <gate 0|1> <aya|off> [precision 0|1 [quiet 0|1 [ll 0|1]]] or apply <volume> <gate> <aya|off> <precision> <quiet> <ll> <ull> <media> [eq_periodic 0|1 [recommended|custom [15 comma-separated dB levels [ull_bass_bypass 0|1 media_gain_unity 0|1 [exact_volume_music 0|1 exact_volume_ull 0|1 [game_path ull|primary]]]]]]'
         volume=$2; gate=$3; eq=$4
         case "$volume:$gate:$eq" in [01]:[01]:aya|[01]:[01]:off) ;; [01]:[01]:repair) eq=aya;; *) fail 'Invalid option';; esac
         is_root || fail 'Root permission is required'
@@ -1165,8 +1402,16 @@ case "$command" in
         else expander_ull=$(expander_choice ull); expander_media=$(expander_choice media); fi
         if [ "$#" -ge 10 ]; then eq_periodic=${10}; else eq_periodic=$(cfg eq_periodic); eq_periodic=${eq_periodic:-0}; fi
         case "$eq_periodic" in 0|1) ;; *) fail 'Invalid periodic EQ option';; esac
-        if [ "$#" = 14 ]; then ull_bass_bypass=${13}; media_gain_unity=${14}
+        if [ "$#" -ge 14 ]; then ull_bass_bypass=${13}; media_gain_unity=${14}
         else ull_bass_bypass=$(factory_dsp_choice ull_bass_bypass); media_gain_unity=$(factory_dsp_choice media_gain_unity); fi
+        if [ "$#" -ge 16 ]; then exact_volume_music=${15}; exact_volume_ull=${16}
+        else exact_volume_music=$(exact_volume_choice exact_volume_music); exact_volume_ull=$(exact_volume_choice exact_volume_ull); fi
+        exact_selected_mask=$(exact_volume_mask "$exact_volume_music" "$exact_volume_ull") || fail 'Invalid exact volume option'
+        if [ "$#" = 17 ]; then game_path=${17}; else game_path=$(cfg game_path); game_path=${game_path:-$FACTORY_GAME_PATH}; fi
+        case "$game_path" in ull|primary) ;; *) fail 'Invalid game audio path option';; esac
+        if [ "$exact_selected_mask" != 0 ] && [ "$EXACT_VOLUME_SUPPORTED" != 1 ]; then
+            fail "Exact volume is not available: ${EXACT_VOLUME_REASON:-unknown audio resource manager configuration}"
+        fi
         expander_selected_mask=$(calibration_mask "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity") || fail 'Invalid speaker calibration option; Media volume reduction removal requires Pocket EVO'
         if [ "$expander_selected_mask" != 0 ]; then
             expander_delta_clear || fail 'Saved audio calibration overrides are present or unreadable; speaker calibration changes require review'
@@ -1176,11 +1421,11 @@ case "$command" in
         stop_daemon
         begin_apply_transaction
         snapshot_apply_eq || fail 'Cannot preserve the current EQ settings'
-        stage_module "$volume" "$gate" "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity"
-        write_config "$volume" "$gate" "$eq" 0 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" || fail 'Cannot record the staged options'
+        stage_module "$volume" "$gate" "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path"
+        write_config "$volume" "$gate" "$eq" 0 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path" || fail 'Cannot record the staged options'
         touch "$ROLLBACK/eq.mutated" || fail 'Cannot record the EQ rollback state'
         enforce_eq "$eq" || fail 'Immediate EQ setting update failed. Restore is available.'
-        write_config "$volume" "$gate" "$eq" 1 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" || fail 'Cannot commit the requested options'
+        write_config "$volume" "$gate" "$eq" 1 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path" || fail 'Cannot commit the requested options'
         rm -f "$MODULE/disable" || fail 'Cannot enable the prepared module'
         APPLY_PENDING=0
         is_owned "$ROLLBACK" && rm -rf "$ROLLBACK"

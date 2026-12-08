@@ -24,6 +24,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [],
       "appended_pool_bytes": 0,
       "audit": {
@@ -46,6 +48,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [],
       "appended_pool_bytes": 0,
       "audit": {
@@ -68,6 +72,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [],
       "appended_pool_bytes": 0,
       "audit": {
@@ -90,6 +96,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [],
       "appended_pool_bytes": 0,
       "audit": {
@@ -112,6 +120,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [],
       "appended_pool_bytes": 0,
       "audit": {
@@ -134,6 +144,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [],
       "appended_pool_bytes": 0,
       "audit": {
@@ -156,6 +168,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [],
       "appended_pool_bytes": 0,
       "audit": {
@@ -178,6 +192,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [],
       "appended_pool_bytes": 0,
       "audit": {
@@ -200,6 +216,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb000004c",
@@ -253,6 +271,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb000004c",
@@ -306,6 +326,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb000004c",
@@ -359,6 +381,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb000004c",
@@ -412,6 +436,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb000004c",
@@ -465,6 +491,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb000004c",
@@ -518,6 +546,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb000004c",
@@ -571,6 +601,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": false,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb000004c",
@@ -624,6 +656,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -700,6 +734,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -776,6 +812,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -852,6 +890,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -928,6 +968,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1004,6 +1046,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1080,6 +1124,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1156,6 +1202,8 @@
       "ull_bass_bypass": false,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1232,6 +1280,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1338,6 +1388,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1444,6 +1496,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1550,6 +1604,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1656,6 +1712,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1762,6 +1820,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1868,6 +1928,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -1974,6 +2036,8 @@
       "ull_bass_bypass": true,
       "media_gain_unity": true,
       "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
       "factory_changes": [
         {
           "subgraph": "0xb0000008",
@@ -2071,5 +2135,5 @@
       }
     }
   },
-  "limits": "Exact firmware calibrations. Boot/restart required; file hashes identify loaded calibration, not live DSP readback. DMG ULL bypass, EVO Media gain unity and DMG Media gain and pregain unity require listening verification."
+  "limits": "Exact firmware calibrations. Boot/restart required; file hashes identify loaded calibration, not live DSP readback. DMG ULL bypass, EVO Media gain unity, DMG Media gain and pregain unity and S mini Media gain unity, Primary bass cut bypass and Primary pregain unity require listening verification."
 }

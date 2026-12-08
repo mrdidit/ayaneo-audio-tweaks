@@ -1,6 +1,7 @@
-/* Experimental root-only speaker EQ for EVO 0708 and DMG 0708/0303. No route ownership or playback API.
+/* Experimental root-only speaker EQ for EVO 0708, DMG 0708/0303 and S mini 0123. No route ownership or playback API.
  * Only recognized active stereo speaker graphs on the 48 kHz speaker device
- * (48 or 44.1 kHz PCM or music-codec streams; see eq_discovery.h), exact
+ * (48 or 44.1 kHz PCM or music-codec streams, plus hi-res and mono on direct
+ * PCM and compressed offload; see eq_discovery.h), exact
  * library/profile hashes, and exact factory or locally journaled generated
  * states authorize mutations. Filters are designed for the 48 kHz device rate.
  * Every GET/SET compares current metadata before/after; this API has no atomic CAS.
@@ -9,10 +10,10 @@
 static const char *eq_error="none";
 static u32 active_count,changed_count,unknown_count,modified_count,pilot_active,failed_count,paths_mask,restore_pending_count;
 static int support_guard(void){
- int fw0708=property_is("ro.build.display.id","01.00_20250708_private_user"),fw0303=property_is("ro.build.display.id","01.00_20260303_private_user");
- if(getuid()!=0 || (!fw0708 && !fw0303))return 0;
- /* The libraries below are the same files on DMG 0303 as on 0708; EVO has 0708 only. */
- u32 candidate=property_is("ro.product.model","Pocket EVO") && property_is("ro.product.device.type","AR07")?(fw0708?EQ_DEVICE_EVO0708:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket DMG") && property_is("ro.product.device.type","AR02")?(fw0708?EQ_DEVICE_DMG0708:EQ_DEVICE_DMG0303):EQ_DEVICE_UNSELECTED;
+ int fw0708=property_is("ro.build.display.id","01.00_20250708_private_user"),fw0303=property_is("ro.build.display.id","01.00_20260303_private_user"),fwsmini=property_is("ro.build.display.id","01.00_20260123_private_user");
+ if(getuid()!=0 || (!fw0708 && !fw0303 && !fwsmini))return 0;
+ /* The libraries below are the same files on DMG 0303 and S mini 0123 as on 0708; EVO has 0708 only. */
+ u32 candidate=property_is("ro.product.model","Pocket EVO") && property_is("ro.product.device.type","AR07")?(fw0708?EQ_DEVICE_EVO0708:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket DMG") && property_is("ro.product.device.type","AR02")?(fw0708?EQ_DEVICE_DMG0708:fw0303?EQ_DEVICE_DMG0303:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket S mini") && property_is("ro.product.device.type","AR16") && fwsmini?EQ_DEVICE_SMINI0123:EQ_DEVICE_UNSELECTED;
  if(!select_eq_device(candidate))return 0;
  static const char *commands[]={"/system/bin/sha256sum /vendor/lib64/libagmclient.so","/system/bin/sha256sum /vendor/lib64/libagm.so","/system/bin/sha256sum /vendor/lib64/libar-gsl.so","/system/bin/sha256sum /vendor/lib64/vendor.qti.hardware.AGMIPC@1.0-impl.so"};
  static const char *hashes[]={"211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb","e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374","04ff78634b6c8b20a1284265638d046a03935fb7e63fa882370634f7ce686611","00fd59b33a3027e6be2752df3cab4acea3d3df112e5e0dfed4e618cacdf88cba"};char actual[65];
@@ -23,8 +24,8 @@ static int spec_equal(const struct eq_spec *a,const struct eq_spec *b){return !m
 /* Metadata-only monitoring deliberately has no journal/DSP API dependency.
  * A supported route means it passed the current format/topology gates, never
  * that EQ is enabled or its coefficients have been read back. */
-static void print_monitor_route(u32 index,u32 session,const char *path,u32 reasons,const u32 *source,const u32 *device){
- printf("route_%u_session=%u\nroute_%u_path=%s\nroute_%u_supported=%u\nroute_%u_reason_flags=%u\n",index,session,index,path,index,reasons?0:1,index,reasons);
+static void print_monitor_route(u32 index,u32 session,const char *path,u32 stream,u32 reasons,const u32 *source,const u32 *device){
+ printf("route_%u_session=%u\nroute_%u_path=%s\nroute_%u_stream=%s\nroute_%u_supported=%u\nroute_%u_reason_flags=%u\n",index,session,index,path,index,stream_name(stream),index,reasons?0:1,index,reasons);
  static const char *names[]={"rate","channels","format","data_format"};
  for(u32 i=0;i<4;i++)printf("route_%u_source_%s=%u\nroute_%u_device_%s=%u\n",index,names[i],source[i],index,names[i],device[i]);
 }
@@ -34,8 +35,8 @@ static int monitor_routes(void){
  printf("eq_supported=1\neq_device_profile=%s\n",eq_device_name());
  struct eq_snapshot snapshot;if(!discover(&snapshot)){printf("eq_status=waiting_for_stable_route\nerror=%s\nsuccess=0\n",eq_discovery_error);return 5;}
  printf("eq_route_count=%u\neq_active_count=%u\neq_unknown_count=%u\n",snapshot.count+snapshot.unknown_speakers,snapshot.count,snapshot.unknown_speakers);
- for(u32 i=0;i<snapshot.count;i++){const struct eq_route *r=&snapshot.routes[i];print_monitor_route(i,r->session_id,eq_profile(r->profile)->name,0,r->media,r->device_media);}
- for(u32 i=0;i<snapshot.unknown_speakers;i++){const struct eq_rejected_route *r=&snapshot.rejected[i];const struct dmg_eq_profile *p=r->profile_known?eq_profile(r->profile):0;print_monitor_route(snapshot.count+i,r->session_id,p?p->name:"unknown",r->reasons,r->media,r->device_media);}
+ for(u32 i=0;i<snapshot.count;i++){const struct eq_route *r=&snapshot.routes[i];print_monitor_route(i,r->session_id,eq_profile(r->profile)->name,stream_key(&r->sgkv),0,r->media,r->device_media);}
+ for(u32 i=0;i<snapshot.unknown_speakers;i++){const struct eq_rejected_route *r=&snapshot.rejected[i];const struct dmg_eq_profile *p=r->profile_known?eq_profile(r->profile):0;print_monitor_route(snapshot.count+i,r->session_id,p?p->name:"unknown",r->stream,r->reasons,r->media,r->device_media);}
  const char *status=snapshot.unknown_speakers?(snapshot.count?"mixed_routes":"unsupported_active_route"):(snapshot.count?"routes_supported":"idle");
  printf("eq_status=%s\nerror=none\nsuccess=1\n",status);fflush(0);return 0;
 }

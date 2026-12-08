@@ -118,7 +118,9 @@ printf '%s %s %s\\n' "$FIRMWARE_PROFILE" "$FIRMWARE_TESTING" "$VOLUME_BUILTIN"
                 self.assertNotEqual(result.returncode, 0, (profile, mask))
             foreign_hash = digest(config_dir(foreign) / 'audio_policy_configuration.pcm8_24.xml')
             result = self.run_backend(self.support_mocks(profile, overrides={'primary': foreign_hash}) + '\nsupport_check\n')
-            self.assertNotEqual(result.returncode, 0, profile)
+            # The two policies differ only in the low latency speaker route: each is the other's
+            # game path variant, accepted only from the app's module.
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             shutil.rmtree(self.directory / 'module')
 
     def test_only_exact_firmware_ids_are_accepted(self):

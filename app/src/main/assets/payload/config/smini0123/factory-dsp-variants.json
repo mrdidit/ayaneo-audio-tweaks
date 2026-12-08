@@ -1,0 +1,2139 @@
+{
+  "schema_version": 1,
+  "profile": "smini0123",
+  "source_sha256": "d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c",
+  "mask_bits": {
+    "expander_ll": 1,
+    "expander_ull": 2,
+    "expander_media": 4,
+    "ull_bass_bypass": 8,
+    "media_gain_unity": 16
+  },
+  "factory_options_default": {
+    "ull_bass_bypass": false,
+    "media_gain_unity": false
+  },
+  "variants": {
+    "0": {
+      "asset": null,
+      "mask": 0,
+      "sha256": "d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c",
+      "size": 2666322,
+      "expander_mask": 0,
+      "expander_base_sha256": "d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c",
+      "ull_bass_bypass": false,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
+      "factory_changes": [],
+      "appended_pool_bytes": 0,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "1": {
+      "asset": "QRD_DVT_acdb_cal.expander_1.acdb",
+      "mask": 1,
+      "sha256": "5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2",
+      "size": 2666454,
+      "expander_mask": 1,
+      "expander_base_sha256": "5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2",
+      "ull_bass_bypass": false,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
+      "factory_changes": [],
+      "appended_pool_bytes": 0,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "2": {
+      "asset": "QRD_DVT_acdb_cal.expander_2.acdb",
+      "mask": 2,
+      "sha256": "b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9",
+      "size": 2666322,
+      "expander_mask": 2,
+      "expander_base_sha256": "b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9",
+      "ull_bass_bypass": false,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
+      "factory_changes": [],
+      "appended_pool_bytes": 0,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "3": {
+      "asset": "QRD_DVT_acdb_cal.expander_3.acdb",
+      "mask": 3,
+      "sha256": "b53420b133d7907680cf543fdaec9880e83bec8ea88c00442230f304fa8c7fff",
+      "size": 2666454,
+      "expander_mask": 3,
+      "expander_base_sha256": "b53420b133d7907680cf543fdaec9880e83bec8ea88c00442230f304fa8c7fff",
+      "ull_bass_bypass": false,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
+      "factory_changes": [],
+      "appended_pool_bytes": 0,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "4": {
+      "asset": "QRD_DVT_acdb_cal.expander_4.acdb",
+      "mask": 4,
+      "sha256": "bba9ce6f46326758293b33aae3a86d5b84b514f174f511b31aa527a4fb6d98a7",
+      "size": 2666454,
+      "expander_mask": 4,
+      "expander_base_sha256": "bba9ce6f46326758293b33aae3a86d5b84b514f174f511b31aa527a4fb6d98a7",
+      "ull_bass_bypass": false,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
+      "factory_changes": [],
+      "appended_pool_bytes": 0,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "5": {
+      "asset": "QRD_DVT_acdb_cal.expander_5.acdb",
+      "mask": 5,
+      "sha256": "96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456",
+      "size": 2666454,
+      "expander_mask": 5,
+      "expander_base_sha256": "96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456",
+      "ull_bass_bypass": false,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
+      "factory_changes": [],
+      "appended_pool_bytes": 0,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "6": {
+      "asset": "QRD_DVT_acdb_cal.expander_6.acdb",
+      "mask": 6,
+      "sha256": "3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842",
+      "size": 2666454,
+      "expander_mask": 6,
+      "expander_base_sha256": "3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842",
+      "ull_bass_bypass": false,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
+      "factory_changes": [],
+      "appended_pool_bytes": 0,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "7": {
+      "asset": "QRD_DVT_acdb_cal.expander_7.acdb",
+      "mask": 7,
+      "sha256": "d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4",
+      "size": 2666454,
+      "expander_mask": 7,
+      "expander_base_sha256": "d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4",
+      "ull_bass_bypass": false,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": false,
+      "factory_changes": [],
+      "appended_pool_bytes": 0,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "8": {
+      "asset": "QRD_DVT_acdb_cal.expander_8.acdb",
+      "mask": 8,
+      "sha256": "2b71382697bc64eb326f260ca80e6e8a452d51dc509a761612f5d5124ddad0b7",
+      "size": 2666446,
+      "expander_mask": 0,
+      "expander_base_sha256": "d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c",
+      "ull_bass_bypass": true,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": false,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x227950",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x22797c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x22797c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 124,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "9": {
+      "asset": "QRD_DVT_acdb_cal.expander_9.acdb",
+      "mask": 9,
+      "sha256": "f70e0823d1db6a01683c650b9c1853c80feb0ddd54f6bbc8d1071d28580cfafa",
+      "size": 2666578,
+      "expander_mask": 1,
+      "expander_base_sha256": "5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2",
+      "ull_bass_bypass": true,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": false,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 124,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "10": {
+      "asset": "QRD_DVT_acdb_cal.expander_10.acdb",
+      "mask": 10,
+      "sha256": "9004f97b96bb6f3babded38865f2f75d2c8e7c248a5a76f185fc4b2e4a87b60c",
+      "size": 2666446,
+      "expander_mask": 2,
+      "expander_base_sha256": "b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9",
+      "ull_bass_bypass": true,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": false,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x227950",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x22797c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x22797c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 124,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "11": {
+      "asset": "QRD_DVT_acdb_cal.expander_11.acdb",
+      "mask": 11,
+      "sha256": "4efedc04e37e92130d2aef7d8d9aaa212309e3ec82a2f36a9322a9c5250af2c9",
+      "size": 2666578,
+      "expander_mask": 3,
+      "expander_base_sha256": "b53420b133d7907680cf543fdaec9880e83bec8ea88c00442230f304fa8c7fff",
+      "ull_bass_bypass": true,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": false,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 124,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "12": {
+      "asset": "QRD_DVT_acdb_cal.expander_12.acdb",
+      "mask": 12,
+      "sha256": "9d511997f37257b27714d1cd50ae8c193e2bef54596f77c5d744f32e60873fcc",
+      "size": 2666578,
+      "expander_mask": 4,
+      "expander_base_sha256": "bba9ce6f46326758293b33aae3a86d5b84b514f174f511b31aa527a4fb6d98a7",
+      "ull_bass_bypass": true,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": false,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 124,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "13": {
+      "asset": "QRD_DVT_acdb_cal.expander_13.acdb",
+      "mask": 13,
+      "sha256": "8f39f7324287bf4a380cfac769deba19e61004c0e3b6af41915c65f73ee3b2ab",
+      "size": 2666578,
+      "expander_mask": 5,
+      "expander_base_sha256": "96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456",
+      "ull_bass_bypass": true,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": false,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 124,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "14": {
+      "asset": "QRD_DVT_acdb_cal.expander_14.acdb",
+      "mask": 14,
+      "sha256": "12e7cdcb90d6b1285534b2fcc072a554d54d8ce4cf6cac0957058ec56b839098",
+      "size": 2666578,
+      "expander_mask": 6,
+      "expander_base_sha256": "3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842",
+      "ull_bass_bypass": true,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": false,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 124,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "15": {
+      "asset": "QRD_DVT_acdb_cal.expander_15.acdb",
+      "mask": 15,
+      "sha256": "56ba9587b9efda2a88c474b262ff231cefc7e16105331b8cd11d1dca679ad6d2",
+      "size": 2666578,
+      "expander_mask": 7,
+      "expander_base_sha256": "d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4",
+      "ull_bass_bypass": true,
+      "media_gain_unity": false,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": false,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a00",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 124,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "16": {
+      "asset": "QRD_DVT_acdb_cal.expander_16.acdb",
+      "mask": 16,
+      "sha256": "d971973b054742e956be3ea3fb91f82c7a9f14c19e230cc85505a5442ef9a10d",
+      "size": 2666350,
+      "expander_mask": 0,
+      "expander_base_sha256": "d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c",
+      "ull_bass_bypass": false,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x227950",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cb8a",
+            "0x25cbd2",
+            "0x25d92e",
+            "0x25fab2",
+            "0x270cb2",
+            "0x272c72",
+            "0x27520e",
+            "0x2764a6",
+            "0x27bd7a",
+            "0x27bdc2"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x227958",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 28,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "17": {
+      "asset": "QRD_DVT_acdb_cal.expander_17.acdb",
+      "mask": 17,
+      "sha256": "48ea6fb095dc8ca114006e9e750bcc5e8a59968973a922f80c29229772ceb84c",
+      "size": 2666482,
+      "expander_mask": 1,
+      "expander_base_sha256": "5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2",
+      "ull_bass_bypass": false,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 28,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "18": {
+      "asset": "QRD_DVT_acdb_cal.expander_18.acdb",
+      "mask": 18,
+      "sha256": "f51fbc07c72cea54a2469da5cd81aaa17c2e50a1be45f72b143a06234f08fa1d",
+      "size": 2666350,
+      "expander_mask": 2,
+      "expander_base_sha256": "b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9",
+      "ull_bass_bypass": false,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x227950",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cb8a",
+            "0x25cbd2",
+            "0x25d92e",
+            "0x25fab2",
+            "0x270cb2",
+            "0x272c72",
+            "0x27520e",
+            "0x2764a6",
+            "0x27bd7a",
+            "0x27bdc2"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x227958",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 28,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "19": {
+      "asset": "QRD_DVT_acdb_cal.expander_19.acdb",
+      "mask": 19,
+      "sha256": "f977168eb30ed5b3452c6124c34b0993e7c6a61e2a853ba4db423fac12e4b662",
+      "size": 2666482,
+      "expander_mask": 3,
+      "expander_base_sha256": "b53420b133d7907680cf543fdaec9880e83bec8ea88c00442230f304fa8c7fff",
+      "ull_bass_bypass": false,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 28,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "20": {
+      "asset": "QRD_DVT_acdb_cal.expander_20.acdb",
+      "mask": 20,
+      "sha256": "b07df9d28976f8d7904a2223a2626b0ef24ce59f969d3e0bada028d6f645dde3",
+      "size": 2666482,
+      "expander_mask": 4,
+      "expander_base_sha256": "bba9ce6f46326758293b33aae3a86d5b84b514f174f511b31aa527a4fb6d98a7",
+      "ull_bass_bypass": false,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 28,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "21": {
+      "asset": "QRD_DVT_acdb_cal.expander_21.acdb",
+      "mask": 21,
+      "sha256": "8adeee65750f58e5498fbb859d582572c6a6e408ac656666d50fec16728609c2",
+      "size": 2666482,
+      "expander_mask": 5,
+      "expander_base_sha256": "96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456",
+      "ull_bass_bypass": false,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 28,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "22": {
+      "asset": "QRD_DVT_acdb_cal.expander_22.acdb",
+      "mask": 22,
+      "sha256": "767e8d014ab04bb15cab6881ecd2fe260949715b8e2b74e2a104f948009e7283",
+      "size": 2666482,
+      "expander_mask": 6,
+      "expander_base_sha256": "3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842",
+      "ull_bass_bypass": false,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 28,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "23": {
+      "asset": "QRD_DVT_acdb_cal.expander_23.acdb",
+      "mask": 23,
+      "sha256": "58192aa64190da41f4d679241ce6a92e3e74f6231cf251d0c40649199669529f",
+      "size": 2666482,
+      "expander_mask": 7,
+      "expander_base_sha256": "d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4",
+      "ull_bass_bypass": false,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": false,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 28,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "24": {
+      "asset": "QRD_DVT_acdb_cal.expander_24.acdb",
+      "mask": 24,
+      "sha256": "09a2ed188e6b7350da7acf6926cc4bf2b232e965bff2493805b8a14ac0bb0c01",
+      "size": 2666474,
+      "expander_mask": 0,
+      "expander_base_sha256": "d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c",
+      "ull_bass_bypass": true,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x227950",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cb8a",
+            "0x25cbd2",
+            "0x25d92e",
+            "0x25fab2",
+            "0x270cb2",
+            "0x272c72",
+            "0x27520e",
+            "0x2764a6",
+            "0x27bd7a",
+            "0x27bdc2"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x227958",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x22796c",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227998",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227998",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 152,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "25": {
+      "asset": "QRD_DVT_acdb_cal.expander_25.acdb",
+      "mask": 25,
+      "sha256": "3320301f531c41ff15937629282425ca36eb51ec7e6ab4bfd7a285d773ffad42",
+      "size": 2666606,
+      "expander_mask": 1,
+      "expander_base_sha256": "5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2",
+      "ull_bass_bypass": true,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279f0",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 152,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "26": {
+      "asset": "QRD_DVT_acdb_cal.expander_26.acdb",
+      "mask": 26,
+      "sha256": "fb81d1662b572818c5ab09e341639cafa4985c3eff24556776a2e3350d2bf295",
+      "size": 2666474,
+      "expander_mask": 2,
+      "expander_base_sha256": "b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9",
+      "ull_bass_bypass": true,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x227950",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cb8a",
+            "0x25cbd2",
+            "0x25d92e",
+            "0x25fab2",
+            "0x270cb2",
+            "0x272c72",
+            "0x27520e",
+            "0x2764a6",
+            "0x27bd7a",
+            "0x27bdc2"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x227958",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x22796c",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227998",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227998",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 152,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "27": {
+      "asset": "QRD_DVT_acdb_cal.expander_27.acdb",
+      "mask": 27,
+      "sha256": "77e464c7f1bd1e139abb49ba970a8f2bd595aad17ec3a574cf42fdf603f7fe8e",
+      "size": 2666606,
+      "expander_mask": 3,
+      "expander_base_sha256": "b53420b133d7907680cf543fdaec9880e83bec8ea88c00442230f304fa8c7fff",
+      "ull_bass_bypass": true,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279f0",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 152,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "28": {
+      "asset": "QRD_DVT_acdb_cal.expander_28.acdb",
+      "mask": 28,
+      "sha256": "2a60200d2e39d677a6ea5cc413a242a8d23a9c1189bc93b3b7c42539d6a4a008",
+      "size": 2666606,
+      "expander_mask": 4,
+      "expander_base_sha256": "bba9ce6f46326758293b33aae3a86d5b84b514f174f511b31aa527a4fb6d98a7",
+      "ull_bass_bypass": true,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279f0",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 152,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "29": {
+      "asset": "QRD_DVT_acdb_cal.expander_29.acdb",
+      "mask": 29,
+      "sha256": "537fef9c6450775dbd71f6e2fc812fd17c775d1b1cfbd98d31f80ab032198271",
+      "size": 2666606,
+      "expander_mask": 5,
+      "expander_base_sha256": "96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456",
+      "ull_bass_bypass": true,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279f0",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 152,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "30": {
+      "asset": "QRD_DVT_acdb_cal.expander_30.acdb",
+      "mask": 30,
+      "sha256": "ea0bcd47dda1cdebd2e13a1ad1f2845134dbfdfab7b3af6638cc518b28f350ea",
+      "size": 2666606,
+      "expander_mask": 6,
+      "expander_base_sha256": "3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842",
+      "ull_bass_bypass": true,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279f0",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 152,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    },
+    "31": {
+      "asset": "QRD_DVT_acdb_cal.expander_31.acdb",
+      "mask": 31,
+      "sha256": "c031cc7c89415e8aa2d3c49caabb0d07805be5241a7a1c67225c6448aa7779cd",
+      "size": 2666606,
+      "expander_mask": 7,
+      "expander_base_sha256": "d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4",
+      "ull_bass_bypass": true,
+      "media_gain_unity": true,
+      "media_pregain_unity": false,
+      "primary_bass_cut_bypass": true,
+      "primary_pregain_unity": true,
+      "factory_changes": [
+        {
+          "subgraph": "0xb0000008",
+          "instance": "0x42e6",
+          "parameter": "0x8001006",
+          "keys": [],
+          "pointer_offset": "0x19716",
+          "source_pool_offset": "0xed3fc",
+          "output_pool_offset": "0x2279d4",
+          "source_payload_hex": "a7160000",
+          "output_payload_hex": "00200000",
+          "source_offset_occurrences": [
+            "0x19716",
+            "0x19b16",
+            "0x25cc0e",
+            "0x25cc56",
+            "0x25d9b2",
+            "0x25fb36",
+            "0x270d36",
+            "0x272cf6",
+            "0x275292",
+            "0x27652a",
+            "0x27bdfe",
+            "0x27be46"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001021",
+          "keys": [],
+          "pointer_offset": "0x1a4ae",
+          "source_pool_offset": "0xebd60",
+          "output_pool_offset": "0x2279dc",
+          "source_payload_hex": "0100000006000000000000004a0c0204",
+          "output_payload_hex": "01000000060000000000000000000008",
+          "source_offset_occurrences": [
+            "0x196fe",
+            "0x1a4ae",
+            "0x1bce6"
+          ]
+        },
+        {
+          "subgraph": "0xb0000025",
+          "instance": "0x40e6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1a4b2",
+          "source_pool_offset": "0x225be8",
+          "output_pool_offset": "0x2279f0",
+          "source_payload_hex": "01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d73f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200",
+          "output_payload_hex": "01000000060000000000000000000100000000400000000000000000000000000000000002000000",
+          "source_offset_occurrences": [
+            "0x1a4b2"
+          ]
+        },
+        {
+          "subgraph": "0xb000004c",
+          "instance": "0x42f6",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        },
+        {
+          "subgraph": "0xb000004d",
+          "instance": "0x42f9",
+          "parameter": "0x8001022",
+          "keys": [],
+          "pointer_offset": "0x1b0b6",
+          "source_pool_offset": "0x1c98d0",
+          "output_pool_offset": "0x227a1c",
+          "source_payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "output_payload_hex": "02000000060000000000000000000100000000400000000000000000000000000000000002000000f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000",
+          "source_offset_occurrences": [
+            "0x1b0b6"
+          ]
+        }
+      ],
+      "appended_pool_bytes": 152,
+      "audit": {
+        "calibration_references": 11966,
+        "all_unselected_payloads_identical": true,
+        "all_original_pool_bytes_preserved_from_expander_base": true,
+        "only_selected_cddo_pointers_redirected": true,
+        "graph_and_module_definitions_unchanged": true,
+        "ull_enable_pregain_and_non_stereo_filter_preserved": true,
+        "media_enables_filters_dynamics_unchanged": true
+      }
+    }
+  },
+  "limits": "Exact firmware calibrations. Boot/restart required; file hashes identify loaded calibration, not live DSP readback. DMG ULL bypass, EVO Media gain unity, DMG Media gain and pregain unity and S mini Media gain unity, Primary bass cut bypass and Primary pregain unity require listening verification."
+}

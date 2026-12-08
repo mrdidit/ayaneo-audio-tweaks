@@ -18,8 +18,9 @@ struct eq_apm {u32 miid,pid,size,error;};
 union eq_packet {u64 align;unsigned char data[976];};
 static int eq_io_fatal;
 static int route_profile(const struct eq_keys *keys){
- const struct dmg_eq_graph_pattern *patterns=eq_device==EQ_DEVICE_EVO0708?dmg_eq_graph_patterns:dmg0708_eq_graph_patterns;
- u32 count=eq_device==EQ_DEVICE_EVO0708?DMG_EQ_GRAPH_PATTERN_COUNT:DMG0708_EQ_GRAPH_PATTERN_COUNT,base=eq_device==EQ_DEVICE_EVO0708?0:EQ_DMG_PROFILE_BASE;
+ int evo=eq_device==EQ_DEVICE_EVO0708,smini=eq_device==EQ_DEVICE_SMINI0123;
+ const struct dmg_eq_graph_pattern *patterns=evo?dmg_eq_graph_patterns:smini?smini0123_eq_graph_patterns:dmg0708_eq_graph_patterns;
+ u32 count=evo?DMG_EQ_GRAPH_PATTERN_COUNT:smini?SMINI0123_EQ_GRAPH_PATTERN_COUNT:DMG0708_EQ_GRAPH_PATTERN_COUNT,base=evo?0:smini?EQ_SMINI_PROFILE_BASE:EQ_DMG_PROFILE_BASE;
  int found=-1;for(u32 i=0;i<count;i++){const struct dmg_eq_graph_pattern *p=&patterns[i];u32 profile=base+p->profile;if(!eq_profile_allowed(profile) || keys->n!=p->keycount)continue;int ok=1;for(u32 j=0;j<p->keycount;j++)if(!key_equals(keys,p->key[j],p->value[j]))ok=0;if(ok){if(found>=0 && found!=(int)profile)return -1;found=(int)profile;}}return found;
 }
 static int spec_valid(const struct eq_spec *s){
@@ -46,12 +47,21 @@ static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *o
  /* The pregain of the selected factory calibration, which is never written. */
  const unsigned char *pregain=eq_baseline_pregain(profile);if(!pregain)return 0;value_set(&out->param[2],pregain,p->baseline_size[2]);
  if(bass_bypass)value_set(&out->param[3],eq_factory_ull_bypass_config,sizeof(eq_factory_ull_bypass_config));
+ /* S mini Primary: the ULL bass flag also loads its bass cut as one unity stage. */
+ int smini_primary=profile==EQ_SMINI_PRIMARY_PROFILE;
+ if(smini_primary && (eq_factory_flags&EQ_FACTORY_ULL_BASS_BYPASS))value_set(&out->param[3],eq_factory_smini_primary_bypass_config,sizeof(eq_factory_smini_primary_bypass_config));
  if(!spec->kind)return 1;
  if(spec->kind==2 || spec->kind==3){if(profile!=DMG_EQ_LEGACY_PILOT_PROFILE || bass_bypass)return 0;value_set(&out->param[3],spec->kind==2?dmg_eq_legacy_bass_config:dmg_eq_legacy_cut_config,DMG_EQ_LEGACY_PILOT_SIZE);return 1;}
- struct dmg_eq_biquad stages[DMG_EQ_V2_BAND_COUNT+2];memset(stages,0,sizeof(stages));u32 n=0;
+ struct dmg_eq_biquad stages[DMG_EQ_V2_BAND_COUNT+6];memset(stages,0,sizeof(stages));u32 n=0;
  struct dmg_eq_biquad factory_stage={0};
  int stereo_factory=profile==EQ_DMG_PROFILE_BASE+3;
- if(p->expected_enabled && !stereo_factory){const unsigned char *cfg=p->baseline[3];if(p->baseline_size[3]!=40 || get32(cfg)!=1 || get16(cfg+14)!=1)return 0;for(int j=0;j<5;j++)factory_stage.coeff[j]=(int)get32(cfg+16+j*4);factory_stage.shift=(short)get16(cfg+36);if(!bass_bypass)stages[n++]=factory_stage;}
+ if(smini_primary){
+  /* Keep every factory stage of the selected calibration, in order, ahead of ours.
+   * One L+R record of one to four stages; anything else is not this profile. */
+  const unsigned char *cfg=out->param[3].data;u32 size=out->param[3].size,st=size>=16?get16(cfg+14):0;
+  if(size<16 || get32(cfg)!=1 || get32(cfg+4)!=6 || get32(cfg+8) || get16(cfg+12) || st<1 || st>4 || size!=16+22*st+2*(st&1) || ((st&1) && get16(cfg+size-2)))return 0;
+  for(u32 i=0;i<st;i++){for(int j=0;j<5;j++)stages[n].coeff[j]=(int)get32(cfg+16+i*20+j*4);stages[n++].shift=(short)get16(cfg+16+st*20+i*2);}
+ }else if(p->expected_enabled && !stereo_factory){const unsigned char *cfg=p->baseline[3];if(p->baseline_size[3]!=40 || get32(cfg)!=1 || get16(cfg+14)!=1)return 0;for(int j=0;j<5;j++)factory_stage.coeff[j]=(int)get32(cfg+16+j*4);factory_stage.shift=(short)get16(cfg+36);if(!bass_bypass)stages[n++]=factory_stage;}
  u32 preamp_index=n;
  if(spec->kind==1){
   int sum=0;for(int i=0;i<5;i++)if(spec->gain[i]>0)sum+=spec->gain[i];stages[n].coeff[0]=dmg_eq_headroom_q30[sum];stages[n++].shift=2;
@@ -64,12 +74,13 @@ static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *o
  /* DMG primary's disabled MSIIR holds a latent -6 dB pregain. Preserve the
   * parameter and compensate only inside our preamp stage when enabling it.
   * floor(2^57 / 67243082) fits signed Q30; its exact product with Q27 pregain
-  * is <= unity. Flooring again while combining cannot introduce extra gain. */
- if(profile==EQ_DMG_PROFILE_BASE){
+  * is <= unity. Flooring again while combining cannot introduce extra gain.
+  * The S mini Media stage has the same disabled shape and the same pregain. */
+ if(profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_MEDIA_PROFILE){
   if(p->baseline_size[2]!=16 || get32(p->baseline[2]+12)!=67243082U)return 0;
   stages[preamp_index].coeff[0]=(int)(((u64)(u32)stages[preamp_index].coeff[0]*2143197244U)>>30);
  }
- struct eq_value *cfg=&out->param[3];memset(cfg,0,sizeof(*cfg));put32(cfg->data,p->expected_enabled?2:1);u32 len=4+config_record(cfg->data+4,6,0,stages,n);
+ struct eq_value *cfg=&out->param[3];memset(cfg,0,sizeof(*cfg));put32(cfg->data,p->expected_enabled && !smini_primary?2:1);u32 len=4+config_record(cfg->data+4,6,0,stages,n);
  if(stereo_factory){
   /* DMG media has distinct factory channels: no stage on L, one on R.
    * Keep the R stage first, preserve channel enables and active pregain. */
@@ -79,7 +90,7 @@ static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *o
   for(u32 i=n;i;i--)stages[i]=stages[i-1];
   for(int j=0;j<5;j++)stages[0].coeff[j]=(int)get32(factory+28+j*4);stages[0].shift=(short)get16(factory+48);
   len+=config_record(cfg->data+len,4,0,stages,n+1);
- }else if(p->expected_enabled)len+=config_record(cfg->data+len,0xfffffff8,0xffff0007,&factory_stage,1);cfg->size=len;
+ }else if(p->expected_enabled && !smini_primary)len+=config_record(cfg->data+len,0xfffffff8,0xffff0007,&factory_stage,1);cfg->size=len;
  put32(out->param[0].data,1);
  if(!p->expected_enabled){unsigned char enable[16]={0};put32(enable,1);put32(enable+4,6);put32(enable+12,1);value_set(&out->param[1],enable,16);}return 1;
 }
@@ -139,8 +150,12 @@ static int import_spec_v1(const struct eq_spec_v1 *old,struct eq_spec *out){
 static int read_exact(int fd,void *out,size_t bytes){
  size_t used=0;while(used<bytes){ssize_t n=read(fd,(unsigned char *)out+used,bytes-used);if(n<=0)return 0;used+=(size_t)n;}return 1;
 }
+/* A bench build may keep its journal elsewhere; the app's helper never does. */
+#ifndef EQ_JOURNAL_DIRECTORY
+#define EQ_JOURNAL_DIRECTORY "/data/adb/dmg_audio_fix/system-eq"
+#endif
 static int journal_open(int mutate){
- eq_directory=open("/data/adb/dmg_audio_fix/system-eq",O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);if(eq_directory<0 || !secure_fd(eq_directory,1) || flock(eq_directory,(mutate?LOCK_EX:LOCK_SH)|LOCK_NB))return 0;
+ eq_directory=open(EQ_JOURNAL_DIRECTORY,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);if(eq_directory<0 || !secure_fd(eq_directory,1) || flock(eq_directory,(mutate?LOCK_EX:LOCK_SH)|LOCK_NB))return 0;
  memset(&eq_journal,0,sizeof(eq_journal));int fd=openat(eq_directory,"journal.bin",O_RDONLY|O_NOFOLLOW|O_CLOEXEC);if(fd<0)return eq_errno==2;
  if(!secure_fd(fd,0)){close(fd);return 0;}
  memset(&eq_journal_input,0,sizeof(eq_journal_input));unsigned char *raw=(unsigned char *)&eq_journal_input;

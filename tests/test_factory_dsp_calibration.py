@@ -20,7 +20,14 @@ SLOTS = {
     '0708': {'ull': (0x1b206, 0x1b232), 'gain': (0x19762,), 'pregain': (0x1974a,)},
     '0303': {'ull': (0x1b09a, 0x1b0c6), 'gain': (0x1977e,), 'pregain': (0x19766,)},
     'evo0708': {'ull': (0x1b7e2, 0x1b81a), 'gain': (0x19d32, 0x1c616, 0x1c6d2), 'pregain': ()},
+    # Both S mini ULL filter stages read one CDDO slot; its Media stage is off, so no pregain.
+    # Its Media stage is off, so no Media pregain; the Primary stage (0x40E6) is cut by both flags.
+    'smini0123': {'ull': (0x1b0b6,), 'gain': (0x19716,), 'pregain': (), 'primary_config': (0x1a4b2,),
+                  'primary_pregain': (0x1a4ae,)},
 }
+# S mini Primary filter: one unity stage, Q30, shift 2 (the S mini's own stock Media filter bytes).
+UNITY_STAGE = bytes.fromhex(
+    '01000000060000000000000000000100000000400000000000000000000000000000000002000000')
 BYPASS = bytes.fromhex(
     '02000000060000000000000000000100000000400000000000000000000000000000000002000000'
     'f8ffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000')
@@ -35,6 +42,7 @@ UNITY_PREGAIN = bytes.fromhex('01000000060000000000000000000008')
 def media_payloads(profile):
     selected = {slot: UNITY for slot in SLOTS[profile]['gain']}
     selected.update({slot: UNITY_PREGAIN for slot in SLOTS[profile]['pregain']})
+    selected.update({slot: UNITY_PREGAIN for slot in SLOTS[profile].get('primary_pregain', ())})
     return selected
 
 
@@ -46,6 +54,7 @@ def independent_expected(base, profile, mask):
     payloads = {}
     if mask & 8:
         payloads.update({slot: BYPASS for slot in SLOTS[profile]['ull']})
+        payloads.update({slot: UNITY_STAGE for slot in SLOTS[profile].get('primary_config', ())})
     if mask & 16:
         payloads.update(media_payloads(profile))
     suffix = bytearray()
@@ -74,14 +83,14 @@ class FactoryDspCalibrationTests(unittest.TestCase):
             for mask in range(1, spec['max_mask'] + 1):
                 cls.assets[profile][mask] = (spec['asset_dir'] / f'QRD_DVT_acdb_cal.expander_{mask}.acdb').read_bytes()
 
-    def test_all_96_assets_match_independent_exact_byte_plan(self):
+    def test_all_128_assets_match_independent_exact_byte_plan(self):
         count = 0
         for profile, variants in self.assets.items():
             for mask, data in variants.items():
                 with self.subTest(profile=profile, mask=mask):
                     self.assertEqual(data, independent_expected(variants[mask & 7], profile, mask))
                     count += 1
-        self.assertEqual(count, 96)
+        self.assertEqual(count, 128)
 
     def test_released_variants_zero_through_seven_unchanged(self):
         for profile, spec in factory.PROFILES.items():
@@ -99,6 +108,8 @@ class FactoryDspCalibrationTests(unittest.TestCase):
                     before, after = base.calibrations(), out.calibrations()
                     self.assertEqual(len(before), len(after))
                     selected = ({slot: BYPASS for slot in SLOTS[profile]['ull']} if mask & 8 else {})
+                    if mask & 8:
+                        selected.update({slot: UNITY_STAGE for slot in SLOTS[profile].get('primary_config', ())})
                     if mask & 16:
                         selected.update(media_payloads(profile))
                     changed = 0
@@ -107,7 +118,7 @@ class FactoryDspCalibrationTests(unittest.TestCase):
                         self.assertEqual(new.payload, selected.get(old.pointer_offset, old.payload))
                         if old.payload != new.payload:
                             changed += 1
-                    self.assertEqual(changed, (2 if mask & 8 else 0) + (len(media_payloads(profile)) if mask & 16 else 0))
+                    self.assertEqual(changed, (2 + len(SLOTS[profile].get('primary_config', ())) if mask & 8 else 0) + (len(media_payloads(profile)) if mask & 16 else 0))
                     self.assertEqual(base.graphs(), out.graphs())
 
     def test_bypass_is_exact_tested_stereo_payload_and_preserves_other_channels(self):
@@ -197,7 +208,7 @@ class FactoryDspCalibrationTests(unittest.TestCase):
         self.assertEqual(shell.read_text(), factory.render_shell(self.manifests))
         self.assertEqual(native.read_text(), factory.render_native(self.manifests))
         native_rows = re.findall(r'\{"([^"]+)", "([0-9a-f]{64})", (\d+)u\}', native.read_text())
-        self.assertEqual(len(native_rows), 96)
+        self.assertEqual(len(native_rows), 128)
         lines = []
         for profile, manifest in self.manifests.items():
             self.assertEqual(manifest['factory_options_default'],
@@ -214,7 +225,7 @@ class FactoryDspCalibrationTests(unittest.TestCase):
                 lines.append(f'test "$(factory_dsp_hash_mask {profile} {digest})" = {mask} || exit 2')
             expected_masks = ' '.join(map(str, self.assets[profile]))
             lines.append(f'test "$(factory_dsp_masks {profile})" = "{expected_masks}" || exit 3')
-        for profile, value in (('0708', '32'), ('0303', '32'), ('evo0708', '32'),
+        for profile, value in (('0708', '32'), ('0303', '32'), ('evo0708', '32'), ('smini0123', '32'),
                                ('unknown', '0'), ('0708', '-1'), ('0708', '08')):
             lines.append(f'! factory_dsp_profile_hash {profile} {value} || exit 4')
         lines.append('! factory_dsp_hash_mask evo0708 invalid || exit 5')

@@ -99,6 +99,38 @@ factory_dsp_profile_hash() {
         evo0708:29) printf '%s\n' 6848739218707903190902609b744d027a6086e1d1295e2ca8793b77519ea67c;;
         evo0708:30) printf '%s\n' 6c57359023dfd7bbb7a2740ce90c677a5539469e5123fc5f3ad750a9dac1bb07;;
         evo0708:31) printf '%s\n' fc99b822424bbd8a62f858c36f56f3d612c3d8214dfffaf499b59faae5fb123b;;
+        smini0123:0) printf '%s\n' d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c;;
+        smini0123:1) printf '%s\n' 5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2;;
+        smini0123:2) printf '%s\n' b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9;;
+        smini0123:3) printf '%s\n' b53420b133d7907680cf543fdaec9880e83bec8ea88c00442230f304fa8c7fff;;
+        smini0123:4) printf '%s\n' bba9ce6f46326758293b33aae3a86d5b84b514f174f511b31aa527a4fb6d98a7;;
+        smini0123:5) printf '%s\n' 96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456;;
+        smini0123:6) printf '%s\n' 3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842;;
+        smini0123:7) printf '%s\n' d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4;;
+        smini0123:8) printf '%s\n' 2b71382697bc64eb326f260ca80e6e8a452d51dc509a761612f5d5124ddad0b7;;
+        smini0123:9) printf '%s\n' f70e0823d1db6a01683c650b9c1853c80feb0ddd54f6bbc8d1071d28580cfafa;;
+        smini0123:10) printf '%s\n' 9004f97b96bb6f3babded38865f2f75d2c8e7c248a5a76f185fc4b2e4a87b60c;;
+        smini0123:11) printf '%s\n' 4efedc04e37e92130d2aef7d8d9aaa212309e3ec82a2f36a9322a9c5250af2c9;;
+        smini0123:12) printf '%s\n' 9d511997f37257b27714d1cd50ae8c193e2bef54596f77c5d744f32e60873fcc;;
+        smini0123:13) printf '%s\n' 8f39f7324287bf4a380cfac769deba19e61004c0e3b6af41915c65f73ee3b2ab;;
+        smini0123:14) printf '%s\n' 12e7cdcb90d6b1285534b2fcc072a554d54d8ce4cf6cac0957058ec56b839098;;
+        smini0123:15) printf '%s\n' 56ba9587b9efda2a88c474b262ff231cefc7e16105331b8cd11d1dca679ad6d2;;
+        smini0123:16) printf '%s\n' d971973b054742e956be3ea3fb91f82c7a9f14c19e230cc85505a5442ef9a10d;;
+        smini0123:17) printf '%s\n' 48ea6fb095dc8ca114006e9e750bcc5e8a59968973a922f80c29229772ceb84c;;
+        smini0123:18) printf '%s\n' f51fbc07c72cea54a2469da5cd81aaa17c2e50a1be45f72b143a06234f08fa1d;;
+        smini0123:19) printf '%s\n' f977168eb30ed5b3452c6124c34b0993e7c6a61e2a853ba4db423fac12e4b662;;
+        smini0123:20) printf '%s\n' b07df9d28976f8d7904a2223a2626b0ef24ce59f969d3e0bada028d6f645dde3;;
+        smini0123:21) printf '%s\n' 8adeee65750f58e5498fbb859d582572c6a6e408ac656666d50fec16728609c2;;
+        smini0123:22) printf '%s\n' 767e8d014ab04bb15cab6881ecd2fe260949715b8e2b74e2a104f948009e7283;;
+        smini0123:23) printf '%s\n' 58192aa64190da41f4d679241ce6a92e3e74f6231cf251d0c40649199669529f;;
+        smini0123:24) printf '%s\n' 09a2ed188e6b7350da7acf6926cc4bf2b232e965bff2493805b8a14ac0bb0c01;;
+        smini0123:25) printf '%s\n' 3320301f531c41ff15937629282425ca36eb51ec7e6ab4bfd7a285d773ffad42;;
+        smini0123:26) printf '%s\n' fb81d1662b572818c5ab09e341639cafa4985c3eff24556776a2e3350d2bf295;;
+        smini0123:27) printf '%s\n' 77e464c7f1bd1e139abb49ba970a8f2bd595aad17ec3a574cf42fdf603f7fe8e;;
+        smini0123:28) printf '%s\n' 2a60200d2e39d677a6ea5cc413a242a8d23a9c1189bc93b3b7c42539d6a4a008;;
+        smini0123:29) printf '%s\n' 537fef9c6450775dbd71f6e2fc812fd17c775d1b1cfbd98d31f80ab032198271;;
+        smini0123:30) printf '%s\n' ea0bcd47dda1cdebd2e13a1ad1f2845134dbfdfab7b3af6638cc518b28f350ea;;
+        smini0123:31) printf '%s\n' c031cc7c89415e8aa2d3c49caabb0d07805be5241a7a1c67225c6448aa7779cd;;
         *) return 1;;
     esac
 }
@@ -200,6 +232,38 @@ factory_dsp_hash_mask() {
         evo0708:6848739218707903190902609b744d027a6086e1d1295e2ca8793b77519ea67c) printf '%s\n' 29;;
         evo0708:6c57359023dfd7bbb7a2740ce90c677a5539469e5123fc5f3ad750a9dac1bb07) printf '%s\n' 30;;
         evo0708:fc99b822424bbd8a62f858c36f56f3d612c3d8214dfffaf499b59faae5fb123b) printf '%s\n' 31;;
+        smini0123:d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c) printf '%s\n' 0;;
+        smini0123:5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2) printf '%s\n' 1;;
+        smini0123:b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9) printf '%s\n' 2;;
+        smini0123:b53420b133d7907680cf543fdaec9880e83bec8ea88c00442230f304fa8c7fff) printf '%s\n' 3;;
+        smini0123:bba9ce6f46326758293b33aae3a86d5b84b514f174f511b31aa527a4fb6d98a7) printf '%s\n' 4;;
+        smini0123:96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456) printf '%s\n' 5;;
+        smini0123:3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842) printf '%s\n' 6;;
+        smini0123:d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4) printf '%s\n' 7;;
+        smini0123:2b71382697bc64eb326f260ca80e6e8a452d51dc509a761612f5d5124ddad0b7) printf '%s\n' 8;;
+        smini0123:f70e0823d1db6a01683c650b9c1853c80feb0ddd54f6bbc8d1071d28580cfafa) printf '%s\n' 9;;
+        smini0123:9004f97b96bb6f3babded38865f2f75d2c8e7c248a5a76f185fc4b2e4a87b60c) printf '%s\n' 10;;
+        smini0123:4efedc04e37e92130d2aef7d8d9aaa212309e3ec82a2f36a9322a9c5250af2c9) printf '%s\n' 11;;
+        smini0123:9d511997f37257b27714d1cd50ae8c193e2bef54596f77c5d744f32e60873fcc) printf '%s\n' 12;;
+        smini0123:8f39f7324287bf4a380cfac769deba19e61004c0e3b6af41915c65f73ee3b2ab) printf '%s\n' 13;;
+        smini0123:12e7cdcb90d6b1285534b2fcc072a554d54d8ce4cf6cac0957058ec56b839098) printf '%s\n' 14;;
+        smini0123:56ba9587b9efda2a88c474b262ff231cefc7e16105331b8cd11d1dca679ad6d2) printf '%s\n' 15;;
+        smini0123:d971973b054742e956be3ea3fb91f82c7a9f14c19e230cc85505a5442ef9a10d) printf '%s\n' 16;;
+        smini0123:48ea6fb095dc8ca114006e9e750bcc5e8a59968973a922f80c29229772ceb84c) printf '%s\n' 17;;
+        smini0123:f51fbc07c72cea54a2469da5cd81aaa17c2e50a1be45f72b143a06234f08fa1d) printf '%s\n' 18;;
+        smini0123:f977168eb30ed5b3452c6124c34b0993e7c6a61e2a853ba4db423fac12e4b662) printf '%s\n' 19;;
+        smini0123:b07df9d28976f8d7904a2223a2626b0ef24ce59f969d3e0bada028d6f645dde3) printf '%s\n' 20;;
+        smini0123:8adeee65750f58e5498fbb859d582572c6a6e408ac656666d50fec16728609c2) printf '%s\n' 21;;
+        smini0123:767e8d014ab04bb15cab6881ecd2fe260949715b8e2b74e2a104f948009e7283) printf '%s\n' 22;;
+        smini0123:58192aa64190da41f4d679241ce6a92e3e74f6231cf251d0c40649199669529f) printf '%s\n' 23;;
+        smini0123:09a2ed188e6b7350da7acf6926cc4bf2b232e965bff2493805b8a14ac0bb0c01) printf '%s\n' 24;;
+        smini0123:3320301f531c41ff15937629282425ca36eb51ec7e6ab4bfd7a285d773ffad42) printf '%s\n' 25;;
+        smini0123:fb81d1662b572818c5ab09e341639cafa4985c3eff24556776a2e3350d2bf295) printf '%s\n' 26;;
+        smini0123:77e464c7f1bd1e139abb49ba970a8f2bd595aad17ec3a574cf42fdf603f7fe8e) printf '%s\n' 27;;
+        smini0123:2a60200d2e39d677a6ea5cc413a242a8d23a9c1189bc93b3b7c42539d6a4a008) printf '%s\n' 28;;
+        smini0123:537fef9c6450775dbd71f6e2fc812fd17c775d1b1cfbd98d31f80ab032198271) printf '%s\n' 29;;
+        smini0123:ea0bcd47dda1cdebd2e13a1ad1f2845134dbfdfab7b3af6638cc518b28f350ea) printf '%s\n' 30;;
+        smini0123:c031cc7c89415e8aa2d3c49caabb0d07805be5241a7a1c67225c6448aa7779cd) printf '%s\n' 31;;
         *) return 1;;
     esac
 }
@@ -208,6 +272,37 @@ factory_dsp_masks() {
         0708) printf '%s\n' "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31";;
         0303) printf '%s\n' "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31";;
         evo0708) printf '%s\n' "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31";;
+        smini0123) printf '%s\n' "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31";;
+        *) return 1;;
+    esac
+}
+# Superseded own files: replaceable by Apply, never current.
+factory_dsp_superseded_mask() {
+    case "$1:$2" in
+        smini0123:7a487404a286f1830e6c56c9c5ce84bde736534a65e071890e5cbb57f175bc92) printf '%s\n' 8;;
+        smini0123:9ba6f8d566c38ff52e59aeb5ae6bd4c532ef70d43904c15a0ea0b564305a7ecb) printf '%s\n' 9;;
+        smini0123:28899a38fbfc58b7e7fb6680bf03755381a1230b7edd663ff7658906b0e1e996) printf '%s\n' 10;;
+        smini0123:e609acf97e76db072baaf76c424ddfb96c954f3b00f1e7990dcb381bf8f6b748) printf '%s\n' 11;;
+        smini0123:4955ad1b4df6ddb82f419da5a01481e7d49811fb90711a68e71a8849c40bf563) printf '%s\n' 12;;
+        smini0123:ce5c6d7424934c6c42b77937256e3ef632ede3d8e66e35542377add4d548f30a) printf '%s\n' 13;;
+        smini0123:da8174e6eeaf7bed8903f359a381212199733a8b00dada45c655e4ffdd49d58a) printf '%s\n' 14;;
+        smini0123:bf406a1ddcd12fd9db27647d41745752002da15559651fa076735a8d183fe23d) printf '%s\n' 15;;
+        smini0123:71a291b4bf232ed02bcb7e56b65df7fa61cdfe12e6840c8a80991b544826aaaa) printf '%s\n' 16;;
+        smini0123:3e9ba57dc3d7e884d5de2da4c0d5c545bbcbb1e20ec9687aadaaf1145782be88) printf '%s\n' 17;;
+        smini0123:d8db5aee6f9d1a0f135144afa28651ff5ad83a2949ea8e63bce03c82e3007c60) printf '%s\n' 18;;
+        smini0123:c0e9c079aad8d92f0ef1786a23683f2dd8cf00902d50836cd4684e50b4bebc90) printf '%s\n' 19;;
+        smini0123:c961ba5d4b1a20e076bf4bea37d6844149153681415d53885de25e6c21a94186) printf '%s\n' 20;;
+        smini0123:3529f3a364f7c131ef8de0b04df80ad4d08633c2c0b78333c6d2f9f67015fc04) printf '%s\n' 21;;
+        smini0123:e6225886af72c9f4f6b7b5d7bf48d8a477b2ccbf8381309eee027a04ad7a5c9d) printf '%s\n' 22;;
+        smini0123:51d5cfe86eb2dd61761436d3e47bbabed2f0193087e00261393454426b9b4b96) printf '%s\n' 23;;
+        smini0123:21058eac4c82744e1e961a67583f26fb2d5ac418cdc4f62db0b7bbcef2a908ba) printf '%s\n' 24;;
+        smini0123:ab4f1d42d15de3168ec0ed32db694833b55cc94a9c10968f6fc0086daa691d97) printf '%s\n' 25;;
+        smini0123:d1e4b2bf22c864fadaed6ca41ad5ed13d56dda928f0f949e6b94682bc7b2fe77) printf '%s\n' 26;;
+        smini0123:c5da11eb9f123d1498681372bf08821bf9989414223e877649644a82eb0b925f) printf '%s\n' 27;;
+        smini0123:6768010ec33053b4d65adf8b489aa62eb11bcfdae7a00cc53cfb082c43fc3517) printf '%s\n' 28;;
+        smini0123:81d5dacd8d8283c1f64b56ee41ecd65eefdd2dbd4f8a77f98f3f9632d7077b42) printf '%s\n' 29;;
+        smini0123:2723ace0eecdf1d84d8cfa7c48b0f065f9fc2015d617beb5f9b92317be0f2060) printf '%s\n' 30;;
+        smini0123:4bceec5e21d633f6af94c94afde595d67f115c481250013c5cb6dbf88f5dbc72) printf '%s\n' 31;;
         *) return 1;;
     esac
 }

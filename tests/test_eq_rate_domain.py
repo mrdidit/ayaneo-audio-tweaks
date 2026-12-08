@@ -223,7 +223,36 @@ class RateDomainEvidence(unittest.TestCase):
         # Coefficients are valid for a 48 kHz speaker device only.
         self.assertIn('if(r.device_media[0]!=48000 || r.device_media[1]!=2 ||', discovery)
         self.assertEqual(discovery.count('device_media[0]!='), 1)
-        self.assertIn('if(r.media[0]!=48000 && r.media[0]!=44100)reasons|=EQ_REJECT_RATE;', discovery)
+        # Stream side: 44.1/48 kHz everywhere; hi-res only where the stream opens in its own shape.
+        self.assertIn('if(rate==48000 || rate==44100)return 1;', discovery)
+        self.assertIn('return own_shape && (rate==88200 || rate==96000 || rate==176400 || rate==192000);', discovery)
+        self.assertIn('static int stream_opens_own_shape(u32 stream){return stream==0xa100000fU || stream==0xa100000aU;}',
+                      discovery)
+        self.assertIn('if(!source_rate_supported(r.media[0],own_shape))reasons|=EQ_REJECT_RATE;', discovery)
+        self.assertEqual(discovery.count('r.media[0]'), 1)
+
+    def test_reference_pal_sets_mfc_channels_with_the_rate_from_device_attributes(self):
+        # Mono and hi-res direct/compressed sources rest on the same evidence: every place
+        # configureMFC sets an MFC's rate, it sets its channel count from the same device,
+        # group-device or codec configuration, never from the stream.
+        source = (REFERENCE / 'Session.cpp').read_text()
+        body = source.split('int Session::configureMFC(', 1)[1].split('\nint Session::', 1)[0]
+        channels = re.findall(r'mfcData\.numChannel\s*=\s*([^;]+);', body)
+        rates = re.findall(r'mfcData\.sampleRate\s*=\s*([^;]+);', body)
+        self.assertEqual(len(channels), len(rates))
+        self.assertEqual(sorted(set(channels)),
+                         ['codecConfig.ch_info.channels', 'dAttr.config.ch_info.channels',
+                          'rm->activeGroupDevConfig->devpp_mfc_cfg.channels'])
+        builder = (REFERENCE / 'PayloadBuilder.cpp').read_text()
+        mfc = builder.split('PayloadBuilder::payloadMFCConfig(', 1)[1].split('\nint PayloadBuilder::', 1)[0]
+        self.assertIn('mfcConf->num_channels = data->numChannel;', mfc)
+        self.assertIn('mfcConf->sampling_rate = data->sampleRate;', mfc)
+        # The MFC is a channel mixer as well as a resampler.
+        self.assertIn('channel mixer', (REFERENCE / 'engine-mfc_api.h').read_text())
+        discovery = (ROOT / 'tools/native/eq_discovery.h').read_text()
+        self.assertIn('static int source_channels_supported(u32 channels,int own_shape){return channels==2 || (own_shape && channels==1);}',
+                      discovery)
+        self.assertIn('if(!source_channels_supported(r.media[1],own_shape))reasons|=EQ_REJECT_CHANNELS;', discovery)
 
 
 if __name__ == '__main__':

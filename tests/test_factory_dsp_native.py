@@ -23,17 +23,20 @@ int main(void){
  u32 accepted=0,rejected=0;
  for(u32 i=0;i<EQ_FACTORY_DSP_HASH_COUNT;i++){
   const struct eq_factory_dsp_hash *e=&eq_factory_dsp_hashes[i];
-  int evo=!strcmp(e->profile,"evo0708"),dmg=!strcmp(e->profile,"0708");
-  test_model=evo?"Pocket EVO":"Pocket DMG";test_type=evo?"AR07":"AR02";
+  int evo=!strcmp(e->profile,"evo0708"),dmg=!strcmp(e->profile,"0708"),smini=!strcmp(e->profile,"smini0123");
+  test_model=evo?"Pocket EVO":smini?"Pocket S mini":"Pocket DMG";test_type=evo?"AR07":smini?"AR16":"AR02";
+  test_build=smini?"01.00_20260123_private_user":"01.00_20250708_private_user";
   test_hashes[4]=e->sha256;eq_device=EQ_DEVICE_UNSELECTED;
-  if(!evo && !dmg){CHECK(!support_guard());rejected++;continue;}
+  if(!evo && !dmg && !smini){CHECK(!support_guard());rejected++;continue;}
   CHECK(support_guard());CHECK(eq_factory_flags==(e->mask&24));accepted++;
   /* Repeated guards are stable, and another device's image cannot pass. */
   CHECK(support_guard());eq_device=EQ_DEVICE_UNSELECTED;
   test_model=evo?"Pocket DMG":"Pocket EVO";test_type=evo?"AR02":"AR07";
   CHECK(!support_guard());
  }
- CHECK(accepted==64 && rejected==32);
+ /* 0303 images are refused here: this run reports firmware 0708. The S mini
+  * accepts its own 32 images, on its own model, type and firmware only. */
+ CHECK(accepted==96 && rejected==32);test_build="01.00_20250708_private_user";
  eq_device=EQ_DEVICE_UNSELECTED;test_model="Pocket EVO";test_type="AR07";
  test_hashes[4]=dmg_eq_supported_acdb_sha256[0];CHECK(support_guard());
  for(u32 i=0;i<DMG_EQ_ACDB_HASH_COUNT;i++){test_hashes[4]=dmg_eq_supported_acdb_sha256[i];CHECK(support_guard() && !eq_factory_flags);}
@@ -43,14 +46,23 @@ int main(void){
  manual.headroom_mode=1;manual.preamp_half_db=-7;
  struct eq_state original,baseline,expected;u32 remaining;
  for(u32 profile=0;profile<EQ_PROFILE_COUNT;profile++){
-  eq_device=profile<EQ_DMG_PROFILE_BASE?EQ_DEVICE_EVO0708:EQ_DEVICE_DMG0708;
+  eq_device=profile<EQ_DMG_PROFILE_BASE?EQ_DEVICE_EVO0708:profile<EQ_SMINI_PROFILE_BASE?EQ_DEVICE_DMG0708:EQ_DEVICE_SMINI0123;
   eq_factory_flags=0;CHECK(build_state(profile,&flat,&original));
   for(u32 flags=0;flags<=24;flags+=8){
    eq_factory_flags=flags;reset(profile);baseline=actual;
    CHECK(run(0,&flat) && !sets && !saves);
    /* DMG Media with the Media gain flag is loaded with unity pregain; nothing else differs. */
    int unity=profile==EQ_DMG_PROFILE_BASE+3 && (flags&16);
-   for(u32 k=0;k<3;k++)if(k!=2 || !unity)CHECK(value_equal(&baseline.param[k],&original.param[k]));
+   /* S mini Primary: the ULL bass flag loads a one-stage unity filter, the Media flag a unity pregain. */
+   int sp=profile==EQ_SMINI_PRIMARY_PROFILE,spc=sp && (flags&8),spg=sp && (flags&16);
+   for(u32 k=0;k<3;k++)if(k!=2 || (!unity && !spg))CHECK(value_equal(&baseline.param[k],&original.param[k]));
+   if(sp){
+    if(spc)CHECK(baseline.param[3].size==40 && !memcmp(baseline.param[3].data,eq_factory_smini_primary_bypass_config,40));
+    else CHECK(value_equal(&baseline.param[3],&original.param[3]) && original.param[3].size==104);
+    const unsigned char *g=baseline.param[2].data;
+    if(spg)CHECK(baseline.param[2].size==16 && get32(g)==1 && get32(g+4)==6 && !get32(g+8) && get32(g+12)==134217728U);
+    CHECK(get32(original.param[2].data+12)==67243082U);
+   }
    if(unity){
     const unsigned char *g=baseline.param[2].data;
     CHECK(baseline.param[2].size==16 && get32(g)==1 && get32(g+4)==6 && !get32(g+8) && get32(g+12)==134217728U);
@@ -66,7 +78,7 @@ int main(void){
     CHECK(get32(c+40)==0xfffffff8U && get32(c+44)==0xffff0007U);
     CHECK(!memcmp(c+48,original.param[3].data+12,28));
     CHECK(!build_state(profile,&pilot,&expected));
-   }else if(!unity)CHECK(state_equal(&baseline,&original));
+   }else if(!unity && !spc && !spg)CHECK(state_equal(&baseline,&original));
    CHECK(run(1,&ten) && prewrite_blocked);
    CHECK(build_state(profile,&ten,&expected) && state_equal(&actual,&expected));
    /* The pregain is never written, with or without the flag. */

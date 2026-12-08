@@ -3,11 +3,15 @@
 #include "eq_platform.h"
 #include "eq_profiles.h"
 #include "eq_dmg_profiles.h"
+#include "eq_smini_profiles.h"
 #include "eq_factory_dsp_profiles.h"
 /* Released EVO profile IDs 0..5 are journal ABI. Append DMG IDs, never remap. */
 #define EQ_DMG_PROFILE_BASE DMG_EQ_PROFILE_COUNT
-#define EQ_PROFILE_COUNT (DMG_EQ_PROFILE_COUNT+DMG0708_EQ_PROFILE_COUNT)
-enum {EQ_DEVICE_UNSELECTED,EQ_DEVICE_EVO0708,EQ_DEVICE_DMG0708,EQ_DEVICE_DMG0303};
+#define EQ_SMINI_PROFILE_BASE (EQ_DMG_PROFILE_BASE+DMG0708_EQ_PROFILE_COUNT)
+#define EQ_PROFILE_COUNT (EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_PROFILE_COUNT)
+#define EQ_SMINI_MEDIA_PROFILE (EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_MEDIA_PROFILE)
+#define EQ_SMINI_PRIMARY_PROFILE (EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_PRIMARY_PROFILE)
+enum {EQ_DEVICE_UNSELECTED,EQ_DEVICE_EVO0708,EQ_DEVICE_DMG0708,EQ_DEVICE_DMG0303,EQ_DEVICE_SMINI0123};
 /* Pocket DMG firmware 0303 carries the same four AGM libraries as 0708 (their
  * hashes are pinned by support_guard) and a calibration whose filter
  * parameters, graphs and module identities equal 0708's for every factory DSP
@@ -15,6 +19,9 @@ enum {EQ_DEVICE_UNSELECTED,EQ_DEVICE_EVO0708,EQ_DEVICE_DMG0708,EQ_DEVICE_DMG0303
  * firmwares therefore share the DMG profile tables and profile IDs; they differ
  * only in which calibration files are accepted. */
 static int eq_device_is_dmg(u32 device){return device==EQ_DEVICE_DMG0708 || device==EQ_DEVICE_DMG0303;}
+/* Pocket S mini 0123 carries the same four AGM libraries as the DMG and EVO
+ * (pinned by support_guard) and its own calibration. Its IDs 10..13 cover the
+ * two ULL stages, the Media stage and the Primary stage. */
 #ifdef DMG_EQ_HOST_TEST
 static u32 eq_device=EQ_DEVICE_EVO0708;
 #else
@@ -29,15 +36,15 @@ static u32 eq_factory_flags;
 static int eq_factory_profile_selected;
 static int eq_factory_flags_valid(u32 flags){
  if(flags&~(EQ_FACTORY_ULL_BASS_BYPASS|EQ_FACTORY_MEDIA_GAIN_UNITY))return 0;
- return !(flags&EQ_FACTORY_MEDIA_GAIN_UNITY) || eq_device==EQ_DEVICE_EVO0708 || eq_device_is_dmg(eq_device);
+ return !(flags&EQ_FACTORY_MEDIA_GAIN_UNITY) || eq_device==EQ_DEVICE_EVO0708 || eq_device_is_dmg(eq_device) || eq_device==EQ_DEVICE_SMINI0123;
 }
 static int select_eq_device(u32 candidate){
- if(candidate!=EQ_DEVICE_EVO0708 && !eq_device_is_dmg(candidate))return 0;
+ if(candidate!=EQ_DEVICE_EVO0708 && !eq_device_is_dmg(candidate) && candidate!=EQ_DEVICE_SMINI0123)return 0;
  if(eq_device!=EQ_DEVICE_UNSELECTED)return eq_device==candidate;
  eq_device=candidate;eq_factory_flags=0;eq_factory_profile_selected=0;return 1;
 }
 static int select_eq_factory_hash(const char *sha256){
- const char *profile=eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"0708":eq_device==EQ_DEVICE_DMG0303?"0303":"";
+ const char *profile=eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"0708":eq_device==EQ_DEVICE_DMG0303?"0303":eq_device==EQ_DEVICE_SMINI0123?"smini0123":"";
  for(u32 i=0;i<EQ_FACTORY_DSP_HASH_COUNT;i++){
   const struct eq_factory_dsp_hash *entry=&eq_factory_dsp_hashes[i];
   if(strcmp(entry->profile,profile) || strcmp(entry->sha256,sha256))continue;
@@ -49,25 +56,28 @@ static int select_eq_factory_hash(const char *sha256){
 static const struct dmg_eq_profile *eq_profile(u32 profile){
  if(profile<DMG_EQ_PROFILE_COUNT)return &dmg_eq_profiles[profile];
  profile-=DMG_EQ_PROFILE_COUNT;
- return profile<DMG0708_EQ_PROFILE_COUNT?&dmg0708_eq_profiles[profile]:0;
+ if(profile<DMG0708_EQ_PROFILE_COUNT)return &dmg0708_eq_profiles[profile];
+ profile-=DMG0708_EQ_PROFILE_COUNT;
+ return profile<SMINI0123_EQ_PROFILE_COUNT?&smini0123_eq_profiles[profile]:0;
 }
 static int eq_profile_allowed(u32 profile){
  if(eq_device==EQ_DEVICE_EVO0708)return profile<DMG_EQ_PROFILE_COUNT;
- if(eq_device_is_dmg(eq_device))return profile>=EQ_DMG_PROFILE_BASE && profile<EQ_PROFILE_COUNT;
+ if(eq_device_is_dmg(eq_device))return profile>=EQ_DMG_PROFILE_BASE && profile<EQ_SMINI_PROFILE_BASE;
+ if(eq_device==EQ_DEVICE_SMINI0123)return profile>=EQ_SMINI_PROFILE_BASE && profile<EQ_PROFILE_COUNT;
  return 0;
 }
 static int eq_profile_is_ull(u32 profile){
- return profile==1 || profile==2 || profile==EQ_DMG_PROFILE_BASE+1 || profile==EQ_DMG_PROFILE_BASE+2;
+ return profile==1 || profile==2 || profile==EQ_DMG_PROFILE_BASE+1 || profile==EQ_DMG_PROFILE_BASE+2 || profile==EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_ULL1_PROFILE || profile==EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_ULL2_PROFILE;
 }
 /* Per-path settings (--apply-v3) address routes by audio path group: the
  * primary low-latency path, both ULL instances, and every media path (shared,
  * offload, deep buffer). The mapping is fixed for the released profile IDs; a
  * profile outside both tables has no group and can never receive a setting. */
 enum {EQ_GROUP_PRIMARY,EQ_GROUP_ULL,EQ_GROUP_MEDIA,EQ_GROUP_COUNT};
-_Static_assert(DMG_EQ_PROFILE_COUNT==6 && DMG0708_EQ_PROFILE_COUNT==4,"path groups enumerate the released profile tables");
+_Static_assert(DMG_EQ_PROFILE_COUNT==6 && DMG0708_EQ_PROFILE_COUNT==4 && SMINI0123_EQ_PROFILE_COUNT==4 && EQ_PROFILE_COUNT==14,"path groups enumerate the released profile tables");
 static u32 eq_profile_group(u32 profile){
  if(profile>=EQ_PROFILE_COUNT)return EQ_GROUP_COUNT;
- if(profile==0 || profile==EQ_DMG_PROFILE_BASE)return EQ_GROUP_PRIMARY;
+ if(profile==0 || profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_PRIMARY_PROFILE)return EQ_GROUP_PRIMARY;
  return eq_profile_is_ull(profile)?EQ_GROUP_ULL:EQ_GROUP_MEDIA;
 }
 /* The pregain a profile is loaded with under the selected factory flags. The
@@ -78,7 +88,12 @@ static const unsigned char *eq_baseline_pregain(u32 profile){
   if(p->baseline_size[2]!=sizeof(eq_factory_dmg_media_stock_pregain) || memcmp(p->baseline[2],eq_factory_dmg_media_stock_pregain,sizeof(eq_factory_dmg_media_stock_pregain)))return 0;
   return eq_factory_dmg_media_unity_pregain;
  }
+ /* S mini Primary: the Media gain flag loads the active pregain at unity. */
+ if(profile==EQ_SMINI_PRIMARY_PROFILE && (eq_factory_flags&EQ_FACTORY_MEDIA_GAIN_UNITY)){
+  if(p->baseline_size[2]!=sizeof(eq_factory_dmg_media_stock_pregain) || memcmp(p->baseline[2],eq_factory_dmg_media_stock_pregain,sizeof(eq_factory_dmg_media_stock_pregain)))return 0;
+  return eq_factory_dmg_media_unity_pregain;
+ }
  return p->baseline[2];
 }
-static const char *eq_device_name(void){return eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"dmg0708":eq_device==EQ_DEVICE_DMG0303?"dmg0303":"unknown";}
+static const char *eq_device_name(void){return eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"dmg0708":eq_device==EQ_DEVICE_DMG0303?"dmg0303":eq_device==EQ_DEVICE_SMINI0123?"smini0123":"unknown";}
 #endif

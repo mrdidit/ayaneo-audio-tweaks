@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -84,6 +85,11 @@ final class SystemEqPanel extends LinearLayout {
     private final EqCurveView curve;
     private final TextView headroom;
     private final RadioButton autoHeadroom;
+    private final RadioButton peakHeadroom;
+    private final SeekBar writeDelay;
+    private final TextView writeDelayValue;
+    /** When a fader or the manual level last changed, for the write delay. */
+    private long lastEditAt;
     private final RadioButton manualHeadroom;
     private final SeekBar manualPreamp;
     private final TextView preampLabel;
@@ -258,27 +264,60 @@ final class SystemEqPanel extends LinearLayout {
         sampleNoteParams.setMarginStart(dp(16));
         listen.addView(sampleNote, sampleNoteParams);
         Ui.add(main, listen, 8);
-        Help.set(reset, "Reset flat", "Sets every band of the path being edited back to 0 dB. The Auto or Manual preamp "
+        Help.set(reset, "Reset flat", "Sets every band of the path being edited back to 0 dB. The Auto, Curve peak or Manual preamp "
                 + "choice is kept. After a failed change this button reads Restore filters and puts the original "
                 + "speaker filters back.");
         Help.set(refresh, "Refresh EQ", "Reads the equaliser's state from the device again. It changes nothing.");
         Help.set(fullScreen, "Full screen", "Opens the faders, the curve and the presets on the whole screen, "
                 + "with longer faders. Changes apply the same way as here.");
 
-        // Card 2: overall level.
+        // Card 2: when slider changes are written.
+        LinearLayout pacing = Ui.card(activity);
+        Ui.add(this, pacing, 12);
+        pacing.addView(Ui.caption(activity, "EQ writes"), new LayoutParams(-1, -2));
+        LinearLayout delayRow = Ui.row(activity);
+        delayRow.addView(Ui.label(activity, "Delay EQ writes", 13, Ui.TEXT), new LayoutParams(0, -2, 1));
+        writeDelayValue = Ui.label(activity, "", 13, Ui.ACCENT);
+        delayRow.addView(writeDelayValue, new LayoutParams(-2, -2));
+        Ui.add(pacing, delayRow, 10);
+        writeDelay = Ui.slider(activity, EqPrefs.WRITE_DELAY_MAX_S, false);
+        writeDelay.setProgress(EqPrefs.writeDelaySeconds(preferences));
+        Ui.add(pacing, writeDelay, 0);
+        Help.set(writeDelay, "Delay EQ writes", "How long the EQ waits after your last fader change before it writes "
+                + "to the speakers, from 0 to 10 seconds. At 0 it writes shortly after you let go of a fader. A longer "
+                + "delay lets you move several bands first and hear them together. Gamepad: A picks the slider up, then "
+                + "left and right change it.");
+        Ui.add(pacing, Ui.label(activity, "Faders are written once you let go, never while you hold one.", 12, Ui.MUTED), 2);
+        writeDelay.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                if (fromUser) preferences.edit().putInt(EqPrefs.WRITE_DELAY, progress).apply();
+                showWriteDelay();
+            }
+            @Override public void onStartTrackingTouch(SeekBar view) { }
+            @Override public void onStopTrackingTouch(SeekBar view) { }
+        });
+        showWriteDelay();
+
+        // Card 3: overall level.
         LinearLayout level = Ui.card(activity);
         Ui.add(this, level, 12);
         level.addView(Ui.caption(activity, "Preamp"), new LayoutParams(-1, -2));
         RadioGroup headroomModes = Ui.segments(activity);
         autoHeadroom = Ui.segment(activity, "Auto");
+        peakHeadroom = Ui.segment(activity, "Curve peak");
         manualHeadroom = Ui.segment(activity, "Manual");
         Ui.addSegment(headroomModes, autoHeadroom);
+        Ui.addSegment(headroomModes, peakHeadroom);
         Ui.addSegment(headroomModes, manualHeadroom);
         Help.set(autoHeadroom, "Auto preamp", "Lowers the overall level by the sum of your boosts, so a boosted band "
                 + "cannot push the speakers into distortion. A curve that only cuts costs nothing.");
+        Help.set(peakHeadroom, "Curve peak preamp", "Lowers the overall level by exactly as much as the curve rises "
+                + "at its highest point, rounded up to 0.5 dB, so the curve never goes above 0 dB. Boosts on "
+                + "neighbouring bands overlap, so this is usually much less than Auto. A curve that only cuts costs nothing.");
         Help.set(manualHeadroom, "Manual preamp", "You choose the overall level yourself. At 0 dB a boosted band is "
                 + "as loud as it can be and may distort; lower the level if it does.");
-        headroomModes.check(specs[0].manual ? manualHeadroom.getId() : autoHeadroom.getId());
+        headroomModes.check(specs[0].manual ? manualHeadroom.getId()
+                : specs[0].peak ? peakHeadroom.getId() : autoHeadroom.getId());
         Ui.add(level, headroomModes, 10);
         headroom = Ui.label(activity, "", 14, Ui.TEXT);
         Ui.add(level, headroom, 12);
@@ -296,7 +335,7 @@ final class SystemEqPanel extends LinearLayout {
         headroomNote = Ui.label(activity, "", 12, Ui.MUTED);
         Ui.add(level, headroomNote, 2);
 
-        // Card 3: what happens after a restart.
+        // Card 4: what happens after a restart.
         LinearLayout after = Ui.card(activity);
         Ui.add(this, after, 12);
         restoreOnBoot = Ui.toggle(activity, "Turn EQ back on after a restart");
@@ -325,7 +364,7 @@ final class SystemEqPanel extends LinearLayout {
                     if (fromUser && !reflecting && !restoreRequired) {
                         capture();
                         // Keyboard/accessibility changes do not produce a touch-stop callback.
-                        if (!cancelDragSubmit) changed();
+                        if (!cancelDragSubmit) edited();
                     }
                 }
                 @Override public void onStartTrackingTouch(SeekBar view) { editorTouch(true); }
@@ -350,7 +389,7 @@ final class SystemEqPanel extends LinearLayout {
                 updateValues();
                 if (fromUser && !reflecting && !restoreRequired) {
                     capture();
-                    if (!cancelDragSubmit) changed();
+                    if (!cancelDragSubmit) edited();
                 }
             }
             @Override public void onStartTrackingTouch(SeekBar view) {
@@ -360,7 +399,7 @@ final class SystemEqPanel extends LinearLayout {
             }
             @Override public void onStopTrackingTouch(SeekBar view) {
                 dragging = false;
-                if (!reflecting && !restoreRequired && !cancelDragSubmit) changed();
+                if (!reflecting && !restoreRequired && !cancelDragSubmit) edited();
                 cancelDragSubmit = false;
             }
         });
@@ -375,7 +414,7 @@ final class SystemEqPanel extends LinearLayout {
                 changed();
                 return;
             }
-            // Flat for the paths being edited; the Auto or Manual choice is kept.
+            // Flat for the paths being edited; the preamp choice is kept.
             for (int path = 0; path < specs.length; path++) {
                 if (!inScope(path)) continue;
                 java.util.Arrays.fill(specs[path].gains, 0);
@@ -516,7 +555,7 @@ final class SystemEqPanel extends LinearLayout {
         capture();
         updateValues();
         // Keyboard and gamepad changes do not produce a touch-stop callback.
-        if (!cancelDragSubmit) changed();
+        if (!cancelDragSubmit) edited();
     }
 
     /** A drag began or ended, on this page or in the editor. Nothing is sent while a fader is held. */
@@ -528,7 +567,7 @@ final class SystemEqPanel extends LinearLayout {
             return;
         }
         dragging = false;
-        if (!reflecting && !restoreRequired && !cancelDragSubmit) changed();
+        if (!reflecting && !restoreRequired && !cancelDragSubmit) edited();
         cancelDragSubmit = false;
     }
 
@@ -660,6 +699,7 @@ final class SystemEqPanel extends LinearLayout {
         EqSpec edited = new EqSpec();
         for (int band = 0; band < sliders.length; band++) edited.gains[band] = sliders[band].getProgress() - 12;
         edited.manual = manualHeadroom.isChecked();
+        edited.peak = peakHeadroom.isChecked();
         edited.preamp = manualPreamp.getProgress() - 48;
         for (int path = 0; path < specs.length; path++) {
             if (inScope(path)) specs[path].set(edited);
@@ -674,7 +714,9 @@ final class SystemEqPanel extends LinearLayout {
         reflecting = true;
         for (int band = 0; band < sliders.length; band++) sliders[band].setProgress(spec.gains[band] + 12);
         manualPreamp.setProgress(spec.preamp + 48);
-        if (spec.manual) manualHeadroom.setChecked(true); else autoHeadroom.setChecked(true);
+        if (spec.manual) manualHeadroom.setChecked(true);
+        else if (spec.peak) peakHeadroom.setChecked(true);
+        else autoHeadroom.setChecked(true);
         reflecting = before;
         updateValues();
         updateControls();
@@ -688,7 +730,9 @@ final class SystemEqPanel extends LinearLayout {
             for (int band = 0; band < EqSpec.BANDS; band++) {
                 specs[path].gains[band] = Math.max(-12, Math.min(12, preferences.getInt("band" + band + source, 0)));
             }
-            specs[path].manual = "manual".equals(preferences.getString("headroom_mode" + source, "auto"));
+            String mode = preferences.getString("headroom_mode" + source, "auto");
+            specs[path].manual = "manual".equals(mode);
+            specs[path].peak = "peak".equals(mode);
             specs[path].preamp = Math.max(-48, Math.min(0, preferences.getInt("preamp_half_db" + source, 0)));
         }
     }
@@ -734,7 +778,24 @@ final class SystemEqPanel extends LinearLayout {
         bootResult.setTextColor(EqPrefs.bootRestoreNeedsAttention(outcome) ? Ui.ACCENT : Ui.FAINT);
     }
 
-    private void changed() {
+    private void showWriteDelay() {
+        int seconds = writeDelay.getProgress();
+        writeDelayValue.setText(seconds == 0 ? "Off" : seconds + " s");
+        writeDelay.setContentDescription("Delay EQ writes, " + (seconds == 0 ? "off" : seconds + " seconds"));
+    }
+
+    /** How long after a fader change it is written: the chosen delay, or the short default. */
+    private long editDelayMs() { return EqPrefs.writeDelayMs(writeDelay.getProgress()); }
+
+    /** A fader or the manual level changed: written after the chosen delay. */
+    private void edited() {
+        lastEditAt = SystemClock.uptimeMillis();
+        changed(editDelayMs());
+    }
+
+    private void changed() { changed(EqPrefs.DEFAULT_WRITE_DELAY_MS); }
+
+    private void changed(long delay) {
         cancelDragSubmit = false;
         revision++;
         pending = true;
@@ -743,7 +804,7 @@ final class SystemEqPanel extends LinearLayout {
             state.setText("EQ changes pending…");
         }
         updateValues();
-        if (!dragging) handler.postDelayed(submit, 350);
+        if (!dragging) handler.postDelayed(submit, delay);
     }
 
     void refresh() {
@@ -757,7 +818,6 @@ final class SystemEqPanel extends LinearLayout {
         return result;
     }
 
-    private String headroomMode() { return manualHeadroom.isChecked() ? "manual" : "auto"; }
     private int preampHalfDb() { return manualPreamp.getProgress() - 48; }
 
     private void dispatch(boolean inspect) {
@@ -788,11 +848,11 @@ final class SystemEqPanel extends LinearLayout {
         updateControls();
         worker.execute(() -> {
             RootClient.Result result = inspect ? root.inspectSystemEq()
-                    : together ? root.setSystemEqV2(requestedEnabled, requested[0].mode(), requested[0].preamp,
+                    : together ? root.setSystemEqV2(requestedEnabled, requested[0].mode(), requested[0].level(),
                             requested[0].gains)
                     : root.setSystemEqV3(requestedEnabled,
                             new String[]{requested[0].mode(), requested[1].mode(), requested[2].mode()},
-                            new int[]{requested[0].preamp, requested[1].preamp, requested[2].preamp},
+                            new int[]{requested[0].level(), requested[1].level(), requested[2].level()},
                             new int[][]{requested[0].gains, requested[1].gains, requested[2].gains});
             activity.runOnUiThread(() -> {
                 if (disposed || activity.isFinishing() || activity.isDestroyed()) return;
@@ -873,7 +933,11 @@ final class SystemEqPanel extends LinearLayout {
             updateValues();
         }
         updateControls();
-        if (pending && !dragging) handler.post(submit);
+        // A change made while the last write ran still waits out its delay.
+        if (pending && !dragging) {
+            handler.removeCallbacks(submit);
+            handler.postDelayed(submit, Math.max(0, lastEditAt + editDelayMs() - SystemClock.uptimeMillis()));
+        }
     }
 
     /** The three path settings the backend holds, or null if its answer is not a ten-band layout or is malformed. */
@@ -1000,13 +1064,17 @@ final class SystemEqPanel extends LinearLayout {
         }
         if (headroom == null || manualPreamp == null) return;
         boolean manual = manualHeadroom.isChecked();
+        boolean peak = peakHeadroom.isChecked();
         int preamp = preampHalfDb();
+        int peakCut = peak ? EqResponse.peakCutHalfDb(gains()) : 0;
         preampValue.setText(halfDb(preamp, false) + " dB");
         manualPreamp.setContentDescription("Manual preamp, " + halfDb(preamp, false) + " decibels");
         if (legacyPilot || legacyFive) {
             headroom.setText("Controls show your next settings; the earlier EQ is retained.");
         } else if (manual) {
             headroom.setText("Manual preamp: " + halfDb(preamp, false) + " dB");
+        } else if (peak) {
+            headroom.setText("Curve peak preamp: " + halfDb(peakCut, false) + " dB");
         } else {
             headroom.setText("Automatic preamp: " + (flat ? "0" : "−" + String.format(Locale.US, "%.2f", positive / 2.0 + .05)) + " dB");
         }
@@ -1014,9 +1082,10 @@ final class SystemEqPanel extends LinearLayout {
         headroomNote.setText(manual ? (mayClip
                 ? "Boosts may clip. Lower the manual level if you hear distortion."
                 : "0 dB adds no overall reduction. Move left to reduce the level.")
-                : "Auto reduces the overall level to leave room for boosts.");
+                : peak ? "Curve peak lowers the level by the curve's highest point, so it stays at 0 dB or below."
+                : "Auto reduces the overall level by the sum of your boosts.");
         headroomNote.setTextColor(mayClip ? Ui.ACCENT : Ui.MUTED);
-        float preampDb = legacyPilot || legacyFive ? 0 : manual ? preamp / 2f
+        float preampDb = legacyPilot || legacyFive ? 0 : manual ? preamp / 2f : peak ? peakCut / 2f
                 : flat ? 0 : -(positive / 2f + .05f);
         shownPreampDb = preampDb;
         curve.setCurve(gains(), preampDb, enabled.isChecked(), supported && !restoreRequired);
@@ -1051,6 +1120,7 @@ final class SystemEqPanel extends LinearLayout {
         enabled.setEnabled(supported && !busy && !restoreRequired);
         for (SeekBar slider : sliders) if (slider != null) slider.setEnabled(supported && !restoreRequired);
         autoHeadroom.setEnabled(supported && !restoreRequired);
+        peakHeadroom.setEnabled(supported && !restoreRequired);
         manualHeadroom.setEnabled(supported && !restoreRequired);
         manualPreamp.setEnabled(supported && !restoreRequired && manualHeadroom.isChecked());
         for (Button preset : presets) if (preset != null) preset.setEnabled(supported && !restoreRequired);

@@ -5,6 +5,7 @@ framework fakes hold selection state only; no root call or DSP operation is run.
 """
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -68,9 +69,9 @@ public final class FactoryDspHarness {
         Unsafe a=allocator(); MainActivity result=(MainActivity)a.allocateInstance(MainActivity.class);
         for(String name:new String[]{"volumeSwitch","gateSwitch","precisionSwitch","eqPeriodicSwitch",
                 "expanderLlSwitch","expanderUllSwitch","expanderMediaSwitch",
-                "ullBassBypassSwitch","mediaGainUnitySwitch"}) set(result,name,a.allocateInstance(Switch.class));
+                "ullBassBypassSwitch","mediaGainUnitySwitch","exactMusicSwitch","exactUllSwitch"}) set(result,name,a.allocateInstance(Switch.class));
         // The real segmented control: its selection is plain state and needs no views.
-        for(String name:new String[]{"eqModeControl","volumeModeControl"}) set(result,name,a.allocateInstance(Segmented.class));
+        for(String name:new String[]{"eqModeControl","volumeModeControl","gamePathControl"}) set(result,name,a.allocateInstance(Segmented.class));
         set(result,"diagnosticText",a.allocateInstance(TextView.class));
         set(result,"status",status); return result;
     }
@@ -133,8 +134,21 @@ public final class FactoryDspHarness {
             if(!"-".equals(args[2]))s.put("saved_not_loaded",args[2]);s.put("module",args[3]);
             System.out.print(MainActivity.savedNotLoaded(s)+"|"+MainActivity.notLoadedReason(s));break;
         }
-        case "description":System.out.print(MainActivity.factoryDspDescription(args[1],"1".equals(args[2]),args[3]));break;
+        case "description":System.out.print(MainActivity.factoryDspDescription(args[1],"1".equals(args[2]),args[3],
+                LiveDsp.Reading.valueOf(args.length>4?args[4]:"NOT_READ"),args.length>5&&"partial".equals(args[5]))
+                +"|"+MainActivity.factoryDspLevel(args[1],LiveDsp.Reading.valueOf(args.length>4?args[4]:"NOT_READ")));break;
         case "lifecycle":lifecycle();break;
+        case "exacttile":{
+            Map<String,String> s=new HashMap<>();
+            for(int i=2;i<args.length;i++){int e=args[i].indexOf('=');s.put(args[i].substring(0,e),args[i].substring(e+1));}
+            System.out.print(MainActivity.exactVolumeDescription(s,args[1]));break;
+        }
+        case "exactargs":System.out.print(RootClient.exactVolumeArguments("1".equals(args[1]),"1".equals(args[2])));break;
+        case "exact":{
+            Map<String,String> s=new HashMap<>();
+            for(int i=3;i<args.length;i++){int e=args[i].indexOf('=');s.put(args[i].substring(0,e),args[i].substring(e+1));}
+            System.out.print(MainActivity.exactVolumeNote(s,"1".equals(args[1]),"1".equals(args[2]))+"|"+MainActivity.exactVolumeFact(s));break;
+        }
         case "boot":{
             RootClient.Result r=new RootClient.Result(Integer.parseInt(args[1]),args[3].replace("|","\n"),"1".equals(args[2]));
             String outcome=BootReceiver.outcome(r);
@@ -193,6 +207,63 @@ class FactoryDspClientTests(unittest.TestCase):
             for media in ['0', '1']:
                 self.assertEqual(shlex.split(self.invoke('arguments', ull, media)), base + [ull, media])
 
+    def test_exact_volume_arguments_follow_the_factory_dsp_pair(self):
+        # Off sends "0 0": the backend then writes no exact-volume keys and stages no file.
+        for music in ['0', '1']:
+            for ull in ['0', '1']:
+                self.assertEqual(shlex.split(self.invoke('exactargs', music, ull)), [music, ull])
+        source = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/MainActivity.java').read_text()
+        self.assertIn('ullBassBypass, mediaGainUnity, exactMusic, exactUll, gamePath) : root.run(action);', source)
+        self.assertIn('final boolean exactMusic = exactSupported && exactMusicSwitch.isChecked();', source)
+        self.assertIn('final boolean exactUll = exactSupported && exactUllSwitch.isChecked();', source)
+
+    def test_exact_volume_note_and_fact(self):
+        supported = ['exact_volume_supported=1', 'exact_volume_music_requested=0', 'exact_volume_ull_requested=0',
+                     'exact_volume_music_state=original', 'exact_volume_ull_state=original']
+        self.assertEqual(self.invoke('exact', '0', '0', *supported), '|Music: off · Low latency games: off')
+        self.assertEqual(self.invoke('exact', '1', '0', *supported).split('|')[0],
+                         'Exact volume changes selected. Tap Apply selections, then restart.')
+        self.assertEqual(self.invoke('exact', '0', '1', *supported).split('|')[0],
+                         'Exact volume changes selected. Tap Apply selections, then restart.')
+        loaded = ['exact_volume_supported=1', 'exact_volume_music_requested=1', 'exact_volume_ull_requested=0',
+                  'exact_volume_music_state=configured', 'exact_volume_ull_state=pending']
+        self.assertEqual(self.invoke('exact', '1', '0', *loaded),
+                         '|Music: on, loaded · Low latency games: restart needed')
+        self.assertEqual(self.invoke('exact', '0', '0', 'exact_volume_supported=0',
+                                     'exact_volume_reason=Unknown audio resource manager configuration'),
+                         'Not available here: Unknown audio resource manager configuration.|Not available')
+        self.assertEqual(self.invoke('exact', '0', '0', 'exact_volume_supported=0'),
+                         'Not available here: unknown audio configuration.|Not available')
+        # Before the first check nothing is claimed.
+        self.assertEqual(self.invoke('exact', '0', '0'), '|Not checked')
+
+    def test_exact_volume_overview_tiles(self):
+        key = 'exact_volume_music_state'
+        for state, text in (('original', 'Original'), ('configured', 'On in loaded file'),
+                            ('pending', 'Waiting for restart'), ('unsupported', 'Not available here'),
+                            ('unknown', 'Not verified')):
+            self.assertEqual(self.invoke('exacttile', key, 'exact_volume_supported=1', f'{key}={state}'), text)
+        self.assertEqual(self.invoke('exacttile', key, 'exact_volume_supported=0', f'{key}=configured'),
+                         'Not available here')
+        self.assertEqual(self.invoke('exacttile', key), 'Not verified')
+        source = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/MainActivity.java').read_text()
+        self.assertIn('"Media gain",\n            "Exact volume · music", "Exact volume · games"};', source)
+        self.assertIn('setTile(TILE_EXACT_MUSIC, exactVolumeDescription(status, "exact_volume_music_state")', source)
+        self.assertIn('setTile(TILE_EXACT_ULL, exactVolumeDescription(status, "exact_volume_ull_state")', source)
+
+    def test_tweaks_page_comes_before_equalizer(self):
+        # Asked for by the owner on 2026-12-07: Overview, Tweaks, Equalizer, Diagnostics, Settings.
+        source = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/MainActivity.java').read_text()
+        self.assertIn('PAGE_NAMES = {"Overview", "Tweaks", "Equalizer", "Diagnostics", "Settings"};', source)
+        constants = dict(re.findall(r'private static final int (PAGE_[A-Z]+) = (\d);', source))
+        self.assertEqual(constants, {'PAGE_OVERVIEW': '0', 'PAGE_TWEAKS': '1', 'PAGE_EQUALIZER': '2',
+                                     'PAGE_DIAGNOSTICS': '3', 'PAGE_SETTINGS': '4'})
+        help_block = source.split('PAGE_HELP = {', 1)[1].split('};', 1)[0]
+        self.assertLess(help_block.index('saved in the Magisk module'), help_block.index('ten-band Speaker EQ'))
+        for page, icon in (('OVERVIEW', 'overview'), ('TWEAKS', 'tweaks'), ('EQUALIZER', 'equalizer'),
+                           ('DIAGNOSTICS', 'diagnostics'), ('SETTINGS', 'settings')):
+            self.assertIn(f'icons[PAGE_{page}] = R.drawable.ic_nav_{icon};', source)
+
     def test_media_option_requires_a_known_device_and_backend_support(self):
         # The backend decides per firmware and says so in its status.
         for profile in ['evo', 'dmg', 'unknown', '']:
@@ -207,13 +278,33 @@ class FactoryDspClientTests(unittest.TestCase):
         self.assertNotIn('EVO only', self.invoke('mediatext', 'evo'))
 
     def test_status_distinguishes_saved_choice_loaded_file_and_restart(self):
+        # Without a readback of the DSP nothing is called active.
         for changed in ['bypass', '0 dB']:
             for enabled in ['0', '1']:
                 prefix = 'Saved: ' + (changed if enabled == '1' else 'factory')
-                for state, suffix in [('original', 'Loaded file: factory'),
-                                      ('configured', 'Loaded file: ' + changed),
-                                      ('pending', 'Restart required'), ('unknown', 'Loaded file: unknown')]:
-                    self.assertEqual(self.invoke('description', state, enabled, changed), prefix + ' · ' + suffix)
+                for state, suffix, level in [('original', 'Not active · factory file', '0'),
+                                             ('configured', 'Loaded, not verified live', '1'),
+                                             ('pending', 'Restart required', '2'),
+                                             ('unknown', 'Loaded file: unknown', '0')]:
+                    self.assertEqual(self.invoke('description', state, enabled, changed),
+                                     prefix + ' · ' + suffix + '|' + level)
+
+    def test_active_needs_a_readback_that_agrees_with_the_loaded_file(self):
+        cases = [
+            ('configured', 'ACTIVE', '', 'Saved: bypass · Active, read from DSP|1'),
+            ('configured', 'ACTIVE', 'partial', 'Saved: bypass · Active, pregain read from DSP|1'),
+            ('original', 'FACTORY', '', 'Saved: bypass · Not active, read from DSP|0'),
+            ('original', 'FACTORY', 'partial', 'Saved: bypass · Not active, pregain read from DSP|0'),
+            # A readback that contradicts the loaded file is never shown as active and asks for attention.
+            ('configured', 'FACTORY', '', 'Saved: bypass · Loaded file and DSP differ|2'),
+            ('original', 'ACTIVE', '', 'Saved: bypass · Loaded file and DSP differ|2'),
+            # A restart pending or an unknown file outranks any earlier readback.
+            ('pending', 'ACTIVE', '', 'Saved: bypass · Restart required|2'),
+            ('unknown', 'ACTIVE', '', 'Saved: bypass · Loaded file: unknown|0'),
+        ]
+        for state, reading, partial, expected in cases:
+            with self.subTest(state=state, reading=reading, partial=partial):
+                self.assertEqual(self.invoke('description', state, '1', 'bypass', reading, partial), expected)
 
     def test_sample_note_says_where_the_tune_plays_and_when_android_chose_another_path(self):
         # path sent to (0 Primary, 1 ULL, 2 Media), the route title, the line beside the button

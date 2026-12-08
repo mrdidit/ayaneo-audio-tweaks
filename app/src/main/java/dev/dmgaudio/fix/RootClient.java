@@ -185,6 +185,24 @@ public final class RootClient {
         } finally { COMMAND_LOCK.unlock(); }
     }
 
+    /**
+     * Installs a downloaded update that {@link UpdateClient#download} has checked. The backend checks the
+     * checksum again on its own copy. On success Android stops this app before the result arrives.
+     */
+    public Result installUpdate(File apk, String sha256) {
+        COMMAND_LOCK.lock();
+        try {
+            return executeLocked("update.sh", updateArguments(apk.getAbsolutePath(), sha256), 200);
+        } finally { COMMAND_LOCK.unlock(); }
+    }
+
+    static String updateArguments(String path, String sha256) {
+        if (!sha256.matches("[0-9a-f]{64}") || !path.matches("/[A-Za-z0-9_./-]+\\.apk") || path.contains("..")) {
+            throw new IllegalArgumentException("Invalid update file");
+        }
+        return "install " + shellQuote(path) + " " + sha256;
+    }
+
     /** A missed overlay update must never queue behind an audio operation. */
     public Result inspectRouteOverlay() {
         if (!COMMAND_LOCK.tryLock()) {
@@ -234,8 +252,8 @@ public final class RootClient {
     }
 
     static String systemEqArgumentsV2(boolean enabled, String headroomMode, int preampHalfDb, int[] gainsHalfDb) {
-        if (!"auto".equals(headroomMode) && !"manual".equals(headroomMode)) {
-            throw new IllegalArgumentException("Preamp mode must be Auto or Manual.");
+        if (!"auto".equals(headroomMode) && !"manual".equals(headroomMode) && !"peak".equals(headroomMode)) {
+            throw new IllegalArgumentException("Preamp mode must be Auto, Manual or Curve peak.");
         }
         if (preampHalfDb < -48 || preampHalfDb > 0) {
             throw new IllegalArgumentException("Manual preamp must be between −24 and 0 dB.");
@@ -273,8 +291,8 @@ public final class RootClient {
         }
         StringBuilder arguments = new StringBuilder("set-v3 ").append(enabled ? "1" : "0");
         for (int path = 0; path < 3; path++) {
-            if (!"auto".equals(modes[path]) && !"manual".equals(modes[path])) {
-                throw new IllegalArgumentException("Preamp mode must be Auto or Manual.");
+            if (!"auto".equals(modes[path]) && !"manual".equals(modes[path]) && !"peak".equals(modes[path])) {
+                throw new IllegalArgumentException("Preamp mode must be Auto, Manual or Curve peak.");
             }
             if (preampsHalfDb[path] < -48 || preampsHalfDb[path] > 0) {
                 throw new IllegalArgumentException("Manual preamp must be between −24 and 0 dB.");
@@ -332,6 +350,46 @@ public final class RootClient {
                 disablePrimaryExpander, disableUllExpander, disableMediaExpander, periodicEq)
                 + volumeCurveArguments(volumeMode, customCurve)
                 + factoryDspArguments(disableUllBassCut, removeMediaGainReduction));
+    }
+
+    public Result apply(boolean calmerVolume, boolean disableGate, String eqMode, boolean improveQuietAudio,
+                        boolean disablePrimaryExpander, boolean disableUllExpander,
+                        boolean disableMediaExpander, boolean periodicEq,
+                        String volumeMode, String customCurve,
+                        boolean disableUllBassCut, boolean removeMediaGainReduction,
+                        boolean exactMusicVolume, boolean exactUllVolume) {
+        return execute(applyArguments(calmerVolume, disableGate, eqMode, improveQuietAudio,
+                disablePrimaryExpander, disableUllExpander, disableMediaExpander, periodicEq)
+                + volumeCurveArguments(volumeMode, customCurve)
+                + factoryDspArguments(disableUllBassCut, removeMediaGainReduction)
+                + exactVolumeArguments(exactMusicVolume, exactUllVolume));
+    }
+
+    /** As above, plus the game audio path, "ull" or "primary"; null keeps the saved or firmware path. */
+    public Result apply(boolean calmerVolume, boolean disableGate, String eqMode, boolean improveQuietAudio,
+                        boolean disablePrimaryExpander, boolean disableUllExpander,
+                        boolean disableMediaExpander, boolean periodicEq,
+                        String volumeMode, String customCurve,
+                        boolean disableUllBassCut, boolean removeMediaGainReduction,
+                        boolean exactMusicVolume, boolean exactUllVolume, String gamePath) {
+        return execute(applyArguments(calmerVolume, disableGate, eqMode, improveQuietAudio,
+                disablePrimaryExpander, disableUllExpander, disableMediaExpander, periodicEq)
+                + volumeCurveArguments(volumeMode, customCurve)
+                + factoryDspArguments(disableUllBassCut, removeMediaGainReduction)
+                + exactVolumeArguments(exactMusicVolume, exactUllVolume)
+                + (gamePath == null ? "" : gamePathArgument(gamePath)));
+    }
+
+    static String gamePathArgument(String gamePath) {
+        if (!"ull".equals(gamePath) && !"primary".equals(gamePath)) {
+            throw new IllegalArgumentException("Game audio path must be ull or primary.");
+        }
+        return " " + gamePath;
+    }
+
+    /** Exact volume: direct PCM and compressed offload (music), and ULL/MMAP. Off sends "0 0". */
+    static String exactVolumeArguments(boolean music, boolean ull) {
+        return " " + (music ? "1" : "0") + " " + (ull ? "1" : "0");
     }
 
     static String factoryDspArguments(boolean disableUllBassCut, boolean removeMediaGainReduction) {
@@ -410,6 +468,7 @@ public final class RootClient {
             return new String[]{"system_eq.sh", "dmgaudio.sh", "system-eq-native",
                     "factory_dsp_profiles.sh", "SHA256SUMS", "config/audio_policy_volumes.original.xml"};
         }
+        if ("update.sh".equals(scriptName)) return new String[]{"update.sh"};
         if ("dmgaudio.sh".equals(scriptName)) {
             if ("verify".equals(arguments)) {
                 return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh",

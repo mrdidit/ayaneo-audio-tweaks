@@ -8,7 +8,9 @@ final class EqSpec {
     /** Band gains in half decibels, -12..12. */
     final int[] gains = new int[BANDS];
     boolean manual;
-    /** Manual preamp in half decibels, -48..0. Kept while Auto is selected. */
+    /** Curve peak: the level is the curve's own highest point. Never set together with manual. */
+    boolean peak;
+    /** Manual preamp in half decibels, -48..0. Kept while Auto or Curve peak is selected. */
     int preamp;
 
     EqSpec copy() {
@@ -20,10 +22,14 @@ final class EqSpec {
     void set(EqSpec other) {
         System.arraycopy(other.gains, 0, gains, 0, BANDS);
         manual = other.manual;
+        peak = other.peak;
         preamp = other.preamp;
     }
 
-    String mode() { return manual ? "manual" : "auto"; }
+    String mode() { return peak ? "peak" : manual ? "manual" : "auto"; }
+
+    /** The level sent with this setting: the manual level, or the Curve peak cut for these gains. */
+    int level() { return peak ? EqResponse.peakCutHalfDb(gains) : preamp; }
 
     /** True when applying this changes nothing: no band moved and no manual level reduction. */
     boolean isFlat() {
@@ -33,11 +39,11 @@ final class EqSpec {
 
     /** True when both produce the same sound: a manual level kept while Auto is selected does not count. */
     boolean sameSound(EqSpec other) {
-        return other != null && manual == other.manual && Arrays.equals(gains, other.gains)
+        return other != null && manual == other.manual && peak == other.peak && Arrays.equals(gains, other.gains)
                 && (!manual || preamp == other.preamp);
     }
 
-    /** "auto;0;0,0,-2,..." */
+    /** "auto;0;0,0,-2,...", also "manual;..." and "peak;..." */
     String encode() {
         StringBuilder text = new StringBuilder(mode()).append(';').append(preamp).append(';');
         for (int band = 0; band < BANDS; band++) {
@@ -51,11 +57,14 @@ final class EqSpec {
     static EqSpec decode(String text) {
         if (text == null) return null;
         String[] parts = text.split(";", -1);
-        if (parts.length != 3 || (!"auto".equals(parts[0]) && !"manual".equals(parts[0]))) return null;
+        if (parts.length != 3 || (!"auto".equals(parts[0]) && !"manual".equals(parts[0]) && !"peak".equals(parts[0]))) {
+            return null;
+        }
         String[] values = parts[2].split(",", -1);
         if (values.length != BANDS) return null;
         EqSpec spec = new EqSpec();
         spec.manual = "manual".equals(parts[0]);
+        spec.peak = "peak".equals(parts[0]);
         try {
             spec.preamp = whole(parts[1], -48, 0);
             for (int band = 0; band < BANDS; band++) spec.gains[band] = whole(values[band], -12, 12);
@@ -75,8 +84,8 @@ final class EqSpec {
     @Override public boolean equals(Object other) {
         if (!(other instanceof EqSpec)) return false;
         EqSpec spec = (EqSpec) other;
-        return manual == spec.manual && preamp == spec.preamp && Arrays.equals(gains, spec.gains);
+        return manual == spec.manual && peak == spec.peak && preamp == spec.preamp && Arrays.equals(gains, spec.gains);
     }
 
-    @Override public int hashCode() { return Arrays.hashCode(gains) * 31 + preamp * 2 + (manual ? 1 : 0); }
+    @Override public int hashCode() { return Arrays.hashCode(gains) * 31 + preamp * 4 + (manual ? 1 : 0) + (peak ? 2 : 0); }
 }

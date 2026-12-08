@@ -327,19 +327,22 @@ class QuietPolicyTests(unittest.TestCase):
 
 
 class AndroidSurfaceTests(unittest.TestCase):
-    def test_manifest_requests_no_network_or_unnecessary_permissions(self):
+    def test_manifest_requests_no_unnecessary_permissions(self):
         doc = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
         permissions = [
             node.attrib.get(ANDROID + "name")
             for node in doc if node.tag.startswith("uses-permission")
         ]
-        self.assertNotIn("android.permission.INTERNET", permissions)
         # The floating route tile, its foreground-service notification, and
-        # switching the speaker EQ back on after a restart. Nothing else.
+        # switching the speaker EQ back on after a restart; GitHub for the
+        # update check, and Android's installer as the update fallback. Nothing else.
         self.assertEqual(sorted(permissions), [
+            "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.FOREGROUND_SERVICE",
+            "android.permission.INTERNET",
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.REQUEST_INSTALL_PACKAGES",
             "android.permission.SYSTEM_ALERT_WINDOW",
         ], "Root app should not request unrelated Android permissions")
 

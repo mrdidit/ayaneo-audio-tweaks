@@ -1,0 +1,176 @@
+"""The factory DSP tiles' live readback, parsed from real helper output lines on a host JVM.
+
+Active is claimed only from a "state" line, which the helper prints when the
+filter parameters it read from the running DSP equal a state built on the
+mounted calibration's factory baseline (tools/native/eq_engine.h). Nothing is
+read without playback on the path, without root, or on a failed check, and the
+Pocket EVO's Media switch is never readable this way.
+"""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCES = [ROOT / 'app/src/main/java/dev/dmgaudio/fix/LiveDsp.java',
+           ROOT / 'app/src/main/java/dev/dmgaudio/fix/RouteOverlayStatus.java']
+ENGINE = ROOT / 'tools/native/eq_engine.h'
+SYSTEM_EQ = ROOT / 'tools/native/system_eq.c'
+
+
+def get(session, profile):
+    return (f'json={{"op":"get","session":{session},"profile":"{profile}","miid":17142,"pid":134221862,'
+            f'"rc":0,"valid":true,"payload_hex":"01000000"}}\n')
+
+
+def state(session, path, kind=0):
+    return (f'json={{"op":"state","session":{session},"path":"{path}","known":1,"kind":{kind},'
+            f'"modified":false,"pending":false}}\n')
+
+
+def answer(*lines, device='dmg0708', flags=0, supported=1, error='none', success=1, active=None):
+    body = ''.join(lines)
+    count = body.count('"op":"state"') if active is None else active
+    return (body + f'eq_supported={supported}\neq_active_count={count}\neq_changed_count=0\neq_unknown_count=0\n'
+            f'eq_paths=\neq_device_profile={device}\neq_factory_flags={flags}\neq_status=checked\n'
+            f'error={error}\nsuccess={success}\neq_enabled=1\n')
+
+
+class LiveDspTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not shutil.which('java'):
+            raise unittest.SkipTest('A host JDK is needed for the live readback checks')
+        cls.compiled = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.compiled.cleanup)
+        classes = Path(cls.compiled.name)
+        harness = classes / 'LiveDspHarness.java'
+        # Each argument pair is one answer (exit code, file of output); answers merge in order.
+        harness.write_text('''package dev.dmgaudio.fix;
+import java.nio.file.*;
+public final class LiveDspHarness {
+ public static void main(String[] args) throws Exception {
+  LiveDsp live=LiveDsp.none();
+  for(int i=0;i+2<args.length+1;i+=3){
+   String out=new String(Files.readAllBytes(Paths.get(args[i+1])),"UTF-8");
+   live=live.merge(LiveDsp.parse(Integer.parseInt(args[i]),out,Boolean.parseBoolean(args[i+2])));
+  }
+  System.out.print(live.ullBass()+" "+live.ullWhy()+" "+live.mediaGain()+" "+live.mediaWhy()+"\\n"+live.summary());
+ }
+}''', encoding='utf-8')
+        subprocess.run(['java', 'com.sun.tools.javac.Main', '-d', str(classes), *map(str, SOURCES), str(harness)],
+                       capture_output=True, text=True, check=True, timeout=30)
+        cls.classpath = str(classes)
+        cls.files = classes
+
+    def read(self, *answers):
+        arguments = []
+        for index, item in enumerate(answers):
+            exit_code, output, timed_out = item if isinstance(item, tuple) else (0, item, False)
+            path = self.files / f'answer{index}.txt'
+            path.write_text(output, encoding='utf-8')
+            arguments += [str(exit_code), str(path), str(timed_out).lower()]
+        result = subprocess.run(['java', '-cp', self.classpath, 'dev.dmgaudio.fix.LiveDspHarness', *arguments],
+                                capture_output=True, text=True, check=True, timeout=10)
+        first, summary = result.stdout.split('\n', 1)
+        return tuple(first.split()), summary
+
+    def test_nothing_is_read_before_a_check(self):
+        self.assertEqual(self.read()[0], ('NOT_READ', 'NOT_CHECKED', 'NOT_READ', 'NOT_CHECKED'))
+
+    def test_state_lines_are_readbacks_of_the_flags_the_helper_selected(self):
+        ull = get(125, 'ull1') + state(125, 'ull1')
+        media = get(126, 'media_shared') + state(126, 'media_shared')
+        for flags, expected in [(0, ('FACTORY', 'NONE', 'FACTORY', 'NONE')),
+                                (8, ('ACTIVE', 'NONE', 'FACTORY', 'NONE')),
+                                (16, ('FACTORY', 'NONE', 'ACTIVE', 'NONE')),
+                                (24 | 4, ('ACTIVE', 'NONE', 'ACTIVE', 'NONE'))]:
+            for device in ('dmg0708', 'dmg0303'):
+                with self.subTest(flags=flags, device=device):
+                    self.assertEqual(self.read(answer(ull, media, device=device, flags=flags))[0], expected)
+        self.assertEqual(self.read(answer(get(9, 'ull2') + state(9, 'ull2', 4), flags=8))[0][:2], ('ACTIVE', 'NONE'))
+        _, summary = self.read(answer(ull, media, flags=24))
+        self.assertEqual(summary, 'ULL bass cut: bypass, read from DSP · Media gain: 0 dB pregain, read from DSP')
+
+    def test_no_playback_on_a_path_is_not_a_readback(self):
+        self.assertEqual(self.read(answer(flags=24, active=0))[0], ('NOT_READ', 'NO_PLAYBACK', 'NOT_READ', 'NO_PLAYBACK'))
+        reading, summary = self.read(answer(get(1, 'primary') + state(1, 'primary'), flags=24))
+        self.assertEqual(reading, ('NOT_READ', 'NO_PLAYBACK', 'NOT_READ', 'NO_PLAYBACK'))
+        self.assertIn('not read, no ULL playback during the last check', summary)
+        self.assertIn('not read, no Media playback during the last check', summary)
+
+    def test_a_read_that_did_not_match_any_known_state_is_a_failed_check(self):
+        # Four valid reads but no state line: the live filters are not what the loaded file says.
+        out = answer(get(125, 'ull1') * 4 + get(126, 'media_shared') * 4, flags=24, error='unknown_parameter_state',
+                     success=0, active=2)
+        self.assertEqual(self.read((7, out, False))[0], ('NOT_READ', 'FAILED', 'NOT_READ', 'FAILED'))
+
+    def test_evo_media_switch_is_gain_blocks_only_and_never_read(self):
+        out = answer(get(1, 'media_shared') + state(1, 'media_shared') + get(2, 'ull1') + state(2, 'ull1'),
+                     device='evo0708', flags=24)
+        reading, summary = self.read(out)
+        self.assertEqual(reading, ('ACTIVE', 'NONE', 'NOT_READ', 'NOT_READABLE'))
+        self.assertIn('Media gain: not readable here (gain blocks only)', summary)
+
+    def test_root_unsupported_timeout_and_untrustworthy_answers_read_nothing(self):
+        good = answer(get(125, 'ull1') + state(125, 'ull1'), flags=8)
+        for item, why in [
+            ((1, 'su: not found\n', False), 'NO_ROOT'),
+            ((1, 'error=root_denied\nsuccess=0\n', False), 'NO_ROOT'),
+            # RootClient when su cannot start, and system_eq.sh without root.
+            ((127, 'error=Could not start the root backend. Magisk root is required.\ndetails=x\n', False), 'NO_ROOT'),
+            ((1, 'error=Root is required for speaker EQ\nsuccess=0\n', False), 'NO_ROOT'),
+            ((3, answer(supported=0, error='unsupported_profile_or_libraries', success=0), False), 'UNSUPPORTED'),
+            ((0, good, True), 'FAILED'),
+            ((0, good.replace('eq_device_profile=dmg0708', 'eq_device_profile=other'), False), 'FAILED'),
+            ((0, good.replace('eq_factory_flags=8', 'eq_factory_flags=x'), False), 'FAILED'),
+            ((0, good.replace('eq_factory_flags=8', 'eq_factory_flags=64'), False), 'FAILED'),
+            ((0, good.replace('eq_factory_flags=8\n', ''), False), 'FAILED'),
+            ((7, good.replace('error=none', 'error=memory_canary_state_uncertain'), False), 'FAILED'),
+            ((7, good.replace('error=none', 'error=profile_or_libraries_changed'), False), 'FAILED'),
+        ]:
+            with self.subTest(why=why, output=item[1][:60]):
+                self.assertEqual(self.read(item)[0], ('NOT_READ', why, 'NOT_READ', why))
+        # A state line must be the helper's exact form; a look-alike is not a readback.
+        fake = answer('json={"op":"state","session":1,"path":"ull1","known":0,"kind":0}\n', flags=8)
+        self.assertEqual(self.read(fake)[0][0], 'NOT_READ')
+
+    def test_an_earlier_readback_survives_a_check_without_that_path_in_the_same_calibration(self):
+        first = answer(get(125, 'ull1') + state(125, 'ull1') + get(126, 'media_shared') + state(126, 'media_shared'),
+                       flags=24)
+        idle = answer(flags=24, active=0)
+        self.assertEqual(self.read(first, idle)[0], ('ACTIVE', 'NONE', 'ACTIVE', 'NONE'))
+        # Root lost later: nothing is claimed from the earlier read.
+        self.assertEqual(self.read(first, (1, 'su: not found\n', False))[0][0], 'NOT_READ')
+        # Another calibration (other flags) or device drops it.
+        self.assertEqual(self.read(first, answer(flags=8, active=0))[0], ('NOT_READ', 'NO_PLAYBACK', 'NOT_READ', 'NO_PLAYBACK'))
+        self.assertEqual(self.read(first, answer(flags=24, device='dmg0303', active=0))[0][0], 'NOT_READ')
+        # A newer readback replaces an older one.
+        later = answer(get(3, 'ull2') + state(3, 'ull2'), flags=24)
+        self.assertEqual(self.read(first, later)[0], ('ACTIVE', 'NONE', 'ACTIVE', 'NONE'))
+
+    def test_the_helper_prints_state_only_after_a_known_state_and_prints_the_flags(self):
+        # These are the facts LiveDsp rests on; if the helper changes, this must be revisited.
+        source = SYSTEM_EQ.read_text()
+        run = source.split('static int run_route(', 1)[1].split('\nstatic ', 1)[0]
+        self.assertLess(run.index('if(!known){unknown_count++;return fail_route("unknown_parameter_state");}'),
+                        run.index('printf("json={\\"op\\":\\"state\\"'))
+        self.assertIn('\\"known\\":%d', run)
+        self.assertIn('eq_factory_flags=%u', source)
+        engine = ENGINE.read_text()
+        known = engine.split('static int known_state(', 1)[1].split('\nstatic ', 1)[0]
+        self.assertIn('if(record && record->reserved!=eq_factory_flags)return 0;', known)
+        build = engine.split('static int build_state(', 1)[1].split('\nstatic ', 1)[0]
+        # The baseline carries the ULL bypass and the selected Media pregain.
+        self.assertIn('eq_factory_ull_bypass_config', build)
+        self.assertIn('eq_baseline_pregain(profile)', build)
+        profiles = (ROOT / 'tools/native/eq_device_profiles.h').read_text()
+        self.assertIn('if(profile==EQ_DMG_PROFILE_BASE+3 && (eq_factory_flags&EQ_FACTORY_MEDIA_GAIN_UNITY)){', profiles)
+        flags = (ROOT / 'tools/native/eq_factory_dsp_profiles.h').read_text()
+        self.assertIn('#define EQ_FACTORY_ULL_BASS_BYPASS 8u', flags)
+        self.assertIn('#define EQ_FACTORY_MEDIA_GAIN_UNITY 16u', flags)
+
+
+if __name__ == '__main__':
+    unittest.main()

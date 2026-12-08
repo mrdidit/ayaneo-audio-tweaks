@@ -68,7 +68,9 @@ eq_validate_v2_gains() {
 }
 
 eq_validate_headroom() {
-    case "$1" in auto|manual) :;; *) return 1;; esac
+    # peak: the app's Curve peak option. Its level is the curve's highest point,
+    # computed by the app and rounded up to 0.5 dB; the helper applies it as manual.
+    case "$1" in auto|manual|peak) :;; *) return 1;; esac
     case "$2" in 0|-[1-9]|-[1-3][0-9]|-4[0-8]) :;; *) return 1;; esac
 }
 
@@ -262,7 +264,9 @@ eq_supported() {
     support_check || return 1
     case "$FIRMWARE_PROFILE" in
         0708|0303|evo0708) return 0;;
-        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303 and Pocket EVO 0708'; return 1;;
+        # Testing: Media, ULL and Primary (game) stages, like the DMG.
+        smini0123) return 0;;
+        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303, Pocket EVO 0708 and Pocket S mini 0123'; return 1;;
     esac
 }
 
@@ -325,15 +329,19 @@ eq_native_missed_cleanly() {
     return 1
 }
 
+eq_native_mode() {
+    if [ "$1" = peak ]; then printf manual; else printf '%s' "$1"; fi
+}
+
 eq_apply_requested() {
     # Values have already passed canonical validation; splitting gains is intentional.
     if [ "$EQ_VERSION" = 1 ]; then eq_native --apply $EQ_GAINS
     elif [ "$EQ_VERSION" = 3 ]; then
         # Group order is fixed: Primary, ULL, Media.
-        eq_native --apply-v3 "$EQ_HEADROOM_MODE" "$EQ_PREAMP_HALF_DB" $EQ_GAINS \
-            "$EQ_HEADROOM_MODE_ULL" "$EQ_PREAMP_HALF_DB_ULL" $EQ_GAINS_ULL \
-            "$EQ_HEADROOM_MODE_MEDIA" "$EQ_PREAMP_HALF_DB_MEDIA" $EQ_GAINS_MEDIA
-    else eq_native --apply-v2 "$EQ_HEADROOM_MODE" "$EQ_PREAMP_HALF_DB" $EQ_GAINS; fi
+        eq_native --apply-v3 "$(eq_native_mode "$EQ_HEADROOM_MODE")" "$EQ_PREAMP_HALF_DB" $EQ_GAINS \
+            "$(eq_native_mode "$EQ_HEADROOM_MODE_ULL")" "$EQ_PREAMP_HALF_DB_ULL" $EQ_GAINS_ULL \
+            "$(eq_native_mode "$EQ_HEADROOM_MODE_MEDIA")" "$EQ_PREAMP_HALF_DB_MEDIA" $EQ_GAINS_MEDIA
+    else eq_native --apply-v2 "$(eq_native_mode "$EQ_HEADROOM_MODE")" "$EQ_PREAMP_HALF_DB" $EQ_GAINS; fi
 }
 
 eq_native_pending() {
@@ -446,7 +454,7 @@ case "$eq_command" in
         [ "$#" = 14 ] || fail 'Expected enabled, preamp mode, level and ten speaker EQ gains'
         eq_requested=$2; eq_requested_mode=$3; eq_requested_preamp=$4; shift 4
         case "$eq_requested" in 0|1) :;; *) fail 'Invalid speaker EQ enabled value';; esac
-        eq_validate_headroom "$eq_requested_mode" "$eq_requested_preamp" || fail 'Speaker EQ preamp must be auto or manual, with level half-decibels from -48 to 0'
+        eq_validate_headroom "$eq_requested_mode" "$eq_requested_preamp" || fail 'Speaker EQ preamp must be auto, manual or peak, with level half-decibels from -48 to 0'
         eq_validate_v2_gains "$@" || fail 'Speaker EQ gains must be ten half-decibel integers from -12 to 12'
         eq_requested_version=2; eq_requested_gains=$*;;
     set-v3)
@@ -456,7 +464,7 @@ case "$eq_command" in
         case "$eq_requested" in 0|1) :;; *) fail 'Invalid speaker EQ enabled value';; esac
         for eq_path in Primary ULL Media; do
             eq_parse_path "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" "${11}" "${12}" ||
-                fail "Speaker EQ $eq_path path needs preamp auto or manual, level half-decibels from -48 to 0, and ten half-decibel gains from -12 to 12"
+                fail "Speaker EQ $eq_path path needs preamp auto, manual or peak, level half-decibels from -48 to 0, and ten half-decibel gains from -12 to 12"
             case "$eq_path" in
                 Primary) eq_requested_mode=$eq_path_mode; eq_requested_preamp=$eq_path_preamp; eq_requested_gains=$eq_path_gains;;
                 ULL) eq_requested_mode_ull=$eq_path_mode; eq_requested_preamp_ull=$eq_path_preamp; eq_requested_gains_ull=$eq_path_gains;;

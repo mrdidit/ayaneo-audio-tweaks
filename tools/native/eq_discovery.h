@@ -15,7 +15,7 @@ enum {EQ_REJECT_GRAPH=1,EQ_REJECT_DEVICE=2,EQ_REJECT_CALIBRATION=4,EQ_REJECT_AIF
  EQ_REJECT_TOPOLOGY=16,EQ_REJECT_MODE=32,EQ_REJECT_RATE=64,EQ_REJECT_CHANNELS=128,
  EQ_REJECT_FORMAT=256,EQ_REJECT_DEVICE_MEDIA=512};
 /* Diagnostics only: eq_route remains unchanged because it is a journal ABI. */
-struct eq_rejected_route {u32 session_id,reasons,media[4],device_media[4],profile,profile_known;};
+struct eq_rejected_route {u32 session_id,reasons,media[4],device_media[4],profile,profile_known,stream;};
 struct eq_snapshot {struct eq_identity id;u32 count,unknown_speakers,presence_count,pad;struct eq_route routes[EQ_MAX_ROUTES];struct eq_presence presence[64];struct eq_rejected_route rejected[64];};
 struct eq_map {u64 lo,hi;int readable;};
 struct eq_saved {u64 address;u32 length;unsigned char bytes[288];};
@@ -67,7 +67,38 @@ static int key_equals(const struct eq_keys *k,u32 key,u32 value){for(u32 i=0;i<k
  * observed PCM session reports, or a music decoder (6 MP3 .. 13 Vorbis) with
  * an unset, generic-compressed (5) or raw-compressed (6) data format. S8,
  * speech codecs (14+) and packetized/DSD data formats stay excluded. The
- * speaker device must be exactly 48 kHz stereo fixed-point PCM S16..S32. */
+ * speaker device must be exactly 48 kHz stereo fixed-point PCM S16..S32.
+ * Two Media stream types open the HAL in the stream's own shape: direct PCM
+ * (PAL PCM_OFFLOAD, stream key 0xa100000f) and compressed offload (PAL
+ * COMPRESSED, 0xa100000a). For those, 88.2/96/176.4/192 kHz and mono sources
+ * are accepted as well. The same PAL code that sets each device-side MFC to the
+ * device rate also sets it to the device channel count (Session::configureMFC,
+ * pinned by tests/test_eq_rate_domain.py), and the device here must be stereo,
+ * so the filters see 48 kHz stereo then too. Every other stream type opens at
+ * 48 kHz stereo by policy and keeps the narrow rule. Inferred from static
+ * files, not heard: no hi-res or mono route has been read on a device. */
+#define EQ_STREAM_KEY 0xa1000000U
+static u32 stream_key(const struct eq_keys *k){for(u32 i=0;i<k->n;i++)if(k->key[i]==EQ_STREAM_KEY)return k->value[i];return 0;}
+static int stream_opens_own_shape(u32 stream){return stream==0xa100000fU || stream==0xa100000aU;}
+static int source_rate_supported(u32 rate,int own_shape){
+ if(rate==48000 || rate==44100)return 1;
+ return own_shape && (rate==88200 || rate==96000 || rate==176400 || rate==192000);
+}
+static int source_channels_supported(u32 channels,int own_shape){return channels==2 || (own_shape && channels==1);}
+/* The stream's calibration keys: the volume level (0xA4000000), or none at all on the
+ * three stream types the app's exact-volume option can list in PAL's <config_volume>.
+ * PAL then leaves the level key out and sets the gain directly
+ * (PayloadBuilder::populateStreamCkv, StreamPCM::setVolume: PAL_PARAM_ID_VOLUME_USING_SET_PARAM).
+ * In every speaker graph of those streams the level key calibrates only the volume
+ * control module, never a filter stage (tests/test_exact_volume.py). */
+static int stream_calibration_supported(const struct eq_keys *k,u32 stream){
+ if(k->n==1 && k->key[0]==0xa4000000U)return 1;
+ return k->n==0 && (stream==0xa100000fU || stream==0xa100000aU || stream==0xa1000011U);
+}
+static const char *stream_name(u32 stream){
+ switch(stream){case 0xa1000001U:return "deep_buffer";case 0xa100000fU:return "direct_pcm";case 0xa100000aU:return "compressed_offload";
+  case 0xa100000eU:return "low_latency";case 0xa1000011U:return "ultra_low_latency";case 0xa1000018U:return "spatial";case 0:return "none";default:return "other";}
+}
 static int source_format_supported(u32 format,u32 data_format){
  if(format>=2 && format<=5)return !data_format;
  if(format>=6 && format<=13)return !data_format || data_format==5 || data_format==6;
@@ -100,16 +131,18 @@ static int discover(struct eq_snapshot *out){
      if(strcmp(name,"CODEC_DMA-LPAIF_WSA-RX-0") || r.aif_id!=7 || r.dgkv.n!=1 || !key_equals(&r.dgkv,0xa2000000,0xa2000001) || r.dckv.n!=1 || !key_equals(&r.dckv,0xa9000000,2))reasons|=EQ_REJECT_DEVICE;
     }ap=aa;aa=pointer64(aif);
    }if(ap!=atail)goto done;
-   if(speaker){if(r.sckv.n!=1 || r.sckv.key[0]!=0xa4000000 || (r.ackv.n && (r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000)))reasons|=EQ_REJECT_CALIBRATION;
+   if(speaker){if(!stream_calibration_supported(&r.sckv,stream_key(&r.sgkv)) || (r.ackv.n && (r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000)))reasons|=EQ_REJECT_CALIBRATION;
     if(eq_profile_is_ull(r.profile)){if(r.agkv.n || r.ackv.n)reasons|=EQ_REJECT_AIF_KEYS;}else if(r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000 || r.agkv.n!=2 || !key_equals(&r.agkv,0xa2000000,0xa2000001) || !key_equals(&r.agkv,0xac000000,0xac000002))reasons|=EQ_REJECT_AIF_KEYS;
     if(an!=1 || active!=1)reasons|=EQ_REJECT_TOPOLOGY;
     if(r.mode)reasons|=EQ_REJECT_MODE;
-    if(r.media[0]!=48000 && r.media[0]!=44100)reasons|=EQ_REJECT_RATE;
-    if(r.media[1]!=2)reasons|=EQ_REJECT_CHANNELS;
+    /* Hi-res and mono only on a recognised Media profile of a stream type that opens in its own shape. */
+    int own_shape=profile_known && eq_profile_group(r.profile)==EQ_GROUP_MEDIA && stream_opens_own_shape(stream_key(&r.sgkv));
+    if(!source_rate_supported(r.media[0],own_shape))reasons|=EQ_REJECT_RATE;
+    if(!source_channels_supported(r.media[1],own_shape))reasons|=EQ_REJECT_CHANNELS;
     if(!source_format_supported(r.media[2],r.media[3]))reasons|=EQ_REJECT_FORMAT;
     if(r.device_media[0]!=48000 || r.device_media[1]!=2 || r.device_media[2]<2 || r.device_media[2]>5 || r.device_media[3]!=1)reasons|=EQ_REJECT_DEVICE_MEDIA;
     if(!reasons){if(out->count>=EQ_MAX_ROUTES)goto done;out->routes[out->count++]=r;}
-    else {struct eq_rejected_route *rejected=&out->rejected[out->unknown_speakers++];rejected->session_id=r.session_id;rejected->reasons=reasons;rejected->profile=r.profile;rejected->profile_known=profile_known;memcpy(rejected->media,r.media,sizeof(r.media));memcpy(rejected->device_media,r.device_media,sizeof(r.device_media));}
+    else {struct eq_rejected_route *rejected=&out->rejected[out->unknown_speakers++];rejected->session_id=r.session_id;rejected->reasons=reasons;rejected->profile=r.profile;rejected->profile_known=profile_known;rejected->stream=stream_key(&r.sgkv);memcpy(rejected->media,r.media,sizeof(r.media));memcpy(rejected->device_media,r.device_media,sizeof(r.device_media));}
    }
   }previous=at;at=pointer64(session);
  }if(previous!=tail)goto done;

@@ -38,7 +38,7 @@ static FILE *test_popen(const char *command,const char *mode){
 
 DMG_MAIN = r'''
 int main(void){
- CHECK(EQ_DMG_PROFILE_BASE==6 && EQ_PROFILE_COUNT==10);
+ CHECK(EQ_DMG_PROFILE_BASE==6 && EQ_SMINI_PROFILE_BASE==10 && EQ_PROFILE_COUNT==14);
  CHECK(sizeof(struct eq_journal)==118288 && sizeof(struct eq_journal_v1)==114704);
  test_hashes[0]="211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb";
  test_hashes[1]="e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374";
@@ -54,7 +54,7 @@ int main(void){
  eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard() && eq_device==EQ_DEVICE_DMG0303);
  {u32 files=0;for(u32 i=0;i<EQ_FACTORY_DSP_HASH_COUNT;i++){const struct eq_factory_dsp_hash *e=&eq_factory_dsp_hashes[i];if(strcmp(e->profile,"0303"))continue;files++;
    test_hashes[4]=e->sha256;eq_device=EQ_DEVICE_UNSELECTED;CHECK(support_guard() && eq_device==EQ_DEVICE_DMG0303 && eq_factory_flags==(e->mask&24u));
-   CHECK(!strcmp(eq_device_name(),"dmg0303"));for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_DMG_PROFILE_BASE));
+   CHECK(!strcmp(eq_device_name(),"dmg0303"));for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_DMG_PROFILE_BASE && p<EQ_SMINI_PROFILE_BASE));
    test_build="01.00_20250708_private_user";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_build="01.00_20260303_private_user";
   }CHECK(files==32);}
  for(int i=0;i<4;i++){const char *saved=test_hashes[i];test_hashes[i]=test_hashes[4];eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_hashes[i]=saved;}

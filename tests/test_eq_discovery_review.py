@@ -154,6 +154,15 @@ int main(void){
  reset();fault=25;CHECK(!discover(&snap));
  reset();p64(sess+0xf8,0x1234);CHECK(!route_guard(&good.id,&good.routes[0],1));
  reset();put32(sc+4,9);CHECK(discover(&snap) && same_incarnation(&good.id,&good.routes[0],&snap.id,&snap.routes[0]));CHECK(!route_guard(&good.id,&good.routes[0],0));
+ /* Exact volume: PAL leaves the level key out of the stream's calibration keys on the
+  * stream types listed in <config_volume>. Only direct PCM, compressed offload and ULL
+  * may have none; every other stream type, and any other key, is still rejected. */
+ reset();p64(sess+0x28,0);CHECK(discover(&snap) && snap.count==1 && !snap.unknown_speakers && snap.routes[0].sckv.n==0);
+ { static const u32 streams[]={0xa100000f,0xa100000a};
+   for(u32 i=0;i<2;i++){reset();p64(sess+0x28,0);put32(sk+4,streams[i]);CHECK(discover(&snap) && !snap.count && snap.unknown_speakers==1 && !(snap.rejected[0].reasons&EQ_REJECT_CALIBRATION));} }
+ { static const u32 streams[]={0xa1000001,0xa100000e,0xa1000018,0xa1000005,0xdeadbeef};
+   for(u32 i=0;i<5;i++){reset();p64(sess+0x28,0);put32(sk+4,streams[i]);CHECK(discover(&snap) && !snap.count && snap.unknown_speakers==1 && (snap.rejected[0].reasons&EQ_REJECT_CALIBRATION));} }
+ reset();put32(sc,0xa5000000);CHECK(discover(&snap) && !snap.count && snap.unknown_speakers==1 && snap.rejected[0].reasons==EQ_REJECT_CALIBRATION);
  puts("INDEPENDENT_DISCOVERY_CHECKS_PASSED");return 0;
 }
 '''

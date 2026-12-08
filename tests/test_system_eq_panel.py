@@ -33,10 +33,11 @@ STUBS = {
  public void runOnUiThread(Runnable r){tasks.add(r);} public void flush(){Runnable r;while((r=tasks.poll())!=null)r.run();}
  public boolean isFinishing(){return false;} public boolean isDestroyed(){return false;} }
 """,
+'android/os/SystemClock.java': 'package android.os; public class SystemClock { public static long now; public static long uptimeMillis(){return now;} }',
 'android/os/Looper.java': 'package android.os; public class Looper { public static Looper getMainLooper(){return new Looper();} }',
 'android/os/Handler.java': r"""package android.os; import java.util.*; public class Handler {
  private final List<Runnable> tasks=new ArrayList<>(); public Handler(Looper l){}
- public boolean post(Runnable r){tasks.add(r);return true;} public boolean postDelayed(Runnable r,long n){return post(r);}
+ public boolean post(Runnable r){tasks.add(r);return true;} public long lastDelay=-1; public boolean postDelayed(Runnable r,long n){lastDelay=n;return post(r);}
  public void removeCallbacks(Runnable r){tasks.removeIf(x->x==r);} public void removeCallbacksAndMessages(Object x){tasks.clear();}
  public int count(){return tasks.size();} public void fire(){List<Runnable> copy=new ArrayList<>(tasks);tasks.clear();for(Runnable r:copy)r.run();}}
 """,
@@ -375,6 +376,31 @@ public class PanelHarness {
     for(SeekBar s:g.s)check(s.getProgress()==12,"malformed path settings are ignored as a whole");
    }
   }
+  // Curve peak: the request carries the curve's own highest point, rounded up to 0.5 dB.
+  try(Fixture f=new Fixture()){
+   f.initial("ten","auto",0,new int[10]);
+   int[] curve={4,4,4,2,2,-6,-6,-6,-6,-6};
+   ((RadioButton)field(f.p,"peakHeadroom")).setChecked(true);
+   for(int i=0;i<10;i++)f.s[i].user(curve[i]+12);
+   check(f.h.lastDelay==350,"short default delay "+f.h.lastDelay);
+   check(text(f.p,"headroom").equals("Curve peak preamp: −4 dB"),"peak text "+text(f.p,"headroom"));
+   check(((EqCurveView)field(f.p,"curve")).preamp==-4f,"curve offset");
+   f.r.replies.add(result("ten",1,"peak",-8,curve,0,0,false));f.h.fire();f.calls(2);f.settle();
+   RootClient.Call c=f.r.calls.get(1);check(c.mode.equals("peak")&&c.preamp==-8&&Arrays.equals(c.gains,curve),"peak request "+c.mode+" "+c.preamp);
+   check(((RadioButton)field(f.p,"peakHeadroom")).isChecked(),"peak kept after the answer");
+   // A curve that only cuts costs nothing.
+   for(int i=0;i<5;i++)f.s[i].user(12);
+   f.r.replies.add(result("ten",1,"peak",0,new int[]{0,0,0,0,0,-6,-6,-6,-6,-6},0,0,false));f.h.fire();f.calls(3);f.settle();
+   check(f.r.calls.get(2).preamp==0,"cut-only peak is 0 dB");
+   // Delay EQ writes: fader changes wait the chosen time; the on/off switch does not.
+   SeekBar delay=field(f.p,"writeDelay");delay.user(3);
+   check(text(f.p,"writeDelayValue").equals("3 s")&&f.a.getSharedPreferences(EqPrefs.FILE,0).getInt(EqPrefs.WRITE_DELAY,-1)==3,"delay saved");
+   f.s[0].user(14);check(f.h.lastDelay==3000,"fader waits the delay "+f.h.lastDelay);
+   ((Switch)field(f.p,"enabled")).setChecked(false);check(f.h.lastDelay==350,"switch is prompt "+f.h.lastDelay);
+   delay.user(0);check(text(f.p,"writeDelayValue").equals("Off"),"delay off text");
+   f.s[0].user(15);check(f.h.lastDelay==350,"off is the short default");
+   delay.user(10);f.s[0].user(16);check(f.h.lastDelay==10000,"ten seconds at most");
+  }
   System.out.println("PANEL_STATE_CHECKS_PASSED");
  }
 }
@@ -391,7 +417,7 @@ class SystemEqPanelTests(unittest.TestCase):
             for name, text in STUBS.items():
                 path=directory/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text);sources.append(str(path))
             harness=directory/'dev/dmgaudio/fix/PanelHarness.java';harness.write_text(HARNESS)
-            result=subprocess.run(['java','com.sun.tools.javac.Main','-encoding','UTF-8','-d',str(directory),*sources,str(PANEL),str(PANEL.with_name('EqPrefs.java')),str(PANEL.with_name('EqSpec.java')),str(PANEL.with_name('Library.java')),str(PANEL.with_name('PresetFile.java')),str(harness)],capture_output=True,text=True,timeout=30)
+            result=subprocess.run(['java','com.sun.tools.javac.Main','-encoding','UTF-8','-d',str(directory),*sources,str(PANEL),str(PANEL.with_name('EqPrefs.java')),str(PANEL.with_name('EqSpec.java')),str(PANEL.with_name('EqResponse.java')),str(PANEL.with_name('Library.java')),str(PANEL.with_name('PresetFile.java')),str(harness)],capture_output=True,text=True,timeout=30)
             self.assertEqual(result.returncode,0,result.stderr)
             result=subprocess.run(['java','-cp',str(directory),'dev.dmgaudio.fix.PanelHarness'],capture_output=True,text=True,timeout=20)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)

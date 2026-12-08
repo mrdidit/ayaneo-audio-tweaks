@@ -129,11 +129,10 @@ class KofiSceneTests(unittest.TestCase):
         self.assertIn('dialogActions(open, stay)', ask)
         self.assertEqual(ask.count('startActivity('), 1)
         self.assertIn('open.setOnClickListener', ask[:ask.index('startActivity(')])
-        # Nowhere else in the app is a web page opened, and the app asks for no network access.
+        # Nowhere else in the app is a web page opened; the app's own network use is the update check only.
         self.assertEqual(source.count('KOFI_PAGE'), 3)
         self.assertEqual(source.count('Intent.ACTION_VIEW'), 1)
-        manifest = (ROOT / 'app/src/main/AndroidManifest.xml').read_text()
-        self.assertNotIn('android.permission.INTERNET', manifest)
+        self.assertNotIn('KOFI_PAGE', (JAVA / 'UpdateClient.java').read_text())
         settings = source[source.index('private View buildSettings()'):source.index('private Switch option(')]
         self.assertIn('kofi.setOnClickListener(v -> askKofi())', settings)
         self.assertLess(settings.index('"Share presets"'), settings.index('new KofiView(this)'))

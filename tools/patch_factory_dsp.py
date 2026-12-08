@@ -4,7 +4,10 @@
 Bits 0..2 retain the released expander variants byte-for-byte. Bit 3 replaces
 only the ULL stereo bass shelf with the tested unity stage; bit 4 replaces only
 EVO's three Media Gain values with unity, and on DMG 0708 the one Media Gain
-value and the Media filter stage's pregain. New payloads are appended to POOL and
+value and the Media filter stage's pregain, and on the Pocket S mini its one Media
+Gain value. On the Pocket S mini the Primary (game) filter stage is the third
+factory cut: bit 3 also replaces its four-stage bass cut with one unity stage,
+and bit 4 also sets its active -6 dB pregain to unity. New payloads are appended to POOL and
 only selected calibration pointers are redirected, including when a source
 payload is shared by unrelated parameters or consumers in other chunks.
 """
@@ -17,6 +20,7 @@ from patch_mbdrc_expander import Acdb, offset_occurrences, require, sha256
 import patch_mbdrc_expander_groups as dmg0708
 import patch_mbdrc_expander_0303 as dmg0303
 import patch_mbdrc_expander_evo as evo0708
+import patch_mbdrc_expander_smini as smini0123
 
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = ROOT / 'app/src/main/assets/payload'
@@ -44,6 +48,17 @@ STOCK_MEDIA_CONFIG = bytes.fromhex(
     '0200000002000000000000000000000004000000000000000000010085'
     '70e33f6fe26781e273b73e0e75688107779b3e02000000')
 MEDIA_SUBGRAPH = 0xb0000008
+PRIMARY_SUBGRAPH = 0xb0000025
+# Pocket S mini Primary (game, low latency) filter stage: switched on, four
+# factory stages on L+R (about -10 dB below 300 Hz) and an active -6 dB pregain.
+STOCK_SMINI_PRIMARY_CONFIG = bytes.fromhex(
+    '01000000060000000000000000000400d7eda13e166236863dbe3f3bed635086ebadfb39dea9d7'
+    '3f5fe7cb80f14da23f5fe7cb80d0f7793fb88aaf3f1ad07381411f653f1ad07381faa9143fb524'
+    '773f86cc1e83cb8ef83e86cc1e8380b36f3e0200020002000200')
+# One unity stage on L+R: the shape of the S mini's stock Media configuration.
+UNITY_STAGE_CONFIG = (struct.pack('<IIIHH', 1, 6, 0, 0, 1) + struct.pack('<5i', 1 << 30, 0, 0, 0, 0)
+                      + struct.pack('<hh', 2, 0))
+PRIMARY_STREAMS = ((0xa100000e, 1), (0xa100000e, 2), (0xa1000018, 1))
 PROFILES = {
     '0708': {
         'legacy': dmg0708, 'max_mask': 31, 'asset_dir': PAYLOAD / 'config',
@@ -69,6 +84,19 @@ PROFILES = {
         'source': ROOT / 'EVO/vendor/QRD_DVT_acdb_cal.acdb',
         'ull': ((0xb000004c, 0x430f, 0x1b7e2), (0xb000004d, 0x4312, 0x1b81a)),
         'ull_pool': 0x225ae0,
+    },
+    'smini0123': {
+        'legacy': smini0123, 'max_mask': 31, 'asset_dir': PAYLOAD / 'config/smini0123',
+        'source': ROOT / 'diagnostics/devices/pocket-s-mini-20260123/compatibility-20261122-1739/vendor/QRD_DVT_acdb_cal.acdb',
+        # Both ULL filter stages use one CDDO slot; the ULL bypass replaces it once.
+        'ull': ((0xb000004c, 0x42f6, 0x1b0b6), (0xb000004d, 0x42f9, 0x1b0b6)),
+        'ull_pool': 0x1c98d0,
+        # One Media Gain block (-3 dB) on every speaker Media graph. The Media
+        # filter stage (MSIIR 0x40e5) is switched off at the factory, so its
+        # -6 dB pregain is not in the signal path and stays as it is.
+        'media_gain_only': (0x42e6, 0x19716, 0xed3fc, 0x16a7),
+        # Primary filter stage: instance, CONFIG slot, CONFIG POOL offset, pregain slot.
+        'primary_stage': (0x40e6, 0x1a4b2, 0x225be8, 0x1a4ae),
     },
 }
 MEDIA_GAINS = (
@@ -99,7 +127,7 @@ def validate_source(source, profile):
         row, = [r for r in rows if r.parameter == MSIIR_CONFIG]
         require(row.pointer_offset == slot and row.pool_offset == spec['ull_pool'],
                 'Unexpected ULL CONFIG reference')
-    require(offset_occurrences(source, spec['ull_pool']) == sorted(x[2] for x in spec['ull']),
+    require(offset_occurrences(source, spec['ull_pool']) == sorted({x[2] for x in spec['ull']}),
             'Unexpected ULL payload consumers')
     if 'media_gain' in spec:
         sg = MEDIA_SUBGRAPH
@@ -139,6 +167,60 @@ def validate_source(source, profile):
                     for stream, inst in ((0xa1000001, 1), (0xa1000001, 2), (0xa100000a, 1), (0xa100000f, 1))}
         require({tuple(sorted(keys)) for keys, sgs in graphs if sg in sgs} == expected,
                 'Unexpected DMG Media graph scope')
+    if 'media_gain_only' in spec:
+        sg = MEDIA_SUBGRAPH
+        instance, slot, pool, gain = spec['media_gain_only']
+        require([m for m in inventory if (m[0], m[3]) == (sg, instance)] ==
+                [(sg, 2, 0x07001002, instance)], 'Unexpected S mini Media Gain module identity')
+        rows = [r for r in refs if (r.subgraph, r.instance) == (sg, instance)]
+        require(len(rows) == 2 and all(r.keys == () for r in rows) and
+                {r.parameter: r.payload for r in rows} == {
+                    GAIN_VALUE: struct.pack('<I', gain), GLOBAL_ENABLE: struct.pack('<I', 1)},
+                'Unexpected S mini Media Gain parameters/calibration keys')
+        row, = [r for r in rows if r.parameter == GAIN_VALUE]
+        require((row.pointer_offset, row.pool_offset) == (slot, pool), 'Unexpected S mini Media Gain reference')
+        # The stock value is shared with other parameters; they keep it.
+        require(slot in offset_occurrences(source, pool), 'Unexpected S mini Media Gain consumers')
+        # The Media filter stage is off at the factory: its pregain is inactive.
+        stage = {r.parameter: r.payload for r in refs if (r.subgraph, r.instance) == (sg, 0x40e5)}
+        require(stage.get(GLOBAL_ENABLE) == struct.pack('<I', 0) and stage.get(PREGAIN) == STOCK_MEDIA_PREGAIN,
+                'Unexpected S mini Media filter stage state')
+        # Speaker playback graphs: this is the only Gain block that is not unity.
+        speaker = {sgid for keys, sgs in graphs for sgid in sgs
+                   if 0xa1000000 in dict(keys) and dict(keys).get(0xa2000000) == 0xa2000001
+                   and dict(keys).get(0xac000000, 0xac000002) == 0xac000002}
+        gains = {(m[0], m[3]) for m in inventory if m[2] == 0x07001002 and m[0] in speaker}
+        require(gains == {(sg, instance), (0xb0000025, 0x42f5)}, 'Unexpected S mini speaker Gain modules')
+        require({r.parameter: r.payload for r in refs if (r.subgraph, r.instance) == (0xb0000025, 0x42f5)} ==
+                {GAIN_VALUE: UNITY_GAIN, GLOBAL_ENABLE: struct.pack('<I', 1)}, 'Unexpected S mini LL Gain block')
+        expected = {tuple(sorted(((0xa1000000, stream), (0xa2000000, 0xa2000001),
+                                  (0xab000000, inst), (0xac000000, 0xac000002))))
+                    for stream, inst in ((0xa1000001, 1), (0xa1000001, 2), (0xa100000a, 1), (0xa100000f, 1))}
+        require({tuple(sorted(keys)) for keys, sgs in graphs if sg in sgs} == expected,
+                'Unexpected S mini Media graph scope')
+    if 'primary_stage' in spec:
+        sg = PRIMARY_SUBGRAPH
+        instance, config_slot, config_pool, pregain_slot = spec['primary_stage']
+        require([m for m in inventory if (m[0], m[3]) == (sg, instance)] ==
+                [(sg, 2, 0x07001014, instance)], 'Unexpected S mini Primary MSIIR module identity')
+        rows = [r for r in refs if (r.subgraph, r.instance) == (sg, instance)]
+        require(len(rows) == 4 and all(r.keys == () for r in rows) and
+                {r.parameter: r.payload for r in rows} == {
+                    GLOBAL_ENABLE: struct.pack('<I', 1), CHANNEL_ENABLE: struct.pack('<4I', 1, 6, 0, 1),
+                    PREGAIN: STOCK_MEDIA_PREGAIN, MSIIR_CONFIG: STOCK_SMINI_PRIMARY_CONFIG},
+                'Unexpected S mini Primary MSIIR parameters/calibration keys')
+        config, = [r for r in rows if r.parameter == MSIIR_CONFIG]
+        pregain, = [r for r in rows if r.parameter == PREGAIN]
+        require((config.pointer_offset, config.pool_offset) == (config_slot, config_pool)
+                and pregain.pointer_offset == pregain_slot, 'Unexpected S mini Primary references')
+        require(offset_occurrences(source, config_pool) == [config_slot], 'Unexpected S mini Primary filter consumers')
+        # The stock pregain body is shared with other parameters; they keep it.
+        require(pregain_slot in offset_occurrences(source, pregain.pool_offset), 'Unexpected S mini Primary pregain consumers')
+        expected = {tuple(sorted(((0xa1000000, stream), (0xa2000000, 0xa2000001),
+                                  (0xab000000, inst), (0xac000000, 0xac000002))))
+                    for stream, inst in PRIMARY_STREAMS}
+        require({tuple(sorted(keys)) for keys, sgs in graphs if sg in sgs} == expected,
+                'Unexpected S mini Primary graph scope')
     if profile == 'evo0708':
         for name, sg, instance, slot, pool, gain in MEDIA_GAINS:
             require([m for m in inventory if (m[0], m[3]) == (sg, instance)] ==
@@ -163,12 +245,23 @@ def validate_source(source, profile):
 
 
 def replacement(row, profile, mask):
+    if 'primary_stage' in PROFILES[profile] and (row.subgraph, row.instance) == (
+            PRIMARY_SUBGRAPH, PROFILES[profile]['primary_stage'][0]):
+        if mask & ULL_BASS_BYPASS and row.parameter == MSIIR_CONFIG:
+            require(row.payload == STOCK_SMINI_PRIMARY_CONFIG, 'Unexpected S mini Primary filter payload')
+            return UNITY_STAGE_CONFIG
+        if mask & MEDIA_GAIN_UNITY and row.parameter == PREGAIN:
+            require(row.payload == STOCK_MEDIA_PREGAIN, 'Unexpected S mini Primary pregain payload')
+            return UNITY_MEDIA_PREGAIN
     if mask & ULL_BASS_BYPASS and row.parameter == MSIIR_CONFIG:
         if (row.subgraph, row.instance) in {(s, i) for s, i, _ in PROFILES[profile]['ull']}:
             require(row.payload == STOCK_ULL, 'Unexpected ULL source payload')
             return ULL_BYPASS
     if mask & MEDIA_GAIN_UNITY and profile == 'evo0708' and row.parameter == GAIN_VALUE:
         if (row.subgraph, row.instance) in {(s, i) for _, s, i, _, _, _ in MEDIA_GAINS}:
+            return UNITY_GAIN
+    if mask & MEDIA_GAIN_UNITY and 'media_gain_only' in PROFILES[profile] and row.subgraph == MEDIA_SUBGRAPH:
+        if (row.instance, row.parameter) == (PROFILES[profile]['media_gain_only'][0], GAIN_VALUE):
             return UNITY_GAIN
     if mask & MEDIA_GAIN_UNITY and 'media_gain' in PROFILES[profile] and row.subgraph == MEDIA_SUBGRAPH:
         spec = PROFILES[profile]
@@ -250,6 +343,8 @@ def make_variant(source, profile, mask):
         'ull_bass_bypass': bool(mask & ULL_BASS_BYPASS),
         'media_gain_unity': bool(mask & MEDIA_GAIN_UNITY),
         'media_pregain_unity': bool(mask & MEDIA_GAIN_UNITY) and 'media_pregain' in spec,
+        'primary_bass_cut_bypass': bool(mask & ULL_BASS_BYPASS) and 'primary_stage' in spec,
+        'primary_pregain_unity': bool(mask & MEDIA_GAIN_UNITY) and 'primary_stage' in spec,
         'factory_changes': edits, 'appended_pool_bytes': len(appended),
         'audit': {'calibration_references': len(refs), 'all_unselected_payloads_identical': True,
                   'all_original_pool_bytes_preserved_from_expander_base': True,
@@ -271,8 +366,39 @@ def build_profile(source, profile):
                 'factory_options_default': {'ull_bass_bypass': False, 'media_gain_unity': False},
                 'variants': {str(mask): {'asset': f'QRD_DVT_acdb_cal.expander_{mask}.acdb' if mask else None,
                                          **report} for mask, (_, report) in results.items()},
-                'limits': 'Exact firmware calibrations. Boot/restart required; file hashes identify loaded calibration, not live DSP readback. DMG ULL bypass, EVO Media gain unity and DMG Media gain and pregain unity require listening verification.'}
+                'limits': 'Exact firmware calibrations. Boot/restart required; file hashes identify loaded calibration, not live DSP readback. DMG ULL bypass, EVO Media gain unity, DMG Media gain and pregain unity and S mini Media gain unity, Primary bass cut bypass and Primary pregain unity require listening verification.'}
     return results, manifest
+
+
+# Masks 8-31 of the earlier S mini test build, made before the Primary filter edits. They
+# are recognised as this app's own mounted files so the next Apply can replace them; nothing
+# loads them as current (the EQ helper does not accept them).
+SUPERSEDED = {'smini0123': {
+    8: '7a487404a286f1830e6c56c9c5ce84bde736534a65e071890e5cbb57f175bc92',
+    9: '9ba6f8d566c38ff52e59aeb5ae6bd4c532ef70d43904c15a0ea0b564305a7ecb',
+    10: '28899a38fbfc58b7e7fb6680bf03755381a1230b7edd663ff7658906b0e1e996',
+    11: 'e609acf97e76db072baaf76c424ddfb96c954f3b00f1e7990dcb381bf8f6b748',
+    12: '4955ad1b4df6ddb82f419da5a01481e7d49811fb90711a68e71a8849c40bf563',
+    13: 'ce5c6d7424934c6c42b77937256e3ef632ede3d8e66e35542377add4d548f30a',
+    14: 'da8174e6eeaf7bed8903f359a381212199733a8b00dada45c655e4ffdd49d58a',
+    15: 'bf406a1ddcd12fd9db27647d41745752002da15559651fa076735a8d183fe23d',
+    16: '71a291b4bf232ed02bcb7e56b65df7fa61cdfe12e6840c8a80991b544826aaaa',
+    17: '3e9ba57dc3d7e884d5de2da4c0d5c545bbcbb1e20ec9687aadaaf1145782be88',
+    18: 'd8db5aee6f9d1a0f135144afa28651ff5ad83a2949ea8e63bce03c82e3007c60',
+    19: 'c0e9c079aad8d92f0ef1786a23683f2dd8cf00902d50836cd4684e50b4bebc90',
+    20: 'c961ba5d4b1a20e076bf4bea37d6844149153681415d53885de25e6c21a94186',
+    21: '3529f3a364f7c131ef8de0b04df80ad4d08633c2c0b78333c6d2f9f67015fc04',
+    22: 'e6225886af72c9f4f6b7b5d7bf48d8a477b2ccbf8381309eee027a04ad7a5c9d',
+    23: '51d5cfe86eb2dd61761436d3e47bbabed2f0193087e00261393454426b9b4b96',
+    24: '21058eac4c82744e1e961a67583f26fb2d5ac418cdc4f62db0b7bbcef2a908ba',
+    25: 'ab4f1d42d15de3168ec0ed32db694833b55cc94a9c10968f6fc0086daa691d97',
+    26: 'd1e4b2bf22c864fadaed6ca41ad5ed13d56dda928f0f949e6b94682bc7b2fe77',
+    27: 'c5da11eb9f123d1498681372bf08821bf9989414223e877649644a82eb0b925f',
+    28: '6768010ec33053b4d65adf8b489aa62eb11bcfdae7a00cc53cfb082c43fc3517',
+    29: '81d5dacd8d8283c1f64b56ee41ecd65eefdd2dbd4f8a77f98f3f9632d7077b42',
+    30: '2723ace0eecdf1d84d8cfa7c48b0f065f9fc2015d617beb5f9b92317be0f2060',
+    31: '4bceec5e21d633f6af94c94afde595d67f115c481250013c5cb6dbf88f5dbc72',
+}}
 
 
 def render_shell(manifests):
@@ -289,6 +415,11 @@ def render_shell(manifests):
     lines += ['        *) return 1;;', '    esac', '}', 'factory_dsp_masks() {', '    case "$1" in']
     for profile, manifest in manifests.items():
         lines.append(f'        {profile}) printf \'%s\\n\' "{" ".join(manifest["variants"])}";;')
+    lines += ['        *) return 1;;', '    esac', '}', '# Superseded own files: replaceable by Apply, never current.',
+              'factory_dsp_superseded_mask() {', '    case "$1:$2" in']
+    for profile, variants in SUPERSEDED.items():
+        for mask, sha in variants.items():
+            lines.append(f'        {profile}:{sha}) printf \'%s\\n\' {mask};;')
     lines += ['        *) return 1;;', '    esac', '}', '']
     return '\n'.join(lines)
 
@@ -307,6 +438,8 @@ def render_native(manifests):
               '/* DMG 0708 with the Media gain flag: the Media filter stage is loaded with unity pregain. */',
               'static const unsigned char eq_factory_dmg_media_stock_pregain[16] = {' + ','.join(map(str, STOCK_MEDIA_PREGAIN)) + '};',
               'static const unsigned char eq_factory_dmg_media_unity_pregain[16] = {' + ','.join(map(str, UNITY_MEDIA_PREGAIN)) + '};',
+              '/* S mini Primary: the ULL bass flag loads one unity stage; the Media gain flag loads unity pregain. */',
+              'static const unsigned char eq_factory_smini_primary_bypass_config[40] = {' + ','.join(map(str, UNITY_STAGE_CONFIG)) + '};',
               '#endif', '']
     return '\n'.join(lines)
 

@@ -84,7 +84,7 @@ class LibraryTests(unittest.TestCase):
             harness = directory / 'LibraryHarness.java'
             harness.write_text(HARNESS, encoding='utf-8')
             subprocess.run(['java', 'com.sun.tools.javac.Main', '-encoding', 'UTF-8', '-d', str(directory / 'classes'),
-                            str(JAVA / 'Library.java'), str(JAVA / 'EqSpec.java'), str(harness)],
+                            str(JAVA / 'Library.java'), str(JAVA / 'EqSpec.java'), str(JAVA / 'EqResponse.java'), str(harness)],
                            check=True, capture_output=True, text=True, timeout=60)
             done = subprocess.run(['java', '-cp', str(directory / 'classes'), 'dev.dmgaudio.fix.LibraryHarness'],
                                   capture_output=True, text=True, timeout=30)

@@ -14,8 +14,7 @@ import android.view.View;
  * not a measurement of the speakers.
  */
 final class EqCurveView extends View {
-    static final double[] FREQUENCIES = {31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
-    private static final double SAMPLE_RATE = 48000;
+    static final double[] FREQUENCIES = EqResponse.FREQUENCIES;
     private static final double LOW = 20;
     private static final double HIGH = 20000;
     private static final float RANGE_DB = 12;
@@ -53,51 +52,11 @@ final class EqCurveView extends View {
     /** Combined gain in decibels at {@link #POINTS} logarithmically spaced frequencies. */
     static float[] respond(int[] gainsHalfDb) {
         float[] total = new float[POINTS];
-        for (int band = 0; band < FREQUENCIES.length && band < gainsHalfDb.length; band++) {
-            if (gainsHalfDb[band] == 0) continue;
-            double[] c = design(band, gainsHalfDb[band] / 2.0);
-            for (int point = 0; point < POINTS; point++) {
-                double frequency = LOW * Math.pow(HIGH / LOW, point / (double) (POINTS - 1));
-                double w = 2 * Math.PI * frequency / SAMPLE_RATE;
-                double cos1 = Math.cos(w);
-                double cos2 = Math.cos(2 * w);
-                double numerator = c[0] * c[0] + c[1] * c[1] + c[2] * c[2]
-                        + 2 * (c[0] * c[1] + c[1] * c[2]) * cos1 + 2 * c[0] * c[2] * cos2;
-                double denominator = 1 + c[3] * c[3] + c[4] * c[4]
-                        + 2 * (c[3] + c[3] * c[4]) * cos1 + 2 * c[4] * cos2;
-                total[point] += (float) (10 * Math.log10(Math.max(1e-12, numerator / denominator)));
-            }
+        double[][] designs = EqResponse.designs(gainsHalfDb);
+        for (int point = 0; point < POINTS; point++) {
+            total[point] = (float) EqResponse.totalDb(designs, LOW * Math.pow(HIGH / LOW, point / (double) (POINTS - 1)));
         }
         return total;
-    }
-
-    /** Normalised b0, b1, b2, a1, a2 for one band, as in tools/eq_generate_fixtures.py. */
-    private static double[] design(int band, double gainDb) {
-        double a = Math.pow(10, gainDb / 40);
-        double omega = 2 * Math.PI * FREQUENCIES[band] / SAMPLE_RATE;
-        double c = Math.cos(omega);
-        double[] b;
-        double[] den;
-        if (band > 0 && band < FREQUENCIES.length - 1) {
-            double alpha = Math.sin(omega) / (2 * .7);
-            b = new double[]{1 + alpha * a, -2 * c, 1 - alpha * a};
-            den = new double[]{1 + alpha / a, -2 * c, 1 - alpha / a};
-        } else {
-            double alpha = Math.sin(omega) / Math.sqrt(2);
-            double beta = 2 * Math.sqrt(a) * alpha;
-            if (band == 0) {
-                b = new double[]{a * ((a + 1) - (a - 1) * c + beta), 2 * a * ((a - 1) - (a + 1) * c),
-                        a * ((a + 1) - (a - 1) * c - beta)};
-                den = new double[]{(a + 1) + (a - 1) * c + beta, -2 * ((a - 1) + (a + 1) * c),
-                        (a + 1) + (a - 1) * c - beta};
-            } else {
-                b = new double[]{a * ((a + 1) + (a - 1) * c + beta), -2 * a * ((a - 1) + (a + 1) * c),
-                        a * ((a + 1) + (a - 1) * c - beta)};
-                den = new double[]{(a + 1) - (a - 1) * c + beta, 2 * ((a - 1) - (a + 1) * c),
-                        (a + 1) - (a - 1) * c - beta};
-            }
-        }
-        return new double[]{b[0] / den[0], b[1] / den[0], b[2] / den[0], den[1] / den[0], den[2] / den[0]};
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {

@@ -101,11 +101,16 @@ public final class RouteOverlayStatus {
                 int deviceChannels = number(fields, prefix + "device_channels", Integer.MAX_VALUE);
                 int deviceFormat = number(fields, prefix + "device_format", Integer.MAX_VALUE);
                 int deviceData = number(fields, prefix + "device_data_format", Integer.MAX_VALUE);
+                // Direct PCM and compressed offload open in the stream's own rate and channels.
+                String streamType = fields.get(prefix + "stream");
+                boolean ownShape = "Media".equals(family) && opensOwnShape(streamType);
+                String shown = streamLabel(streamType) + stream(sourceFormat, sourceRate, sourceChannels);
                 if (supported == 1) {
                     // Reject contradictory records rather than showing a green label.
                     // These mirror the native gates in tools/native/eq_discovery.h.
                     if (reasons != 0 || "unknown".equals(path)
-                            || !sourceRateSupported(sourceRate) || sourceChannels != 2
+                            || !sourceRateSupported(sourceRate, ownShape)
+                            || !sourceChannelsSupported(sourceChannels, ownShape)
                             || !sourceFormatSupported(sourceFormat, sourceData)
                             || deviceRate != DEVICE_RATE || deviceChannels != 2
                             || !devicePcm(deviceFormat) || deviceData != FIXED_POINT)
@@ -113,14 +118,13 @@ public final class RouteOverlayStatus {
                     actualAccepted++;
                     // The title already says the route is supported: describe the stream instead.
                     // The EQ stage runs after the resampler, at the speaker's 48 kHz.
-                    details.add(label + ": " + kind(path) + "\n"
-                            + stream(sourceFormat, sourceRate, sourceChannels)
+                    details.add(label + ": " + kind(path) + "\n" + shown
                             + " → speaker " + frequency(deviceRate) + " " + sampleSize(deviceFormat));
                 } else {
                     if (reasons == 0) return unavailable();
-                    details.add(label + ": " + rejection(reasons, sourceRate, sourceChannels,
+                    details.add(label + ": " + rejection(reasons, ownShape, sourceRate, sourceChannels,
                             sourceFormat, sourceData, deviceRate, deviceChannels, deviceFormat, deviceData)
-                            + "\n" + stream(sourceFormat, sourceRate, sourceChannels));
+                            + "\n" + shown);
                 }
                 paths.add(family);
             }
@@ -152,9 +156,22 @@ public final class RouteOverlayStatus {
     private static final int DEVICE_RATE = 48000;
     private static final int FIXED_POINT = 1;
 
-    /** A source is resampled to the speaker rate before the EQ stage. */
-    private static boolean sourceRateSupported(int rate) {
-        return rate == 48000 || rate == 44100;
+    /**
+     * A source is resampled to the speaker rate before the EQ stage. Hi-res and mono sources
+     * reach the speaker only through the two Media stream types that open in the stream's
+     * own shape. These mirror the native gates in tools/native/eq_discovery.h.
+     */
+    private static boolean sourceRateSupported(int rate, boolean ownShape) {
+        if (rate == 48000 || rate == 44100) return true;
+        return ownShape && (rate == 88200 || rate == 96000 || rate == 176400 || rate == 192000);
+    }
+
+    private static boolean sourceChannelsSupported(int channels, boolean ownShape) {
+        return channels == 2 || (ownShape && channels == 1);
+    }
+
+    private static boolean opensOwnShape(String stream) {
+        return "direct_pcm".equals(stream) || "compressed_offload".equals(stream);
     }
 
     private static boolean pcm(int format) {
@@ -244,6 +261,20 @@ public final class RouteOverlayStatus {
                 + (channels == 2 ? "stereo" : channels == 1 ? "mono" : channels + " channels");
     }
 
+    /** The stream type the helper read (route_N_stream), as a short prefix; nothing when unknown. */
+    static String streamLabel(String stream) {
+        if (stream == null) return "";
+        switch (stream) {
+            case "deep_buffer": return "Deep buffer · ";
+            case "direct_pcm": return "Direct PCM · ";
+            case "compressed_offload": return "Compressed · ";
+            case "low_latency": return "Primary · ";
+            case "ultra_low_latency": return "ULL · ";
+            case "spatial": return "Spatial · ";
+            default: return "";
+        }
+    }
+
     private static String routeLabel(String path) {
         if ("media_shared".equals(path)) return "Media";
         if ("media_deep_buffer".equals(path)) return "Media / deep buffer";
@@ -251,11 +282,13 @@ public final class RouteOverlayStatus {
         return family(path);
     }
 
-    private static String rejection(int flags, int rate, int channels, int format, int data,
+    private static String rejection(int flags, boolean ownShape, int rate, int channels, int format, int data,
                                     int deviceRate, int deviceChannels, int deviceFormat, int deviceData) {
         LinkedHashSet<String> reasons = new LinkedHashSet<>();
-        if ((flags & 64) != 0) reasons.add(frequency(rate) + " source; needs 48 or 44.1 kHz");
-        if ((flags & 128) != 0) reasons.add(channels + " source channels; needs stereo");
+        if ((flags & 64) != 0) reasons.add(frequency(rate) + " source; needs "
+                + (ownShape ? "44.1, 48, 88.2, 96, 176.4 or 192 kHz" : "48 or 44.1 kHz"));
+        if ((flags & 128) != 0) reasons.add(channels + " source channels; needs "
+                + (ownShape ? "mono or stereo" : "stereo"));
         if ((flags & 256) != 0) {
             if (format == 1) reasons.add("8-bit source; needs 16/24/32-bit PCM or a music codec");
             else if (pcm(format) || musicCodec(format))
@@ -286,7 +319,7 @@ public final class RouteOverlayStatus {
         return rate + " Hz";
     }
 
-    private static boolean rootDenied(int exitCode, String output, String error) {
+    static boolean rootDenied(int exitCode, String output, String error) {
         if ("root_required".equals(error) || "root_denied".equals(error)) return true;
         if (exitCode == 0) return false;
         String lower = output.toLowerCase(Locale.ROOT);

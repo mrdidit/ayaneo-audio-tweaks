@@ -1,0 +1,523 @@
+{
+  "scope": "Local saved firmware, policy, and actual HAL binary only. No package inventory, APK inspection, device queries, playback, volume changes, or device writes performed for this report.",
+  "sources": {
+    "actual_hal": {
+      "path": "diagnostics/precision-test/audio.primary.kalama.so",
+      "sha256": "a61e1a95b7ffb9ef9748082a4e081b8b7eeb4cac6ffea3ab884d7db68a1275de"
+    },
+    "stock_policy": {
+      "path": "diagnostics/config/audio/sku_kalama_qssi/audio_policy_configuration.xml",
+      "sha256": "c3bbaf29e8e2260995182698cd518824e879fc4120b2401c4cec4ee6750d2c7d"
+    },
+    "current_precision_policy_candidate": {
+      "path": "app/src/main/assets/payload/config/audio_policy_configuration.pcm8_24.xml",
+      "sha256": "86ab1c93fad5ff281b16ba71a23cefd6ca7822692dad46b3a0da9591df55579c"
+    },
+    "actual_usecase_kv": {
+      "path": "diagnostics/precision-test/usecaseKvManager.xml",
+      "sha256": "3bea108a1e29803c9e8d2e6a618aa8f9afe0b36f123c0fb135b0ced644cfb6a1"
+    },
+    "pal_enum_reference": {
+      "path": "diagnostics/precision-test/reference-source/PalDefs.h",
+      "sha256": "4f90530e2e7558b0da12ac22de38f669fe816ee1a08973042e2f9a3c264b157a"
+    }
+  },
+  "canonical_policy_device_path": "/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml",
+  "primary_precision_change": "Current precision overlay changes only primary output format from PCM_16_BIT to PCM_8_24_BIT. It changes no output flags, routes, other output profiles, or these flag-to-PAL branches.",
+  "actual_binary_function": {
+    "name": "StreamOutPrimary::GetPalStreamType(audio_output_flags_t)",
+    "exported_thunk_vaddr": "0x83410",
+    "body_vaddr": "0x57b08",
+    "body_file_offset": "0x57b08",
+    "body_end_exclusive": "0x57ba4",
+    "disassembly": [
+      {
+        "vaddr": "0x57b08",
+        "instruction": "bti c"
+      },
+      {
+        "vaddr": "0x57b0c",
+        "instruction": "tbnz w0, #0xf, #0x57b30"
+      },
+      {
+        "vaddr": "0x57b10",
+        "instruction": "mov w8, w0"
+      },
+      {
+        "vaddr": "0x57b14",
+        "instruction": "tbnz w0, #8, #0x57b38"
+      },
+      {
+        "vaddr": "0x57b18",
+        "instruction": "tbnz w8, #0x12, #0x57b40"
+      },
+      {
+        "vaddr": "0x57b1c",
+        "instruction": "tbnz w8, #2, #0x57b48"
+      },
+      {
+        "vaddr": "0x57b20",
+        "instruction": "cmp w8, #0x104"
+      },
+      {
+        "vaddr": "0x57b24",
+        "instruction": "b.ne #0x57b50"
+      },
+      {
+        "vaddr": "0x57b28",
+        "instruction": "mov w0, #9"
+      },
+      {
+        "vaddr": "0x57b2c",
+        "instruction": "ret "
+      },
+      {
+        "vaddr": "0x57b30",
+        "instruction": "mov w0, #5"
+      },
+      {
+        "vaddr": "0x57b34",
+        "instruction": "ret "
+      },
+      {
+        "vaddr": "0x57b38",
+        "instruction": "mov w0, #0x13"
+      },
+      {
+        "vaddr": "0x57b3c",
+        "instruction": "ret "
+      },
+      {
+        "vaddr": "0x57b40",
+        "instruction": "mov w0, #0x1b"
+      },
+      {
+        "vaddr": "0x57b44",
+        "instruction": "ret "
+      },
+      {
+        "vaddr": "0x57b48",
+        "instruction": "mov w0, #1"
+      },
+      {
+        "vaddr": "0x57b4c",
+        "instruction": "ret "
+      },
+      {
+        "vaddr": "0x57b50",
+        "instruction": "tbnz w8, #3, #0x57b80"
+      },
+      {
+        "vaddr": "0x57b54",
+        "instruction": "mov w0, #0x13"
+      },
+      {
+        "vaddr": "0x57b58",
+        "instruction": "mov w9, #0x4001"
+      },
+      {
+        "vaddr": "0x57b5c",
+        "instruction": "cmp w8, w9"
+      },
+      {
+        "vaddr": "0x57b60",
+        "instruction": "b.eq #0x57b98"
+      },
+      {
+        "vaddr": "0x57b64",
+        "instruction": "tbnz w8, #0xe, #0x57b98"
+      },
+      {
+        "vaddr": "0x57b68",
+        "instruction": "cmp w8, #0x31"
+      },
+      {
+        "vaddr": "0x57b6c",
+        "instruction": "b.eq #0x57b9c"
+      },
+      {
+        "vaddr": "0x57b70",
+        "instruction": "cmp w8, #1"
+      },
+      {
+        "vaddr": "0x57b74",
+        "instruction": "b.ne #0x57b88"
+      },
+      {
+        "vaddr": "0x57b78",
+        "instruction": "mov w0, #0x12"
+      },
+      {
+        "vaddr": "0x57b7c",
+        "instruction": "ret "
+      },
+      {
+        "vaddr": "0x57b80",
+        "instruction": "mov w0, #2"
+      },
+      {
+        "vaddr": "0x57b84",
+        "instruction": "ret "
+      },
+      {
+        "vaddr": "0x57b88",
+        "instruction": "tbnz w8, #4, #0x57b9c"
+      },
+      {
+        "vaddr": "0x57b8c",
+        "instruction": "cmp w8, #0x10, lsl #12"
+      },
+      {
+        "vaddr": "0x57b90",
+        "instruction": "mov w8, #7"
+      },
+      {
+        "vaddr": "0x57b94",
+        "instruction": "cinc w0, w8, ne"
+      },
+      {
+        "vaddr": "0x57b98",
+        "instruction": "ret "
+      },
+      {
+        "vaddr": "0x57b9c",
+        "instruction": "mov w0, #3"
+      },
+      {
+        "vaddr": "0x57ba0",
+        "instruction": "ret "
+      }
+    ],
+    "abi_note": "Android output flag numbers are standard audio_output_flags_t ABI; PAL numeric type names are cross-referenced to the matching public PalDefs.h. Branch instructions and return numbers come directly from the saved device HAL."
+  },
+  "speaker_route_sources": [
+    "primary output",
+    "deep_buffer",
+    "direct_pcm",
+    "compressed_offload",
+    "voip_rx",
+    "mmap_no_irq_out",
+    "haptics output"
+  ],
+  "policy_output_profiles": [
+    {
+      "name": "primary output",
+      "flags": [
+        "AUDIO_OUTPUT_FLAG_FAST",
+        "AUDIO_OUTPUT_FLAG_PRIMARY"
+      ],
+      "listed_in_speaker_route": true,
+      "formats": [
+        "AUDIO_FORMAT_PCM_16_BIT"
+      ],
+      "sample_rates": [
+        "48000"
+      ]
+    },
+    {
+      "name": "haptics output",
+      "flags": [],
+      "listed_in_speaker_route": true,
+      "formats": [
+        "AUDIO_FORMAT_PCM_16_BIT"
+      ],
+      "sample_rates": [
+        "48000"
+      ]
+    },
+    {
+      "name": "deep_buffer",
+      "flags": [
+        "AUDIO_OUTPUT_FLAG_DEEP_BUFFER"
+      ],
+      "listed_in_speaker_route": true,
+      "formats": [
+        "AUDIO_FORMAT_PCM_16_BIT",
+        "AUDIO_FORMAT_PCM_8_24_BIT",
+        "AUDIO_FORMAT_PCM_24_BIT_PACKED",
+        "AUDIO_FORMAT_PCM_32_BIT"
+      ],
+      "sample_rates": [
+        "48000"
+      ]
+    },
+    {
+      "name": "mmap_no_irq_out",
+      "flags": [
+        "AUDIO_OUTPUT_FLAG_DIRECT",
+        "AUDIO_OUTPUT_FLAG_MMAP_NOIRQ"
+      ],
+      "listed_in_speaker_route": true,
+      "formats": [
+        "AUDIO_FORMAT_PCM_16_BIT",
+        "AUDIO_FORMAT_PCM_8_24_BIT",
+        "AUDIO_FORMAT_PCM_24_BIT_PACKED",
+        "AUDIO_FORMAT_PCM_32_BIT"
+      ],
+      "sample_rates": [
+        "48000"
+      ]
+    },
+    {
+      "name": "hifi_playback",
+      "flags": [],
+      "listed_in_speaker_route": false,
+      "formats": [],
+      "sample_rates": []
+    },
+    {
+      "name": "spatial output",
+      "flags": [
+        "AUDIO_OUTPUT_FLAG_SPATIALIZER"
+      ],
+      "listed_in_speaker_route": false,
+      "formats": [
+        "AUDIO_FORMAT_PCM_16_BIT"
+      ],
+      "sample_rates": [
+        "48000"
+      ]
+    },
+    {
+      "name": "direct_pcm",
+      "flags": [
+        "AUDIO_OUTPUT_FLAG_DIRECT"
+      ],
+      "listed_in_speaker_route": true,
+      "formats": [
+        "AUDIO_FORMAT_PCM_16_BIT",
+        "AUDIO_FORMAT_PCM_8_24_BIT",
+        "AUDIO_FORMAT_PCM_24_BIT_PACKED",
+        "AUDIO_FORMAT_PCM_32_BIT"
+      ],
+      "sample_rates": [
+        "11025",
+        "12000",
+        "128000",
+        "16000",
+        "176400",
+        "192000",
+        "22050",
+        "24000",
+        "32000",
+        "352800",
+        "384000",
+        "44100",
+        "48000",
+        "64000",
+        "8000",
+        "88200",
+        "96000"
+      ]
+    },
+    {
+      "name": "compressed_offload",
+      "flags": [
+        "AUDIO_OUTPUT_FLAG_DIRECT",
+        "AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD",
+        "AUDIO_OUTPUT_FLAG_NON_BLOCKING",
+        "AUDIO_OUTPUT_FLAG_GAPLESS_OFFLOAD"
+      ],
+      "listed_in_speaker_route": true,
+      "formats": [
+        "AUDIO_FORMAT_MP3",
+        "AUDIO_FORMAT_FLAC",
+        "AUDIO_FORMAT_ALAC",
+        "AUDIO_FORMAT_APE",
+        "AUDIO_FORMAT_AAC_LC",
+        "AUDIO_FORMAT_AAC_HE_V1",
+        "AUDIO_FORMAT_AAC_HE_V2",
+        "AUDIO_FORMAT_DTS",
+        "AUDIO_FORMAT_DTS_HD",
+        "AUDIO_FORMAT_WMA",
+        "AUDIO_FORMAT_WMA_PRO",
+        "AUDIO_FORMAT_VORBIS",
+        "AUDIO_FORMAT_AAC_ADTS_LC",
+        "AUDIO_FORMAT_AAC_ADTS_HE_V1",
+        "AUDIO_FORMAT_AAC_ADTS_HE_V2"
+      ],
+      "sample_rates": [
+        "11025",
+        "12000",
+        "128000",
+        "16000",
+        "176400",
+        "192000",
+        "22050",
+        "24000",
+        "32000",
+        "44100",
+        "48000",
+        "64000",
+        "8000",
+        "88200",
+        "96000"
+      ]
+    },
+    {
+      "name": "voice_tx",
+      "flags": [],
+      "listed_in_speaker_route": false,
+      "formats": [
+        "AUDIO_FORMAT_PCM_16_BIT"
+      ],
+      "sample_rates": [
+        "16000",
+        "48000",
+        "8000"
+      ]
+    },
+    {
+      "name": "voip_rx",
+      "flags": [
+        "AUDIO_OUTPUT_FLAG_VOIP_RX"
+      ],
+      "listed_in_speaker_route": true,
+      "formats": [
+        "AUDIO_FORMAT_PCM_16_BIT"
+      ],
+      "sample_rates": [
+        "16000",
+        "32000",
+        "48000",
+        "8000"
+      ]
+    },
+    {
+      "name": "incall_music_uplink",
+      "flags": [
+        "AUDIO_OUTPUT_FLAG_INCALL_MUSIC"
+      ],
+      "listed_in_speaker_route": false,
+      "formats": [
+        "AUDIO_FORMAT_PCM_16_BIT"
+      ],
+      "sample_rates": [
+        "16000",
+        "48000",
+        "8000"
+      ]
+    }
+  ],
+  "verified_flag_to_stream_map": [
+    {
+      "policy_port": "primary output",
+      "android_flags_numeric": "0x6",
+      "android_flags": "FAST|PRIMARY",
+      "pal_type_numeric": 1,
+      "pal_type": "PAL_STREAM_LOW_LATENCY",
+      "streamrx_gkv_key": "0xA1000000",
+      "streamrx_gkv_value": "0xA100000E",
+      "branch_evidence_vaddr": "0x57b1c",
+      "return_evidence_vaddr": "0x57b48",
+      "listed_in_speaker_route": true
+    },
+    {
+      "policy_port": "deep_buffer",
+      "android_flags_numeric": "0x8",
+      "android_flags": "DEEP_BUFFER",
+      "pal_type_numeric": 2,
+      "pal_type": "PAL_STREAM_DEEP_BUFFER",
+      "streamrx_gkv_key": "0xA1000000",
+      "streamrx_gkv_value": "0xA1000001",
+      "branch_evidence_vaddr": "0x57b50",
+      "return_evidence_vaddr": "0x57b80",
+      "listed_in_speaker_route": true
+    },
+    {
+      "policy_port": "direct_pcm",
+      "android_flags_numeric": "0x1",
+      "android_flags": "DIRECT",
+      "pal_type_numeric": 18,
+      "pal_type": "PAL_STREAM_PCM_OFFLOAD",
+      "streamrx_gkv_key": "0xA1000000",
+      "streamrx_gkv_value": "0xA100000F",
+      "branch_evidence_vaddr": "0x57b70",
+      "return_evidence_vaddr": "0x57b78",
+      "listed_in_speaker_route": true
+    },
+    {
+      "policy_port": "compressed_offload",
+      "android_flags_numeric": "0x20031",
+      "android_flags": "DIRECT|COMPRESS_OFFLOAD|NON_BLOCKING|GAPLESS_OFFLOAD",
+      "pal_type_numeric": 3,
+      "pal_type": "PAL_STREAM_COMPRESSED",
+      "streamrx_gkv_key": "0xA1000000",
+      "streamrx_gkv_value": "0xA100000A",
+      "branch_evidence_vaddr": "0x57b88",
+      "return_evidence_vaddr": "0x57b9c",
+      "listed_in_speaker_route": true
+    },
+    {
+      "policy_port": "mmap_no_irq_out",
+      "android_flags_numeric": "0x4001",
+      "android_flags": "DIRECT|MMAP_NOIRQ",
+      "pal_type_numeric": 19,
+      "pal_type": "PAL_STREAM_ULTRA_LOW_LATENCY",
+      "streamrx_gkv_key": "0xA1000000",
+      "streamrx_gkv_value": "0xA1000011",
+      "branch_evidence_vaddr": "0x57b58",
+      "return_evidence_vaddr": "0x57b54",
+      "listed_in_speaker_route": true
+    },
+    {
+      "policy_port": "spatial output",
+      "android_flags_numeric": "0x40000",
+      "android_flags": "SPATIALIZER",
+      "pal_type_numeric": 27,
+      "pal_type": "PAL_STREAM_SPATIAL_AUDIO",
+      "streamrx_gkv_key": "0xA1000000",
+      "streamrx_gkv_value": "0xA1000018",
+      "branch_evidence_vaddr": "0x57b18",
+      "return_evidence_vaddr": "0x57b40",
+      "listed_in_speaker_route": false
+    }
+  ],
+  "additional_binary_observations": [
+    "RAW flag bit8 returns PAL_ULTRA_LOW_LATENCY19 before FAST; the raw FAST|RAW mixPort in this saved policy is commented out and is not parsed as an active port.",
+    "MMAP_NOIRQ bit14 also independently returns PAL_ULTRA_LOW_LATENCY19 after earlier FAST/deep branches.",
+    "Flags0 reach generic PAL8, but this does not prove haptics output uses generic: stream setup may override special-use streams. This report focuses on music/game candidate outputs.",
+    "The spatial output profile exists but is not listed in this policy's Speaker route. ACDB spatial speaker graph existence alone does not establish current policy reachability."
+  ],
+  "speaker_devicepp_selection": {
+    "actual_xml_lines": "809-831",
+    "ordinary_stream_types": [
+      "PAL_STREAM_DEEP_BUFFER",
+      "PAL_STREAM_PCM_OFFLOAD",
+      "PAL_STREAM_COMPRESSED",
+      "PAL_STREAM_LOW_LATENCY",
+      "PAL_STREAM_GENERIC",
+      "PAL_STREAM_SPATIAL_AUDIO"
+    ],
+    "ordinary_device_gkv": {
+      "0xA2000000": "0xA2000001",
+      "0xAC000000": "0xAC000002"
+    },
+    "mspp_custom_config_devicepp": "0xAC00000B",
+    "ull_caution": "PAL_STREAM_ULTRA_LOW_LATENCY is absent from the actual speaker devicepps selector list. Independent full ACDB decoding nevertheless finds untagged MBDRC modules in its speaker graphs: SG4c/IID42f5 and SG4d/IID42f9. Do not infer no processing from the missing DEVICEPP key or tag; see speaker-path-coverage.json. Live selection remains to be observed.",
+    "coverage_caution": "The same DEVICEPP_RX key does not imply the same graph/subgraph or MBDRC MIID/tuning across different STREAMRX keys. Use the independently decoded complete speaker graph matrix.",
+    "independent_static_matrix": "diagnostics/precision-test/speaker-path-coverage.json"
+  },
+  "api_and_app_interpretation": [
+    "Native game, emulator, Java app, and media player are not audio route names. None proves a particular PAL stream or DSP graph.",
+    "AudioTrack can request low latency, normal mixed PCM, power-saving/deep buffering, or supported direct/offload modes through its performance/format/attribute choices. Policy acceptance and selected output must be observed.",
+    "OpenSL ES performance requests can obtain a fast track or fall back to a normal mixed track. The API name does not prove a distinct HAL output.",
+    "AAudio/Oboe low-latency requests may use MMAP or legacy mixed output; Oboe may use AAudio or OpenSL ES. Sharing mode, device support and fallbacks affect the result.",
+    "An AudioTrack that is not accepted as a FAST track can still run in the normal mixer of the FAST|PRIMARY HAL output. Per-track FAST status is not the output flags-to-PAL classification.",
+    "A supported encoded media stream may use compressed offload. Emulator-generated PCM is not itself compressed offload merely because the ROM or game resources are compressed."
+  ],
+  "empirical_coverage_required": [
+    "Wait for the user to install and start their chosen app/game and indicate readiness; do not inventory or auto-launch anything.",
+    "With a repeatable quiet passage chosen by the user, record current active (non-standby) AudioFlinger output flags, format, sample rate and associated active track; historical thread entries are insufficient.",
+    "Resolve existing STARTED RX speaker AGM session and merged GKV from current process metadata; Android AudioTrack session IDs are not AGM session IDs.",
+    "With one active speaker Flinger output and one STARTED RX speaker AGM graph, association is strong. Concurrent same-route sessions require additional joining evidence and otherwise remain ambiguous.",
+    "Capture/listen to the chosen backend at the already-agreed low steps and a comfortable higher step. Do not switch backend/volume/playback on the user's behalf.",
+    "If the app exposes another audio backend and the user chooses to test it, repeat the route observation; a different backend name can still produce the same graph.",
+    "Treat additional apps on the same confirmed graph as app-level samples; treat deep-buffer, direct/offload, and MMAP graphs as distinct DSP coverage until observed or independently decoded."
+  ],
+  "limitations": [
+    "No newly installed emulator route or listening result is claimed.",
+    "This is a flag/graph selection map, not evidence that every declared output is simultaneously usable.",
+    "Narrow expander candidate coverage must be compared against the separate full speaker ACDB graph matrix before claiming all-app support."
+  ]
+}

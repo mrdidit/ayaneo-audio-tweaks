@@ -15,7 +15,9 @@ import android.widget.SeekBar;
  *
  * Touch: drag the fader cap. A touch that starts elsewhere on the track is left
  * to the page, so scrolling past the faders cannot change the sound by
- * accident. Gamepad or keyboard: left and right move
+ * accident. Touching a cap also picks that band: it takes the focus and stays
+ * highlighted and held, so the D-pad or stick then moves it, until another band
+ * is picked. Gamepad or keyboard: left and right move
  * between bands as usual; press A (or Enter) to hold the fader, then up and down
  * change it and A or B releases it. Holding is explicit so that up and down can
  * still leave the row of faders.
@@ -37,6 +39,8 @@ final class BandSlider extends SeekBar {
         setBackground(null);
         setPadding(0, 0, 0, 0);
         setFocusable(true);
+        // A touched band takes the focus, so the controller carries on with it.
+        setFocusableInTouchMode(true);
         setDefaultFocusHighlightEnabled(false); // The cap draws its own focus ring.
     }
 
@@ -147,6 +151,8 @@ final class BandSlider extends SeekBar {
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 tracking = true;
                 setPressed(true);
+                if (!isFocused()) requestFocus();
+                held = true; // Picked: highlighted, and up and down move it. No sound: the touch is the feedback.
                 if (client != null) client.onStartTrackingTouch(this);
                 invalidate();
                 return true;

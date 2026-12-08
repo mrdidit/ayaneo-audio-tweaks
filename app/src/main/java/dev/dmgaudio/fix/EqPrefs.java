@@ -11,6 +11,18 @@ final class EqPrefs {
     static final String ON_INTENT = "eq_on_intent";
     /** Whether EQ should be switched back on after a restart. Defaults to true. */
     static final String RESTORE_ON_BOOT = "restore_on_boot";
+    /** Seconds to wait after the last fader change before writing, 0..10; 0 is the short default. */
+    static final String WRITE_DELAY = "write_delay_s";
+    static final int WRITE_DELAY_MAX_S = 10;
+    static final long DEFAULT_WRITE_DELAY_MS = 350;
+
+    static int writeDelaySeconds(android.content.SharedPreferences preferences) {
+        return Math.max(0, Math.min(WRITE_DELAY_MAX_S, preferences.getInt(WRITE_DELAY, 0)));
+    }
+
+    static long writeDelayMs(int seconds) {
+        return seconds <= 0 ? DEFAULT_WRITE_DELAY_MS : Math.min(WRITE_DELAY_MAX_S, seconds) * 1000L;
+    }
     static final String LAST_TIME = "boot_restore_time";
     static final String LAST_OUTCOME = "boot_restore_outcome";
     static final String LAST_DETAIL = "boot_restore_detail";

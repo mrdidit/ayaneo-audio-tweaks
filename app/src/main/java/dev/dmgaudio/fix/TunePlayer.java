@@ -34,6 +34,7 @@ final class TunePlayer {
     private static int request;
     private static short[] samples;
     private static short[] mediaSamples;
+    private static short[] silence;
     private static long stoppedAt = -OUTPUT_LINGER_MS;
     private static volatile boolean mediaBoost = true;
 
@@ -55,7 +56,15 @@ final class TunePlayer {
     static void setMediaBoost(boolean value) { mediaBoost = value; }
 
     /** Starts the loop on a path. The tune is made on first use, off the main thread; failed runs there too. */
-    static void start(final int path, final Runnable failed) {
+    static void start(final int path, final Runnable failed) { start(path, failed, false); }
+
+    /**
+     * Opens the same looping stream on a path, with nothing but silence in it. A check of the
+     * speaker path only needs the path open, and nobody gets music they did not ask for.
+     */
+    static void startSilent(final int path, final Runnable failed) { start(path, failed, true); }
+
+    private static void start(final int path, final Runnable failed, final boolean silent) {
         final int mine;
         synchronized (LOCK) {
             if (wanted) return;
@@ -67,12 +76,15 @@ final class TunePlayer {
         new Thread(() -> {
             try {
                 short[] tune;
-                synchronized (LOCK) { tune = samples; }
-                if (tune == null) {
+                synchronized (LOCK) { tune = silent ? silence : samples; }
+                if (tune == null && silent) {
+                    tune = new short[Tune.FRAMES * 2];
+                    synchronized (LOCK) { silence = tune; }
+                } else if (tune == null) {
                     tune = Tune.render();
                     synchronized (LOCK) { samples = tune; }
                 }
-                if (path == MEDIA && !mediaBoost) {
+                if (path == MEDIA && (silent || !mediaBoost)) {
                     startTrack(tune, true, mine);
                 } else if (path == MEDIA) {
                     // The Media path is tuned quieter than the others; see Tune.MEDIA_GAIN_DB.

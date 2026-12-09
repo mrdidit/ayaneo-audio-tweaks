@@ -1120,16 +1120,16 @@ public final class MainActivity extends Activity implements Help.Shower {
         LinearLayout route = Ui.card(this);
         body.addView(route, new LinearLayout.LayoutParams(-1, -2));
         route.addView(Ui.caption(this, "Playback checks"));
-        Ui.add(route, Ui.label(this, "Start a game or music first. Route shows which speaker path the sound is taking, "
-                + "its format and whether Speaker EQ reaches it. Tweaks confirms 24-bit output, the idle detector "
-                + "and the volume curve while that sound plays.", 13, Ui.MUTED), 6);
+        Ui.add(route, Ui.label(this, "Route shows which speaker path a game or music is taking, its format and "
+                + "whether Speaker EQ reaches it: start the sound first. Verify tweaks needs nothing playing: it plays "
+                + "the app's own sample, muted, on each speaker path and reads the DSP while it does.", 13, Ui.MUTED), 6);
         LinearLayout checkButtons = Ui.row(this);
         // The app's own blips would be found as playback, so these two buttons stay silent.
         routeButton = Ui.sound(Ui.button(this, "Check route", Ui.BUTTON_TONAL), Sfx.NONE);
         routeButton.setOnClickListener(v -> checkRoute());
         checkButtons.addView(routeButton, new LinearLayout.LayoutParams(0, -2, 1));
         verifyButton = Ui.sound(Ui.button(this, "Verify tweaks", Ui.BUTTON_TONAL), Sfx.NONE);
-        verifyButton.setOnClickListener(v -> perform("verify"));
+        verifyButton.setOnClickListener(v -> confirmVerify());
         LinearLayout.LayoutParams verifyParams = new LinearLayout.LayoutParams(0, -2, 1);
         verifyParams.setMarginStart(dp(8));
         checkButtons.addView(verifyButton, verifyParams);
@@ -1138,9 +1138,10 @@ public final class MainActivity extends Activity implements Help.Shower {
                 + "path it uses (Primary, ULL or Media), the stream's format and whether Speaker EQ can reach it. "
                 + "Use it to learn which path a game uses. It reads only, and waits a few seconds for the app's "
                 + "own sounds to end so it does not find those.");
-        Help.set(verifyButton, "Verify tweaks", "Checks, while your sound plays, that the tweaks from the Tweaks page "
-                + "are really in effect: the 24-bit output format, the idle detector and the volume curve. "
-                + "It reads only. The results also appear on the Overview page.");
+        Help.set(verifyButton, "Verify tweaks", "Plays the app's sample, muted, on the Primary, ULL and Media speaker "
+                + "paths in turn, and checks during each that the tweaks from the Tweaks page are really in effect: "
+                + "the expanders, the ULL bass and Media volume changes, 24-bit output, the idle detector and the "
+                + "volume curve. It reads only. The results also appear on the Overview page.");
         Ui.addDivider(route, 12);
         route.addView(Ui.caption(this, "Route"));
         routeTitle = Ui.title(this, "Not checked", 17);
@@ -1581,6 +1582,85 @@ public final class MainActivity extends Activity implements Help.Shower {
                 && eq.getBoolean(EqPrefs.RESTORE_ON_BOOT, true) ? Ui.ACCENT : Ui.TEXT);
     }
 
+    /** Says what Verify tweaks will do before it starts: it plays something, if silently. */
+    private void confirmVerify() {
+        if (busy || verifyRunning) return;
+        LinearLayout body = dialogBody("Verify tweaks",
+                "The app plays its own sample on the Primary, ULL and Media speaker paths, about 4 seconds each. "
+                + "The sample is muted, so you will hear nothing: a check needs the path open, not the sound.");
+        Ui.add(body, Ui.label(this, "While each path plays, the app reads the speaker's DSP and confirms the tweaks "
+                + "from the Tweaks page. Nothing is changed. It takes about 20 seconds; keep headphones unplugged.",
+                13, Ui.MUTED), 8);
+        Button start = Ui.sound(Ui.button(this, "Start", Ui.BUTTON_PRIMARY), Sfx.NONE);
+        Button cancel = Ui.cancel(this, "Cancel");
+        Ui.add(body, dialogActions(start, cancel), 16);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        start.setOnClickListener(v -> {
+            dialog.dismiss();
+            perform("verify");
+        });
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        present(dialog, 440);
+    }
+
+    /** What the guided check found on each path, for the Diagnostics page. Written by the worker. */
+    private volatile String guidedPaths = "";
+    /** A sample is kept open this long, so the Speaker EQ worker never sees its path close mid-write. */
+    private static final long GUIDED_STEP_MS = 4500;
+
+    /**
+     * Runs on a worker thread. Plays the silent sample on each speaker path in turn and reads the
+     * DSP during each; the tweaks check runs while Primary plays. Returns that check's answer.
+     */
+    private RootClient.Result guidedChecks() {
+        final int[] paths = {TunePlayer.PRIMARY, TunePlayer.ULL, TunePlayer.MEDIA};
+        StringBuilder found = new StringBuilder();
+        RootClient.Result tweaks = null;
+        for (int step = 0; step < paths.length; step++) {
+            final int path = paths[step];
+            final String name = SAMPLE_PATHS[path];
+            final String progress = "Checking " + name + " (" + (step + 1) + "/3)… The sample plays muted.";
+            runOnUiThread(() -> { if (verifyRunning) verifyDetail.setText(progress); });
+            if (path == TunePlayer.MEDIA) {
+                // Media opening beside a Primary output that is still closing changes the speaker's format.
+                long wait = TunePlayer.settledAt() - android.os.SystemClock.uptimeMillis();
+                if (wait > 0) pause(Math.min(wait, 5000));
+            }
+            final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+            long started = android.os.SystemClock.uptimeMillis();
+            TunePlayer.startSilent(path, () -> failed.set(true));
+            pause(1500);
+            String line;
+            if (failed.get() || !TunePlayer.alive()) {
+                line = name + ": the sample could not be played on this path.";
+            } else {
+                final String played = TunePlayer.describe();
+                RootClient.Result eq = root.inspectSystemEq();
+                for (int again = 0; again < 3 && audioBusy(eq); again++) {
+                    pause(1000);
+                    eq = root.inspectSystemEq();
+                }
+                if (path == TunePlayer.PRIMARY) tweaks = root.run("verify");
+                line = LiveDsp.guidedLine(path, eq.timedOut, eq.output);
+                final RootClient.Result read = eq;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    appendReport("verify_sample · " + name + " · " + played, read);
+                    liveDsp = liveDsp.merge(LiveDsp.parse(read.exitCode, read.output, read.timedOut));
+                    renderTiles();
+                    renderFacts();
+                });
+            }
+            found.append(found.length() == 0 ? "" : "\n").append(line);
+            long left = started + GUIDED_STEP_MS - android.os.SystemClock.uptimeMillis();
+            if (left > 0) pause(left);
+            TunePlayer.stop();
+        }
+        guidedPaths = found.toString();
+        runOnUiThread(() -> { if (verifyRunning) verifyDetail.setText("Reading the tweaks…"); });
+        return tweaks != null ? tweaks : root.run("verify");
+    }
+
     /**
      * Runs on a worker thread before a playback check. The app's own sounds are playback too,
      * so they are held back and the last one is given time to leave the speaker output.
@@ -1666,8 +1746,9 @@ public final class MainActivity extends Activity implements Help.Shower {
         return "24-bit output: " + precisionDescription(value("precision_state", "unknown"))
                 + "\nIdle detector: " + gateDescription(gate)
                 + "\nVolume curve: " + volumeDescription(value("volume_state", "unknown"))
+                + (guidedPaths.isEmpty() ? "" : "\n" + guidedPaths)
                 + "\nChecked at " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date()) + "."
-                + ("idle".equals(gate) ? "\nNo speaker playback was found. Start a game or music and verify again." : "");
+                + ("idle".equals(gate) ? "\nNo speaker playback was found. Unplug headphones and verify again." : "");
     }
 
     private void copyReport() {
@@ -2459,9 +2540,10 @@ public final class MainActivity extends Activity implements Help.Shower {
         if (verifying) {
             verifyRunning = true;
             stopSample("Stopped for the playback check.");
+            guidedPaths = "";
             verifyDetail.setText(Math.max(Sfx.quietAt(), TunePlayer.quietAt()) > android.os.SystemClock.uptimeMillis()
                     ? "Waiting a few seconds for the app's own sounds to end, so they are not found as playback."
-                    : "Verifying…");
+                    : "Starting…");
             updateControls();
         }
         worker.execute(() -> {
@@ -2470,9 +2552,11 @@ public final class MainActivity extends Activity implements Help.Shower {
                     ? root.apply(volume, gate, eqMode, precision,
                             expanderLl, expanderUll, expanderMedia, periodicEq,
                             selectedVolumeMode, selectedCustomCurve,
-                            ullBassBypass, mediaGainUnity, exactMusic, exactUll, gamePath) : root.run(action);
+                            ullBassBypass, mediaGainUnity, exactMusic, exactUll, gamePath)
+                    : verifying ? guidedChecks() : root.run(action);
             // A check that found the audio backend busy for a moment tries again by itself.
             for (int again = 0; verifying && again < 4 && audioBusy(attempt); again++) {
+                // Each path's sample has been closed by now; this repeats only the tweaks read.
                 pause(1500);
                 attempt = root.run(action);
             }
@@ -3339,6 +3423,10 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     private void startSample() {
         if (systemEqPanel == null) return;
+        if (verifyRunning) {
+            systemEqPanel.setSample(false, "Verify tweaks is using the sample. Try again when it ends.");
+            return;
+        }
         final int path = samplePathWanted();
         // The route overlay is for games and players. The sample names its own path beside its
         // button, so the tile goes away when the sample starts; Show overlay brings it back.

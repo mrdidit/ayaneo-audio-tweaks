@@ -213,7 +213,7 @@ class FactoryDspClientTests(unittest.TestCase):
             for ull in ['0', '1']:
                 self.assertEqual(shlex.split(self.invoke('exactargs', music, ull)), [music, ull])
         source = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/MainActivity.java').read_text()
-        self.assertIn('ullBassBypass, mediaGainUnity, exactMusic, exactUll, gamePath) : root.run(action);', source)
+        self.assertIn('ullBassBypass, mediaGainUnity, exactMusic, exactUll, gamePath)\n                    : verifying ? guidedChecks() : root.run(action);', source)
         self.assertIn('final boolean exactMusic = exactSupported && exactMusicSwitch.isChecked();', source)
         self.assertIn('final boolean exactUll = exactSupported && exactUllSwitch.isChecked();', source)
 

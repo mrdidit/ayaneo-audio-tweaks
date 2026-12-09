@@ -84,6 +84,45 @@ final class LiveDsp {
         return path.startsWith("media_") ? EXPANDER_MEDIA : -1;
     }
 
+    /** The speaker paths whose DSP one answer of the Speaker EQ backend read, in the order it read them. */
+    static Set<String> routesRead(String output) {
+        Set<String> read = new java.util.LinkedHashSet<>();
+        if (output == null || output.length() > 256 * 1024) return read;
+        for (String line : output.split("\\r?\\n")) {
+            for (Pattern pattern : new Pattern[]{STATE, GET, FACTORY}) {
+                Matcher found = pattern.matcher(line);
+                if (found.find()) { read.add(found.group(1)); break; }
+            }
+        }
+        return read;
+    }
+
+    /**
+     * One line of the guided Verify tweaks: whether the DSP of the path the muted sample was sent
+     * to (an expander group) was read while it played.
+     */
+    static String guidedLine(int group, boolean timedOut, String output) {
+        String name = GROUP_NAMES[group];
+        if (timedOut) return name + ": the DSP read took too long.";
+        if (output != null && output.matches("(?s)(.*\\n)?operation_busy=1\\r?(\\n.*)?")) {
+            return name + ": audio was busy; verify again.";
+        }
+        Set<String> routes = routesRead(output);
+        boolean reached = false;
+        for (String route : routes) reached |= group(route) == group;
+        if (reached) return name + ": read from DSP.";
+        if (group == EXPANDER_ULL && routes.contains("primary")) {
+            return name + ": games use the Primary path on this device, so there is no ULL path to read.";
+        }
+        if (routes.isEmpty()) return name + ": no speaker path was found playing. Are headphones plugged in?";
+        Set<String> shown = new java.util.LinkedHashSet<>();
+        for (String route : routes) {
+            shown.add(route.startsWith("ull") ? route.toUpperCase(java.util.Locale.ROOT)
+                    : route.startsWith("media_") ? "Media" : "primary".equals(route) ? "Primary" : route);
+        }
+        return name + ": Android played the sample on " + String.join(" + ", shown) + " instead.";
+    }
+
     /** Parses one answer of the Speaker EQ backend (inspect or set). */
     static LiveDsp parse(int exitCode, String output, boolean timedOut) {
         if (timedOut || output == null || output.length() > 256 * 1024) return failed(Why.FAILED);

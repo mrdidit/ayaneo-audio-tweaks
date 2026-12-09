@@ -52,6 +52,11 @@ class LiveDspTests(unittest.TestCase):
 import java.nio.file.*;
 public final class LiveDspHarness {
  public static void main(String[] args) throws Exception {
+  if(args.length>0&&args[0].equals("guided")){
+   String out=new String(Files.readAllBytes(Paths.get(args[2])),"UTF-8");
+   System.out.print(LiveDsp.guidedLine(Integer.parseInt(args[1]),Boolean.parseBoolean(args[3]),out));
+   return;
+  }
   LiveDsp live=LiveDsp.none();
   for(int i=0;i+2<args.length+1;i+=3){
    String out=new String(Files.readAllBytes(Paths.get(args[i+1])),"UTF-8");
@@ -76,6 +81,24 @@ public final class LiveDspHarness {
                                 capture_output=True, text=True, check=True, timeout=10)
         first, summary = result.stdout.split('\n', 1)
         return tuple(first.split()), summary
+
+    def guided(self, group, output, timed_out=False):
+        path = self.files / 'guided.txt'
+        path.write_text(output, encoding='utf-8')
+        return subprocess.run(['java', '-cp', self.classpath, 'dev.dmgaudio.fix.LiveDspHarness', 'guided',
+                               str(group), str(path), str(timed_out).lower()],
+                              capture_output=True, text=True, check=True, timeout=10).stdout
+
+    def test_guided_verify_names_each_path_the_muted_sample_reached(self):
+        self.assertEqual(self.guided(0, answer(state(1, 'primary'), get(1, 'primary'))), 'Primary: read from DSP.')
+        self.assertEqual(self.guided(1, answer(get(1, 'primary'), get(2, 'ull1'))), 'ULL: read from DSP.')
+        self.assertEqual(self.guided(2, answer(state(3, 'media_deep_buffer'))), 'Media: read from DSP.')
+        # The 0303 and the S mini with games on Primary have no ULL path open to read.
+        self.assertIn('games use the Primary path', self.guided(1, answer(get(1, 'primary'))))
+        self.assertIn('headphones', self.guided(0, answer()))
+        self.assertIn('played the sample on Primary instead', self.guided(2, answer(get(1, 'primary'))))
+        self.assertIn('busy', self.guided(0, 'eq_supported=1\noperation_busy=1\nsuccess=0\n'))
+        self.assertIn('too long', self.guided(2, '', timed_out=True))
 
     def test_nothing_is_read_before_a_check(self):
         self.assertEqual(self.read()[0], ('NOT_READ', 'NOT_CHECKED', 'NOT_READ', 'NOT_CHECKED'))

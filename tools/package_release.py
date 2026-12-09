@@ -55,6 +55,15 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
+- Verify tweaks needs nothing playing any more. It plays the app's sample,
+  muted, on Primary, ULL and Media in turn (about 4 seconds each, about 16
+  seconds in all), reads the DSP during each, and then checks 24-bit output,
+  the idle detector and the volume curve. A short window explains this
+  first; the page shows each step and ends with one line per path. Where
+  games use the Primary path (DMG 0303, or the S mini set to Primary), the
+  ULL line says so. Checked on the Pocket S mini.
+
+From 0.6.4
 - Live readback of every tweak tile: during playback the Speaker EQ helper
   now also reads, read-only, each path's expander and the Media gain blocks
   from the DSP. The expander tiles and the Media gain tile (now on the EVO

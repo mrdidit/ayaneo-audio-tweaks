@@ -4,7 +4,7 @@ A root Android app for the built-in speakers of the AYANEO Pocket DMG, Pocket EV
 
 The project is unofficial and is not affiliated with AYANEO. Formerly released as "DMG Audio Fix"; the package name (`dev.dmgaudio.fix`) and the Magisk module (`dmg_audio_fix`) are unchanged, so newer releases install over older ones and keep saved selections.
 
-Current version: 0.6.4.
+Current version: 0.6.5.
 
 ## Contents
 
@@ -135,7 +135,7 @@ Both act immediately on Apply and are checked once per start-up. **Check EQ peri
 ### Diagnostics
 
 - **Check route:** names the speaker path in use right now (Primary, ULL1, ULL2 or Media), its source rate and format, and whether the EQ supports it, with the reason when it does not.
-- **Verify tweaks:** confirms during playback that the 24-bit output, the idle detector setting and the volume curve are in effect.
+- **Verify tweaks:** plays the app's sample, muted, on Primary, ULL and Media in turn, reads the DSP during each, and confirms that the 24-bit output, the idle detector setting and the volume curve are in effect. Nothing needs to be playing.
 - **Overview tiles:** one tile per tweak showing whether it is saved, loaded, or waiting for a restart. The expander, ULL bass cut and Media gain tiles say "read from DSP" once the Speaker EQ helper has read that path during playback; otherwise they say the file is loaded and not verified live. Tapping a tile opens the Tweaks page at its option. The two Exact volume tiles say "Not available here" where the switches are not available.
 - **System summary** of device, firmware, module state and the result of the last EQ restore after a restart.
 - **Session log** with Show, Copy and Save.

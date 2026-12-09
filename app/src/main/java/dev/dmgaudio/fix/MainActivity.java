@@ -782,15 +782,78 @@ public final class MainActivity extends Activity implements Help.Shower {
         LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, -2, 1);
         textParams.setMarginStart(dp(12));
         tile.addView(text, textParams);
-        final int target = index == TILE_SPEAKER_EQ ? PAGE_EQUALIZER : PAGE_TWEAKS;
         tile.setOnClickListener(view -> {
             Sfx.play(Sfx.SELECT);
-            if (view.isInTouchMode()) showPage(target);
-            else enterPage(target);
+            View option = tileOption(index);
+            if (option != null) {
+                revealOption(PAGE_TWEAKS, option);
+            } else if (view.isInTouchMode()) {
+                showPage(PAGE_EQUALIZER);
+                if (scrolls[PAGE_EQUALIZER] != null) scrolls[PAGE_EQUALIZER].scrollTo(0, 0);
+            } else {
+                enterPage(PAGE_EQUALIZER);
+            }
         });
         Help.set(tile, TILE_NAMES[index], TILE_HELP[index] + " A opens the page where it is set.");
         tileViews[index] = tile;
         return tile;
+    }
+
+    /** The control on the Tweaks page that sets what a tile shows; null for the Speaker EQ, which has its own page. */
+    private View tileOption(int index) {
+        switch (index) {
+            case TILE_AYA_EQ: return eqModeControl;
+            case TILE_VOLUME: return volumeSwitch;
+            case TILE_PRECISION: return precisionSwitch;
+            case TILE_EXPANDER_LL: return expanderLlSwitch;
+            case TILE_EXPANDER_ULL: return expanderUllSwitch;
+            case TILE_EXPANDER_MEDIA: return expanderMediaSwitch;
+            case TILE_GATE: return gateSwitch;
+            case TILE_ULL_BASS: return ullBassBypassSwitch;
+            case TILE_MEDIA_GAIN: return mediaGainUnitySwitch;
+            case TILE_EXACT_MUSIC: return exactMusicSwitch;
+            case TILE_EXACT_ULL: return exactUllSwitch;
+            default: return null;
+        }
+    }
+
+    /**
+     * Shows a page scrolled to one of its controls, with the caption of its card in view, and puts
+     * the focus on it. A control that is hidden or switched off leaves the focus on the nearest one.
+     */
+    private void revealOption(final int target, final View option) {
+        showPage(target);
+        final ScrollView scroll = scrolls[target];
+        if (scroll == null || option == null) return;
+        final android.view.ViewTreeObserver observer = scroll.getViewTreeObserver();
+        observer.addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override public void onGlobalLayout() {
+                if (scroll.getViewTreeObserver().isAlive()) scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                if (page != target) return;
+                // The page's body holds the cards; the card that holds the control is found from it.
+                View body = scroll.getChildAt(0);
+                int top = 0, cardTop = 0;
+                boolean shown = true;
+                for (View view = option; view != null && view != body; ) {
+                    shown &= view.getVisibility() == View.VISIBLE;
+                    top += view.getTop();
+                    android.view.ViewParent up = view.getParent();
+                    if (up == body) cardTop = view.getTop();
+                    view = up instanceof View ? (View) up : null;
+                }
+                // A control near the top of its card shows the whole card, its caption included.
+                if (!shown) top = 0;
+                else if (top - cardTop < dp(200)) top = cardTop;
+                else top -= dp(40);
+                scroll.scrollTo(0, Math.max(0, top - dp(8)));
+                if (!option.isInTouchMode()) {
+                    View focus = option.isFocusable() && option.isEnabled() ? option
+                            : android.view.FocusFinder.getInstance().findNextFocus(scroll, option, View.FOCUS_DOWN);
+                    if (focus != null) focus.requestFocus();
+                }
+            }
+        });
+        scroll.requestLayout();
     }
 
     private View buildEqualizer() {
@@ -851,12 +914,12 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     private View buildTweaks() {
         LinearLayout body = Ui.column(this);
-        TextView intro = Ui.label(this, "Saved in the app's Magisk module. Everything on this page loads at the next "
-                + "restart, except the Ayaneo Equalizer card, which works as soon as you apply.", 13, Ui.MUTED);
-        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(-1, -2);
-        introParams.setMarginStart(dp(4));
-        introParams.setMarginEnd(dp(4));
-        body.addView(intro, introParams);
+        // The page's introduction sits in a card of its own, like everything under it.
+        LinearLayout intro = Ui.card(this);
+        body.addView(intro, new LinearLayout.LayoutParams(-1, -2));
+        intro.addView(Ui.caption(this, "Tweaks"));
+        Ui.add(intro, Ui.label(this, "Saved in the app's Magisk module. Everything on this page loads at the next "
+                + "restart, except the Ayaneo Equalizer card, which works as soon as you apply.", 13, Ui.MUTED), 6);
 
         LinearLayout dynamics = Ui.card(this);
         Ui.add(body, dynamics, 12);
@@ -1427,11 +1490,14 @@ public final class MainActivity extends Activity implements Help.Shower {
         String precision = value("precision_state", "unknown");
         setTile(TILE_PRECISION, precisionDescription(precision), levelOf(precision));
         String primary = value("expander_ll_state", value("expander_state", "unknown"));
-        setTile(TILE_EXPANDER_LL, expanderDescription(primary), levelOf(primary));
+        LiveDsp.Reading primaryLive = liveDsp.expander(LiveDsp.EXPANDER_PRIMARY);
+        setTile(TILE_EXPANDER_LL, expanderDescription(primary, primaryLive), factoryDspLevel(primary, primaryLive));
         String mmap = value("expander_ull_state", "unknown");
-        setTile(TILE_EXPANDER_ULL, expanderDescription(mmap), levelOf(mmap));
+        LiveDsp.Reading mmapLive = liveDsp.expander(LiveDsp.EXPANDER_ULL);
+        setTile(TILE_EXPANDER_ULL, expanderDescription(mmap, mmapLive), factoryDspLevel(mmap, mmapLive));
         String media = value("expander_media_state", "unknown");
-        setTile(TILE_EXPANDER_MEDIA, expanderDescription(media), levelOf(media));
+        LiveDsp.Reading mediaLive = liveDsp.expander(LiveDsp.EXPANDER_MEDIA);
+        setTile(TILE_EXPANDER_MEDIA, expanderDescription(media, mediaLive), factoryDspLevel(media, mediaLive));
         String gate = value("gate_state", "unknown");
         setTile(TILE_GATE, gateDescription(gate), levelOf(gate));
         String bass = value("ull_bass_bypass_state", "unknown");
@@ -1441,9 +1507,10 @@ public final class MainActivity extends Activity implements Help.Shower {
         tileViews[TILE_MEDIA_GAIN].setVisibility(mediaGain ? View.VISIBLE : View.INVISIBLE);
         if (mediaGain) {
             String gain = value("media_gain_unity_state", "unknown");
-            // On the DMG the helper reads the Media pregain, one of the two reductions; the EVO's are gain blocks only.
+            // The helper reads the Media Gain module, and the pregain on the DMG and the S mini (its game stage).
             setTile(TILE_MEDIA_GAIN, factoryDspDescription(gain,
-                    "1".equals(status.get("media_gain_unity_requested")), "0 dB", liveDsp.mediaGain(), true),
+                    "1".equals(status.get("media_gain_unity_requested")), "0 dB", liveDsp.mediaGain(),
+                    liveDsp.mediaGainPartial()),
                     factoryDspLevel(gain, liveDsp.mediaGain()));
         }
         String exactMusic = value("exact_volume_music_state", "unknown");
@@ -1654,15 +1721,21 @@ public final class MainActivity extends Activity implements Help.Shower {
         final TextView[] shown = new TextView[steps];
         final boolean[] filling = {false};
         final Runnable[] mark = {null};
-        final VolumeCurveView preview = new VolumeCurveView(this);
+        final int[] selected = {steps - 1};
+        final boolean[] keepShape = {false};
+        // The curve as it was when the step in use was picked up: Keep shape scales from it.
+        final int[] base = new int[steps];
+        final int[] baseStep = {-1};
+        final TextView stepLine = Ui.label(this, "", 13, Ui.TEXT);
         final Runnable redraw = () -> {
-            float[] levels = new float[steps];
             for (int index = 0; index < steps; index++) {
-                levels[index] = quarters[index] / 4f;
-                shown[index].setText((exact[index] != null ? exact[index].replace('-', '−')
-                        : quarterDb(quarters[index]).replace('-', '−')) + " dB");
+                // Whole decibels fit under a fader; the line under the faders has the exact level.
+                shown[index].setText(String.valueOf(Math.round(quarters[index] / 4f)).replace('-', '−'));
+                shown[index].setTextColor(index == selected[0] ? Ui.ACCENT : Ui.MUTED);
             }
-            preview.setLevels(levels);
+            int step = selected[0];
+            stepLine.setText("Step " + (step + 1) + ": " + (exact[step] != null ? exact[step]
+                    : quarterDb(quarters[step])).replace('-', '−') + " dB");
             if (mark[0] != null) mark[0].run();
         };
         final java.util.function.Consumer<String> fill = curve -> {
@@ -1674,53 +1747,64 @@ public final class MainActivity extends Activity implements Help.Shower {
                 bars[index].setProgress(quarters[index] - floor);
             }
             filling[0] = false;
+            baseStep[0] = -1;
             redraw.run();
         };
 
-        LinearLayout body = dialogBody("Custom volume curve", "Level of each volume step. Each step must be "
-                + "louder than the one before. Gamepad: A picks up a slider, then ← →.");
-        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, dp(48));
-        previewParams.topMargin = dp(10);
-        body.addView(preview, previewParams);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFocusable(false); // Focus belongs on the rows, never on the list that holds them.
-        scroll.setVerticalFadingEdgeEnabled(true);
-        scroll.setFadingEdgeLength(dp(16));
-        LinearLayout rows = Ui.column(this);
-        scroll.addView(rows, new ScrollView.LayoutParams(-1, -2));
-        // The list takes whatever height is left, so the buttons under it always stay on screen.
-        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1);
-        scrollParams.topMargin = dp(8);
-        body.addView(scroll, scrollParams);
+        LinearLayout body = dialogBody("Custom volume curve", "Each step must be louder than the one before. "
+                + "Gamepad: A picks up a fader, then ↑ ↓.");
+        // Fifteen faders side by side, so the whole curve is in view and can be read as a shape.
+        LinearLayout bank = Ui.row(this);
         for (int index = 0; index < steps; index++) {
             final int step = index;
-            LinearLayout line = Ui.row(this);
-            TextView number = Ui.label(this, String.valueOf(index + 1), 13, Ui.MUTED);
-            number.setGravity(Gravity.CENTER);
-            line.addView(number, new LinearLayout.LayoutParams(dp(24), -2));
-            Button lower = Ui.chip(this, "−");
-            lower.setContentDescription("Step " + (index + 1) + " quieter by 0.25 decibels");
-            line.addView(lower, new LinearLayout.LayoutParams(dp(40), dp(40)));
-            SeekBar bar = Ui.slider(this, -floor, false);
-            bar.setKeyProgressIncrement(2);
+            LinearLayout column = Ui.column(this);
+            column.setGravity(Gravity.CENTER_HORIZONTAL);
+            shown[index] = Ui.label(this, "", 10, Ui.MUTED);
+            shown[index].setGravity(Gravity.CENTER);
+            shown[index].setSingleLine(true);
+            column.addView(shown[index], new LinearLayout.LayoutParams(-1, -2));
+            BandSlider bar = new BandSlider(this);
+            bar.setMax(-floor);
+            bar.setMeter(24);
             bar.setContentDescription("Step " + (index + 1) + " volume in decibels");
             bars[index] = bar;
-            line.addView(bar, new LinearLayout.LayoutParams(0, -2, 1));
-            Button higher = Ui.chip(this, "+");
-            higher.setContentDescription("Step " + (index + 1) + " louder by 0.25 decibels");
-            line.addView(higher, new LinearLayout.LayoutParams(dp(40), dp(40)));
-            shown[index] = Ui.label(this, "", 13, Ui.TEXT);
-            shown[index].setGravity(Gravity.END);
-            line.addView(shown[index], new LinearLayout.LayoutParams(dp(72), -2));
-            rows.addView(line, new LinearLayout.LayoutParams(-1, dp(48)));
-            lower.setPadding(0, 0, 0, 0);
-            higher.setPadding(0, 0, 0, 0);
-            lower.setOnClickListener(v -> bar.setProgress(bar.getProgress() - 1));
-            higher.setOnClickListener(v -> bar.setProgress(bar.getProgress() + 1));
+            column.addView(bar, new LinearLayout.LayoutParams(-1, 0, 1));
+            TextView number = Ui.label(this, String.valueOf(index + 1), 10, Ui.MUTED);
+            number.setGravity(Gravity.CENTER);
+            column.addView(number, new LinearLayout.LayoutParams(-1, -2));
+            bank.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
+            Help.set(bar, "Step " + (index + 1), "The level of volume step " + (index + 1) + " in decibels. Drag the "
+                    + "cap, or press A and use up and down. With Keep shape on, the steps between this one and "
+                    + "the first and the last step move with it in proportion.");
+            bar.setOnFocusChangeListener((view, focused) -> {
+                if (!focused || selected[0] == step) return;
+                selected[0] = step;
+                redraw.run();
+            });
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
                     if (filling[0]) return;
+                    selected[0] = step;
                     int wanted = progress + floor;
+                    if (keepShape[0]) {
+                        if (baseStep[0] != step) {
+                            System.arraycopy(quarters, 0, base, 0, steps);
+                            baseStep[0] = step;
+                        }
+                        int[] next = VolumeCurve.reshape(base, step, wanted, floor);
+                        filling[0] = true;
+                        for (int other = 0; other < steps; other++) {
+                            if (next[other] != quarters[other]) {
+                                quarters[other] = next[other];
+                                exact[other] = null;
+                            }
+                            if (bars[other].getProgress() != next[other] - floor) bars[other].setProgress(next[other] - floor);
+                        }
+                        filling[0] = false;
+                        redraw.run();
+                        return;
+                    }
+                    baseStep[0] = -1;
                     int lowest = step == 0 ? floor : quarters[step - 1] + 1;
                     int highest = step == steps - 1 ? 0 : quarters[step + 1] - 1;
                     int allowed = lowest > highest ? quarters[step] : Math.max(lowest, Math.min(highest, wanted));
@@ -1732,13 +1816,46 @@ public final class MainActivity extends Activity implements Help.Shower {
                         quarters[step] = wanted;
                         exact[step] = null;
                     }
-                    preview.setHighlighted(step);
                     redraw.run();
                 }
-                @Override public void onStartTrackingTouch(SeekBar view) { preview.setHighlighted(step); }
+                @Override public void onStartTrackingTouch(SeekBar view) {
+                    selected[0] = step;
+                    redraw.run();
+                }
                 @Override public void onStopTrackingTouch(SeekBar view) { }
             });
         }
+        // The faders take the height that is left, so Keep shape and the buttons under them always show.
+        LinearLayout.LayoutParams bankParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        bankParams.topMargin = dp(10);
+        body.addView(bank, bankParams);
+        // The step in use: its exact level, a quarter decibel down or up, and Keep shape.
+        LinearLayout controls = Ui.row(this);
+        controls.addView(stepLine, new LinearLayout.LayoutParams(0, -2, 1));
+        Button lower = Ui.chip(this, "−");
+        lower.setContentDescription("Selected step quieter by 0.25 decibels");
+        lower.setPadding(0, 0, 0, 0);
+        controls.addView(lower, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        Button higher = Ui.chip(this, "+");
+        higher.setContentDescription("Selected step louder by 0.25 decibels");
+        higher.setPadding(0, 0, 0, 0);
+        LinearLayout.LayoutParams higherParams = new LinearLayout.LayoutParams(dp(40), dp(40));
+        higherParams.setMarginStart(dp(6));
+        controls.addView(higher, higherParams);
+        Switch keep = Ui.toggle(this, "Keep shape");
+        LinearLayout.LayoutParams keepParams = new LinearLayout.LayoutParams(-2, -2);
+        keepParams.setMarginStart(dp(16));
+        controls.addView(keep, keepParams);
+        Ui.add(body, controls, 8);
+        lower.setOnClickListener(v -> bars[selected[0]].setProgress(bars[selected[0]].getProgress() - 1));
+        higher.setOnClickListener(v -> bars[selected[0]].setProgress(bars[selected[0]].getProgress() + 1));
+        keep.setOnCheckedChangeListener((button, checked) -> {
+            keepShape[0] = checked;
+            baseStep[0] = -1;
+        });
+        Help.set(keep, "Keep shape", "On: moving a step moves the steps between it and the first and the last "
+                + "step with it, in proportion, so the curve keeps its shape. Lower step 15 and every step above "
+                + "step 1 comes down by its share; step 1 stays. Off: each step moves alone.");
         String initialCurve;
         try {
             initialCurve = RootClient.validateVolumeCurve(customVolumeCurve);
@@ -1781,11 +1898,7 @@ public final class MainActivity extends Activity implements Help.Shower {
                 final String curve = curves.value(index);
                 Button chip = Ui.chip(this, curves.name(index));
                 chip.setContentDescription(curves.name(index) + ", saved volume curve");
-                chip.setOnClickListener(v -> {
-                    preview.setHighlighted(-1);
-                    fill.accept(curve);
-                    scroll.scrollTo(0, 0);
-                });
+                chip.setOnClickListener(v -> fill.accept(curve));
                 chipRow.addView(chip);
                 saved.add(chip);
             }
@@ -1793,11 +1906,7 @@ public final class MainActivity extends Activity implements Help.Shower {
             chipRow.addView(delete);
             mark[0].run();
         };
-        recommended.setOnClickListener(v -> {
-            preview.setHighlighted(-1);
-            fill.accept(recommendedVolumeCurve());
-            scroll.scrollTo(0, 0);
-        });
+        recommended.setOnClickListener(v -> fill.accept(recommendedVolumeCurve()));
         save.setOnClickListener(v -> {
             final String curve = canonicalCurve(current.get());
             int chosen = curve == null ? -1 : curves.find(curve);
@@ -1852,7 +1961,12 @@ public final class MainActivity extends Activity implements Help.Shower {
             notice(volumeSwitch.isChecked() ? "Curve ready. Tap Apply selections."
                     : "Curve ready. Enable Fixed volume curve and tap Apply selections.");
         });
-        present(dialog, 520);
+        present(dialog, 640);
+        // The whole height of the screen: the faders fill what the rest of the dialog leaves.
+        if (dialog.getWindow() != null) {
+            int screen = getResources().getDisplayMetrics().widthPixels;
+            dialog.getWindow().setLayout(Math.min(dp(640), screen - dp(24)), -1);
+        }
     }
 
     /** A volume curve in the backend's own spelling, or null when it is not a valid curve. */
@@ -2590,11 +2704,15 @@ public final class MainActivity extends Activity implements Help.Shower {
         }
     }
 
-    private static String expanderDescription(String state) {
+    /** The loaded file, then what the Speaker EQ helper last read of the path's expander during playback. */
+    static String expanderDescription(String state, LiveDsp.Reading live) {
         switch (state) {
-            case "original": return "Original";
-            // The helper does not read the expander; the tile says so.
-            case "configured": return "Off in loaded file · not verified live";
+            case "original":
+                if (live == LiveDsp.Reading.ACTIVE) return "Loaded file and DSP differ";
+                return live == LiveDsp.Reading.FACTORY ? "Original · read from DSP" : "Original";
+            case "configured":
+                if (live == LiveDsp.Reading.FACTORY) return "Loaded file and DSP differ";
+                return live == LiveDsp.Reading.ACTIVE ? "Off · read from DSP" : "Off in loaded file · not verified live";
             case "pending": return "Waiting for restart";
             default: return "Not verified";
         }
@@ -2720,7 +2838,7 @@ public final class MainActivity extends Activity implements Help.Shower {
     static String factoryDspDescription(String state, boolean requested, String changedLabel,
                                         LiveDsp.Reading live, boolean partial) {
         String saved = "Saved: " + (requested ? changedLabel : "factory");
-        String read = partial ? "pregain read from DSP" : "read from DSP";
+        String read = partial ? "part read from DSP" : "read from DSP";
         switch (state) {
             case "original":
                 if (live == LiveDsp.Reading.ACTIVE) return saved + " · Loaded file and DSP differ";

@@ -55,6 +55,22 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
+- Live readback of every tweak tile: during playback the Speaker EQ helper
+  now also reads, read-only, each path's expander and the Media gain blocks
+  from the DSP. The expander tiles and the Media gain tile (now on the EVO
+  too) say "read from DSP" once that path has played. Checked on the Pocket
+  S mini, Pocket DMG 0708 and 0303, and Pocket EVO, on every speaker path.
+- Pocket S mini: the ULL bass cut and Media gain tiles are read from the DSP
+  as well (they were not before), through the game path's filter stage.
+- Tapping an Overview tile opens the Tweaks page at that tweak's own option.
+- The Tweaks page introduction sits in a card with its own title.
+- Custom volume curve: fifteen vertical faders side by side, so the whole
+  curve fits on the screen, with - and + for the selected step. New Keep
+  shape switch: moving a step moves the steps between it and the first and
+  the last step in proportion; lowering step 15 brings every step above
+  step 1 down by its share, and step 1 stays.
+
+From 0.6.3
 - Pocket S mini (firmware 0123, GameWindow 1.5.106), marked testing: every
   tweak, and the Speaker EQ on Primary, ULL and Media, as on the DMG and EVO.
   Its game (Primary) path has a factory bass cut and a -6 dB pregain; Disable

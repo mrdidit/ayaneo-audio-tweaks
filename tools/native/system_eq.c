@@ -145,6 +145,7 @@ static void run_routes(const struct eq_snapshot *snapshot,eq_get_fn get,eq_set_f
   u32 profile=snapshot->routes[i].profile,group=eq_profile_group(profile);
   if(group>=EQ_GROUP_COUNT || !eq_profile_allowed(profile)){fail_route("route_without_path_group");continue;}
   paths_mask|=1U<<profile;run_route(snapshot,&snapshot->routes[i],get,set,mode,&desired[group]);if(eq_io_fatal)break;
+  print_factory_modules(&snapshot->id,&snapshot->routes[i],get);if(eq_io_fatal)break;
  }
 }
 static const char *request_status(int mode,int any_setting){

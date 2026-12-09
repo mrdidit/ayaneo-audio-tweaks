@@ -114,6 +114,38 @@ static int get_state(const struct eq_identity *id,const struct eq_route *r,eq_ge
   printf("json={\"op\":\"get\",\"session\":%u,\"profile\":\"%s\",\"miid\":%u,\"pid\":%u,\"rc\":%d,\"valid\":%s,\"payload_hex\":\"",r->session_id,eq_profile(r->profile)->name,h->miid,h->pid,rc,valid?"true":"false");if(h->size<=cap)for(u32 i=0;i<h->size;i++)printf("%02x",request[16+i]);printf("\"}\n");fflush(0);if(!valid)return 0;value_set(&out->param[index],request+16,h->size);
  }return route_guard(id,r,1);
 }
+/* Downward-expander slopes of an MBDRC config, first and second speaker channel
+ * records (a centre record, mask 8, is skipped): 1 all zero (neutralised), 0 one
+ * is negative (the factory expander), -1 the layout is not one the patchers know. */
+static int mbdrc_expander_state(const unsigned char *b,u32 n){
+ if(n<20)return -1;u32 bands=get32(b),channels=get32(b+16);if((bands!=1 && bands!=4 && bands!=10) || get32(b+4)!=1 || channels<1 || channels>3)return -1;
+ u32 start=20+4*bands,stride=108*bands-4;if(n!=start+stride*channels)return -1;
+ int checked=0,negative=0;
+ for(u32 c=0;c<channels;c++){const unsigned char *r=b+start+stride*c;if(get32(r)==8 && !get32(r+4))continue;
+  for(u32 i=0;i<bands;i++){int slope=(short)get16(r+44+56*i+12);if(slope>0)return -1;if(slope<0)negative=1;checked++;}}
+ return !checked?-1:negative?0:1;
+}
+/* Reads one parameter of a module of the route's graph. Read only: no set function is reached. */
+static unsigned char eq_factory_buffer[16+4096+64] __attribute__((aligned(8)));
+static int read_module(const struct eq_identity *id,const struct eq_route *r,eq_get_fn get,u32 miid,u32 pid,u32 cap,const unsigned char **out,u32 *size){
+ if(!get || !miid || cap>4096)return 0;memset(eq_factory_buffer,0x5a,sizeof(eq_factory_buffer));unsigned char *request=eq_factory_buffer+16;struct eq_apm *h=(struct eq_apm *)request;u32 total=16+((cap+7)&~7U);memset(request,0,total);h->miid=miid;h->pid=pid;h->size=cap;h->error=0xa5a5a5a5;
+ if(!route_guard(id,r,1))return 0;int rc=get(r->session_id,request,total);
+ for(u32 i=0;i<16;i++)if(eq_factory_buffer[i]!=0x5a){eq_io_fatal=1;return 0;}for(u32 i=16+total;i<sizeof(eq_factory_buffer);i++)if(eq_factory_buffer[i]!=0x5a){eq_io_fatal=1;return 0;}
+ if(rc || !route_guard(id,r,1) || h->miid!=miid || h->pid!=pid || h->error || h->size>cap)return 0;*out=request+16;*size=h->size;return 1;
+}
+#define EQ_FACTORY_MBDRC_CONFIG 0x08001028
+#define EQ_FACTORY_GAIN_VALUE 0x08001006
+/* One line per route: the expander verdict (1 neutral, 0 factory, -1 not read) and the
+ * Media Gain value in Q13 (-1 not read or no Gain module on this path). */
+static void print_factory_modules(const struct eq_identity *id,const struct eq_route *r,eq_get_fn get){
+ u32 expander,gain;eq_factory_modules(r->profile,&expander,&gain);if(!expander && !gain)return;
+ const unsigned char *data;u32 size;int expander_state=-1;long gain_value=-1;
+ if(expander && read_module(id,r,get,expander,EQ_FACTORY_MBDRC_CONFIG,4096,&data,&size))expander_state=mbdrc_expander_state(data,size);
+ if(eq_io_fatal)return;
+ if(gain && read_module(id,r,get,gain,EQ_FACTORY_GAIN_VALUE,4,&data,&size) && size==4)gain_value=get32(data);
+ if(eq_io_fatal)return;
+ printf("json={\"op\":\"factory\",\"session\":%u,\"path\":\"%s\",\"expander\":%d,\"gain_q13\":%ld}\n",r->session_id,eq_profile(r->profile)->name,expander_state,gain_value);fflush(0);
+}
 static int make_plan(const struct eq_state *source,const struct eq_state *target,int restore,struct eq_plan *p){
  memset(p,0,sizeof(*p));p->state[0]=*source;if(!value_equal(&source->param[2],&target->param[2]))return 0;u32 order[3]={3,1,0};if(restore && get32(target->param[0].data)==0){order[0]=0;order[1]=3;order[2]=1;}
  for(u32 i=0;i<3;i++){u32 k=order[i];if(!value_equal(&p->state[p->count].param[k],&target->param[k])){p->index[p->count]=k;p->state[p->count+1]=p->state[p->count];p->state[p->count+1].param[k]=target->param[k];p->count++;}}return state_equal(&p->state[p->count],target);

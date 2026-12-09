@@ -95,5 +95,20 @@ static const unsigned char *eq_baseline_pregain(u32 profile){
  }
  return p->baseline[2];
 }
+/* The factory modules of a path the helper only reads, never writes: the MBDRC
+ * module whose downward expander the expander switches neutralise, and on Media
+ * paths the Gain module the Media gain switch sets to unity. Instance IDs are the
+ * ones tools/patch_mbdrc_expander_*.py and tools/patch_factory_dsp.py edit; 0 is none. */
+static void eq_factory_modules(u32 profile,u32 *expander,u32 *gain){
+ *expander=0;*gain=0;const struct dmg_eq_profile *p=eq_profile(profile);if(!p)return;const char *n=p->name;
+ int evo=eq_device==EQ_DEVICE_EVO0708,smini=eq_device==EQ_DEVICE_SMINI0123,dmg=eq_device==EQ_DEVICE_DMG0708 || eq_device==EQ_DEVICE_DMG0303;
+ if(!evo && !smini && !dmg)return;
+ if(!strcmp(n,"primary"))*expander=0x40cc;
+ else if(!strcmp(n,"ull1"))*expander=evo?0x4310:smini?0x42f7:0x42f5;
+ else if(!strcmp(n,"ull2"))*expander=evo?0x4313:smini?0x42fa:0x42f9;
+ else if(!strcmp(n,"media_shared")){*expander=0x4017;*gain=0x42e6;}
+ else if(evo && !strcmp(n,"media_offload")){*expander=0x42f8;*gain=0x4300;}
+ else if(evo && !strcmp(n,"media_deep_buffer")){*expander=0x4304;*gain=0x430c;}
+}
 static const char *eq_device_name(void){return eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"dmg0708":eq_device==EQ_DEVICE_DMG0303?"dmg0303":eq_device==EQ_DEVICE_SMINI0123?"smini0123":"unknown";}
 #endif

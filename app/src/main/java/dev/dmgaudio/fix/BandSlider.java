@@ -30,6 +30,8 @@ final class BandSlider extends SeekBar {
     private boolean tracking;
     private boolean held;
     private float grabOffset;
+    /** 0: one segment per step, lit from the centre line (EQ bands). Otherwise a level meter of this many segments, lit from the bottom. */
+    private int meterSegments;
 
     BandSlider(Context context) {
         super(context);
@@ -58,6 +60,12 @@ final class BandSlider extends SeekBar {
     }
 
     boolean isHeld() { return held; }
+
+    /** Draws a level, lit from the bottom in this many segments, instead of a gain around a centre line. */
+    void setMeter(int segments) {
+        meterSegments = Math.max(0, segments);
+        invalidate();
+    }
 
     /** A step from the gamepad or keyboard, with its sound. */
     private void step(int change, KeyEvent event) {
@@ -98,25 +106,29 @@ final class BandSlider extends SeekBar {
         float top = inset();
         float bottom = getHeight() - inset();
         float thumb = Math.round(positionOf(getProgress()));
-        int steps = Math.max(1, getMax());
+        boolean meter = meterSegments > 0;
+        int steps = meter ? meterSegments : Math.max(1, getMax());
         int zero = steps / 2;
         float pitch = (bottom - top) / steps;
         float half = Math.round(5 * density);
-        // A column of segments, one per step, lit from the centre line to the cap.
-        int progress = getProgress();
+        // A column of segments, lit from the centre line to the cap, or from the bottom for a level.
+        int progress = meter ? Math.round(getProgress() * steps / (float) Math.max(1, getMax())) : getProgress();
         for (int step = 0; step < steps; step++) {
             // Segment "step" covers the travel between values step and step + 1, counted from the bottom.
-            boolean lit = progress > zero ? step >= zero && step < progress : step < zero && step >= progress;
+            boolean lit = meter ? step < progress
+                    : progress > zero ? step >= zero && step < progress : step < zero && step >= progress;
             float segmentBottom = bottom - step * pitch;
             paint.setColor(lit ? (enabled ? Ui.ACCENT : Ui.ACCENT_DIM) : Ui.SURFACE_HIGH);
             canvas.drawRect(x - half, Math.round(segmentBottom - pitch + unit / 2), x + half,
                     Math.round(segmentBottom - unit / 2), paint);
         }
-        // Zero marks either side of the column.
-        float middle = Math.round(positionOf(zero));
-        paint.setColor(enabled ? Ui.MUTED : Ui.FAINT);
-        canvas.drawRect(x - half - 3 * unit, middle - unit / 2, x - half - unit, middle + unit / 2, paint);
-        canvas.drawRect(x + half + unit, middle - unit / 2, x + half + 3 * unit, middle + unit / 2, paint);
+        if (!meter) {
+            // Zero marks either side of the column.
+            float middle = Math.round(positionOf(zero));
+            paint.setColor(enabled ? Ui.MUTED : Ui.FAINT);
+            canvas.drawRect(x - half - 3 * unit, middle - unit / 2, x - half - unit, middle + unit / 2, paint);
+            canvas.drawRect(x + half + unit, middle - unit / 2, x + half + 3 * unit, middle + unit / 2, paint);
+        }
         // Fader cap: a block with stepped corners on a hard shadow.
         float capWidth = Math.round(Math.min(getWidth() - 4 * density, 30 * density) / 2);
         float capHeight = Math.round(8 * density);

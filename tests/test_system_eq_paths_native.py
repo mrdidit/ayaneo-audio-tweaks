@@ -21,6 +21,8 @@ int eq_test_journal_save(void){saves++;return 1;}
 static int route_of(u32 sid){for(u32 i=0;i<snap.count;i++)if(snap.routes[i].session_id==sid)return (int)i;return -1;}
 static int get_mock(u32 sid,void *data,size_t total){
  struct eq_apm *h=data;int route=route_of(sid);u32 index=4;for(u32 i=0;i<4;i++)if(h->pid==dmg_eq_pids[i])index=i;
+ /* The read-only factory module reads (expander, Media gain) are answered as unreadable here. */
+ if(route>=0 && (h->pid==EQ_FACTORY_MBDRC_CONFIG || h->pid==EQ_FACTORY_GAIN_VALUE)){u32 e,g;eq_factory_modules(snap.routes[route].profile,&e,&g);if(h->miid!=e && h->miid!=g)foreign++;return -92;}
  if(route<0 || index==4 || h->miid!=eq_profile(snap.routes[route].profile)->miid || total!=16+((h->size+7)&~7U)){foreign++;return -90;}
  h->size=actual[route].param[index].size;h->error=0;memcpy((unsigned char *)data+16,actual[route].param[index].data,h->size);return 0;
 }

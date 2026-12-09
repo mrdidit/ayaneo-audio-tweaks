@@ -4,7 +4,7 @@ A root Android app for the built-in speakers of the AYANEO Pocket DMG, Pocket EV
 
 The project is unofficial and is not affiliated with AYANEO. Formerly released as "DMG Audio Fix"; the package name (`dev.dmgaudio.fix`) and the Magisk module (`dmg_audio_fix`) are unchanged, so newer releases install over older ones and keep saved selections.
 
-Current version: 0.6.3.
+Current version: 0.6.4.
 
 ## Contents
 
@@ -116,7 +116,7 @@ Both change only the volume block (`<config_volume>`) of the audio HAL's resourc
 **Volume curve.**
 
 - **Fixed volume curve:** evens out the steps of the speaker volume. On the Pocket DMG 0708 the jump between steps 2 and 3 drops from 15 dB to about 6.6 dB; the number of steps and the maximum level stay the same. The Pocket EVO gets an even 4 dB per step. Firmware 0303 already includes the recommended curve.
-- **Custom volume curve:** an editor with one slider per volume step and a preview. Up to 24 curves can be saved under names.
+- **Custom volume curve:** an editor with fifteen vertical faders, one per volume step, all on screen at once. **Keep shape** moves the steps between the one being changed and the first and last step in proportion, so lowering step 15 lowers the whole curve above step 1 by its share. Up to 24 curves can be saved under names.
 
 **Output.**
 
@@ -136,7 +136,7 @@ Both act immediately on Apply and are checked once per start-up. **Check EQ peri
 
 - **Check route:** names the speaker path in use right now (Primary, ULL1, ULL2 or Media), its source rate and format, and whether the EQ supports it, with the reason when it does not.
 - **Verify tweaks:** confirms during playback that the 24-bit output, the idle detector setting and the volume curve are in effect.
-- **Overview tiles:** one tile per tweak showing whether it is saved, loaded, or waiting for a restart. The ULL bass cut tile, and the Media gain tile on the Pocket DMG, say "read from DSP" once the Speaker EQ has read that path's filter stage during playback; otherwise they say the file is loaded and not verified live. The two Exact volume tiles say "Not available here" where the switches are not available.
+- **Overview tiles:** one tile per tweak showing whether it is saved, loaded, or waiting for a restart. The expander, ULL bass cut and Media gain tiles say "read from DSP" once the Speaker EQ helper has read that path during playback; otherwise they say the file is loaded and not verified live. Tapping a tile opens the Tweaks page at its option. The two Exact volume tiles say "Not available here" where the switches are not available.
 - **System summary** of device, firmware, module state and the result of the last EQ restore after a restart.
 - **Session log** with Show, Copy and Save.
 - **Compatibility report:** a ZIP export for reviewing unsupported firmware or reporting a problem. It contains firmware properties, the mounted audio configuration and calibration files, the GameWindow APK and version data, the vendor audio libraries the EQ depends on, audio service snapshots, the app's own state and saved presets, and the session log. It contains no recorded audio, serial number, Android ID or account data, and nothing is uploaded.
@@ -229,14 +229,13 @@ The app changes vendor audio processing on a small number of exact firmware buil
 - **Verified offline or in an emulator only:** the sound of each tweak on the Pocket S mini, the sound of Remove Media volume reduction on the DMG, compressed-offload routes, the two Exact volume switches, and the full Restore and restart cycle.
 - **Not measured:** no acoustic measurements were made. The response curve and the level figures come from the filter design and the calibration files.
 
-The status shown for a tweak describes the loaded configuration file, not a live readback of the DSP. The exceptions are the ULL bass cut and, on the Pocket DMG, the Media pregain: the Speaker EQ helper reads the filter stage that holds them during playback on that path. The expanders and the Media gain blocks are not read. The factory DSP switches and the Speaker EQ are marked experimental in the app for this reason.
+The status shown for a tweak first describes the loaded configuration file. During playback the Speaker EQ helper also reads, read-only, the parts of the DSP the factory DSP switches change: the filter stage (ULL bass cut, and the Media or game pregain on the DMG and S mini), the expander of each path and the Media gain blocks. On 2026-12-09 every speaker path of a Pocket S mini, a Pocket DMG 0708, a Pocket DMG 0303 and a Pocket EVO was read this way, and every switch read as active. The 24-bit output, idle detector and volume curve are checked by Verify tweaks. The factory DSP switches and the Speaker EQ stay marked experimental: being active is not the same as having been listened to.
 
 Use at own risk. Speaker protection, limiters and hardware compressors are not disabled by any option.
 
 ## Development plan
 
 - **More audio paths.** The Media switch and the Media curve of the Speaker EQ cover every Media output: deep buffer, direct PCM (used by the stock Music app, read live on a DMG 0708 on 2026-12-07) and compressed offload. Still outside the app: VoIP calls, the haptics output and headphones.
-- **Live status for every tweak.** A live DSP read for the expander and Media gain tiles is planned, so they can show "Active, read from DSP" like the ULL bass cut.
 
 ## Credits
 

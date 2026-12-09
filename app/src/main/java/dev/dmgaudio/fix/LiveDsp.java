@@ -15,9 +15,15 @@ import java.util.regex.Pattern;
  * prints a "state" line only when they equal a state built on the factory baseline of the
  * calibration file that is mounted (tools/native/eq_engine.h, known_state). That baseline
  * carries the ULL bass cut or its bypass (ULL filter configuration) and, on the Pocket DMG, the
- * Media pregain of −6 dB or 0 dB. So a state line for a ULL or a DMG Media route is a readback
- * of that part of the switch. Nothing else is read: not the expanders, not the Media gain
- * blocks, and on the Pocket EVO nothing of the Media switch at all.
+ * Media pregain of −6 dB or 0 dB. On the Pocket S mini the game (Primary) stage carries both: its
+ * bass cut or the flat stage that replaces it, and its −6 dB or 0 dB pregain. So a state line for
+ * a ULL route, a DMG Media route or an S mini Primary route is a readback of that part of the
+ * switch.
+ *
+ * The helper also reads, read-only, two factory modules of every recognised route and prints a
+ * "factory" line: whether the downward expander of the path's MBDRC module is neutral (the
+ * expander switch) and, on Media paths, the value of the Gain module (the Media gain switch,
+ * unity is 8192 in Q13). Those are direct readbacks, independent of the calibration flags.
  */
 final class LiveDsp {
     enum Reading { ACTIVE, FACTORY, NOT_READ }
@@ -27,30 +33,56 @@ final class LiveDsp {
 
     static final int ULL_BASS_BYPASS = 8;
     static final int MEDIA_GAIN_UNITY = 16;
+    /** The expander groups, in the order of the tweaks: Primary, ULL, Media. */
+    static final int EXPANDER_PRIMARY = 0, EXPANDER_ULL = 1, EXPANDER_MEDIA = 2;
+    static final int UNITY_Q13 = 8192;
+    private static final String[] GROUP_NAMES = {"Primary", "ULL", "Media"};
     private static final Pattern STATE = Pattern.compile(
             "^json=\\{\"op\":\"state\",\"session\":[0-9]{1,10},\"path\":\"([a-z0-9_]{1,32})\",\"known\":1,");
     private static final Pattern GET = Pattern.compile(
             "^json=\\{\"op\":\"get\",\"session\":[0-9]{1,10},\"profile\":\"([a-z0-9_]{1,32})\",");
+    private static final Pattern FACTORY = Pattern.compile(
+            "^json=\\{\"op\":\"factory\",\"session\":[0-9]{1,10},\"path\":\"([a-z0-9_]{1,32})\","
+                    + "\"expander\":(-1|0|1),\"gain_q13\":(-1|[0-9]{1,10})\\}$");
 
     final String device;
     final int flags;
     private final boolean ullRead;
-    private final boolean mediaRead;
     private final Why ullWhy;
+    /** The Media pregain, read through the calibration flags (DMG Media, S mini game stage). */
+    private final boolean pregainRead;
+    /** The Gain module of the Media path: -1 not read, 0 not unity, 1 unity. */
+    private final int gain;
     private final Why mediaWhy;
+    /** Per expander group: -1 not read, 0 the factory expander, 1 neutral. */
+    private final int[] expander;
+    private final Why[] expanderWhy;
 
-    private LiveDsp(String device, int flags, boolean ullRead, Why ullWhy, boolean mediaRead, Why mediaWhy) {
+    private LiveDsp(String device, int flags, boolean ullRead, Why ullWhy, boolean pregainRead, int gain,
+                    Why mediaWhy, int[] expander, Why[] expanderWhy) {
         this.device = device;
         this.flags = flags;
         this.ullRead = ullRead;
         this.ullWhy = ullRead ? Why.NONE : ullWhy;
-        this.mediaRead = mediaRead;
-        this.mediaWhy = mediaRead ? Why.NONE : mediaWhy;
+        this.pregainRead = pregainRead;
+        this.gain = gain;
+        this.mediaWhy = pregainRead || gain >= 0 ? Why.NONE : mediaWhy;
+        this.expander = expander.clone();
+        this.expanderWhy = new Why[3];
+        for (int group = 0; group < 3; group++) this.expanderWhy[group] = expander[group] >= 0 ? Why.NONE : expanderWhy[group];
     }
 
     static LiveDsp none() { return failed(Why.NOT_CHECKED); }
 
-    private static LiveDsp failed(Why why) { return new LiveDsp("", -1, false, why, false, why); }
+    private static LiveDsp failed(Why why) {
+        return new LiveDsp("", -1, false, why, false, -1, why, new int[]{-1, -1, -1}, new Why[]{why, why, why});
+    }
+
+    private static int group(String path) {
+        if ("primary".equals(path)) return EXPANDER_PRIMARY;
+        if ("ull1".equals(path) || "ull2".equals(path)) return EXPANDER_ULL;
+        return path.startsWith("media_") ? EXPANDER_MEDIA : -1;
+    }
 
     /** Parses one answer of the Speaker EQ backend (inspect or set). */
     static LiveDsp parse(int exitCode, String output, boolean timedOut) {
@@ -58,11 +90,28 @@ final class LiveDsp {
         Map<String, String> fields = new HashMap<>();
         Set<String> known = new HashSet<>();
         Set<String> read = new HashSet<>();
+        int[] expander = {-1, -1, -1};
+        int gain = -1;
+        boolean mediaFactoryLine = false;
         for (String line : output.split("\\r?\\n")) {
             Matcher state = STATE.matcher(line);
             if (state.find()) { known.add(state.group(1)); continue; }
             Matcher get = GET.matcher(line);
             if (get.find()) { read.add(get.group(1)); continue; }
+            Matcher factory = FACTORY.matcher(line);
+            if (factory.find()) {
+                int group = group(factory.group(1));
+                mediaFactoryLine |= group == EXPANDER_MEDIA;
+                int verdict = Integer.parseInt(factory.group(2));
+                // One route with the factory expander outweighs any neutral one of the same group.
+                if (group >= 0 && verdict >= 0) expander[group] = expander[group] < 0 ? verdict : Math.min(expander[group], verdict);
+                long value = Long.parseLong(factory.group(3));
+                if (group == EXPANDER_MEDIA && value >= 0) {
+                    int unity = value == UNITY_Q13 ? 1 : 0;
+                    gain = gain < 0 ? unity : Math.min(gain, unity);
+                }
+                continue;
+            }
             int equals = line.indexOf('=');
             if (equals > 0 && !line.startsWith("json=")) fields.put(line.substring(0, equals), line.substring(equals + 1));
         }
@@ -74,7 +123,8 @@ final class LiveDsp {
         }
         String device = fields.get("eq_device_profile");
         if (!"1".equals(fields.get("eq_supported")) || device == null
-                || !("evo0708".equals(device) || "dmg0708".equals(device) || "dmg0303".equals(device))) {
+                || !("evo0708".equals(device) || "dmg0708".equals(device) || "dmg0303".equals(device)
+                || "smini0123".equals(device))) {
             return failed("0".equals(fields.get("eq_supported")) ? Why.UNSUPPORTED : Why.FAILED);
         }
         int flags;
@@ -89,31 +139,70 @@ final class LiveDsp {
         if (flags > 31 || error != null && (error.startsWith("memory_canary")
                 || "profile_or_libraries_changed".equals(error))) return failed(Why.FAILED);
         boolean dmg = device.startsWith("dmg");
-        boolean ull = known.contains("ull1") || known.contains("ull2");
-        Why ullWhy = read.contains("ull1") || read.contains("ull2") ? Why.FAILED : Why.NO_PLAYBACK;
-        boolean media = dmg && known.contains("media_shared");
-        Why mediaWhy = !dmg ? Why.NOT_READABLE : read.contains("media_shared") ? Why.FAILED : Why.NO_PLAYBACK;
-        return new LiveDsp(device, flags, ull, ullWhy, media, mediaWhy);
+        boolean smini = "smini0123".equals(device);
+        // On the S mini the game (Primary) stage carries both switches: the ULL bass flag replaces its
+        // bass cut with one flat stage, and the Media gain flag sets its pregain to 0 dB.
+        boolean ull = known.contains("ull1") || known.contains("ull2") || smini && known.contains("primary");
+        Why ullWhy = read.contains("ull1") || read.contains("ull2") || smini && read.contains("primary")
+                ? Why.FAILED : Why.NO_PLAYBACK;
+        String pregainPath = smini ? "primary" : "media_shared";
+        boolean pregain = (dmg || smini) && known.contains(pregainPath);
+        boolean mediaRouteRead = false;
+        for (String path : read) mediaRouteRead |= path.startsWith("media_") || smini && "primary".equals(path);
+        // A helper without the module read prints no factory line; the EVO then has nothing else to read.
+        Why mediaWhy = !mediaRouteRead ? Why.NO_PLAYBACK
+                : !mediaFactoryLine && !dmg && !smini ? Why.NOT_READABLE : Why.FAILED;
+        Why[] expanderWhy = new Why[3];
+        for (int group = 0; group < 3; group++) {
+            boolean routed = false;
+            for (String path : read) routed |= group(path) == group;
+            expanderWhy[group] = routed ? Why.FAILED : Why.NO_PLAYBACK;
+        }
+        return new LiveDsp(device, flags, ull, ullWhy, pregain, gain, mediaWhy, expander, expanderWhy);
     }
 
     /**
      * A later answer without a route on a path keeps an earlier read of that path: the
      * calibration the DSP loaded at start-up does not change until the next restart, and a
      * changed calibration file changes the flags or the device, which drops the earlier read.
+     * (The expander files change neither, but they too are loaded only at start-up, and the app
+     * starts again with the device.)
      */
     LiveDsp merge(LiveDsp newer) {
         boolean same = flags >= 0 && newer.flags == flags && device.equals(newer.device);
-        boolean keepUll = !newer.ullRead && ullRead && same;
-        boolean keepMedia = !newer.mediaRead && mediaRead && same;
-        if (!keepUll && !keepMedia) return newer;
-        return new LiveDsp(newer.device, newer.flags, newer.ullRead || keepUll, newer.ullWhy,
-                newer.mediaRead || keepMedia, newer.mediaWhy);
+        if (!same) return newer;
+        boolean ull = newer.ullRead || ullRead;
+        boolean pregain = newer.pregainRead || pregainRead;
+        int mergedGain = newer.gain >= 0 ? newer.gain : gain;
+        int[] mergedExpander = new int[3];
+        for (int group = 0; group < 3; group++) mergedExpander[group] = newer.expander[group] >= 0 ? newer.expander[group] : expander[group];
+        return new LiveDsp(newer.device, newer.flags, ull, newer.ullWhy, pregain, mergedGain, newer.mediaWhy,
+                mergedExpander, newer.expanderWhy);
     }
 
     Reading ullBass() { return reading(ullRead, ULL_BASS_BYPASS); }
-    Reading mediaGain() { return reading(mediaRead, MEDIA_GAIN_UNITY); }
+
+    /** Both reads must agree for Active: the Gain module, and the pregain where the device has one. */
+    Reading mediaGain() {
+        Reading pregain = reading(pregainRead, MEDIA_GAIN_UNITY);
+        Reading block = gain < 0 ? Reading.NOT_READ : gain == 1 ? Reading.ACTIVE : Reading.FACTORY;
+        if (pregain == Reading.FACTORY || block == Reading.FACTORY) return Reading.FACTORY;
+        return pregain == Reading.ACTIVE || block == Reading.ACTIVE ? Reading.ACTIVE : Reading.NOT_READ;
+    }
+
+    /** True when only one part of the Media gain switch was read. */
+    boolean mediaGainPartial() {
+        boolean hasPregain = device.startsWith("dmg") || "smini0123".equals(device);
+        return gain < 0 || hasPregain && !pregainRead;
+    }
+
+    Reading expander(int group) {
+        return expander[group] < 0 ? Reading.NOT_READ : expander[group] == 1 ? Reading.ACTIVE : Reading.FACTORY;
+    }
+
     Why ullWhy() { return ullWhy; }
     Why mediaWhy() { return mediaWhy; }
+    Why expanderWhy(int group) { return expanderWhy[group]; }
 
     private Reading reading(boolean read, int bit) {
         if (!read) return Reading.NOT_READ;
@@ -122,8 +211,16 @@ final class LiveDsp {
 
     /** One line for the Diagnostics summary. */
     String summary() {
-        return "ULL bass cut: " + describe(ullBass(), ullWhy, "ULL", "bypass") + " · Media gain: "
-                + describe(mediaGain(), mediaWhy, "Media", "0 dB pregain");
+        boolean smini = "smini0123".equals(device);
+        StringBuilder line = new StringBuilder("ULL bass cut: ")
+                .append(describe(ullBass(), ullWhy, smini ? "ULL or game" : "ULL", "bypass"))
+                .append(" · Media gain: ").append(describe(mediaGain(), mediaWhy, smini ? "Media or game" : "Media",
+                        "0 dB" + (mediaGainPartial() && mediaGain() != Reading.NOT_READ ? " (part read)" : "")));
+        for (int group = 0; group < 3; group++) {
+            line.append(" · ").append(GROUP_NAMES[group]).append(" expander: ")
+                    .append(describe(expander(group), expanderWhy[group], GROUP_NAMES[group], "off"));
+        }
+        return line.toString();
     }
 
     private static String describe(Reading reading, Why why, String path, String changed) {
@@ -136,7 +233,7 @@ final class LiveDsp {
             case NO_ROOT: return "not read, no root access";
             case NO_PLAYBACK: return "not read, no " + path + " playback during the last check";
             case UNSUPPORTED: return "not read on this device or firmware";
-            case NOT_READABLE: return "not readable here (gain blocks only)";
+            case NOT_READABLE: return "not readable here";
             case FAILED: return "not read, the last check failed";
             default: return "not read yet";
         }

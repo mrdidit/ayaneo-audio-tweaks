@@ -292,9 +292,9 @@ class FactoryDspClientTests(unittest.TestCase):
     def test_active_needs_a_readback_that_agrees_with_the_loaded_file(self):
         cases = [
             ('configured', 'ACTIVE', '', 'Saved: bypass · Active, read from DSP|1'),
-            ('configured', 'ACTIVE', 'partial', 'Saved: bypass · Active, pregain read from DSP|1'),
+            ('configured', 'ACTIVE', 'partial', 'Saved: bypass · Active, part read from DSP|1'),
             ('original', 'FACTORY', '', 'Saved: bypass · Not active, read from DSP|0'),
-            ('original', 'FACTORY', 'partial', 'Saved: bypass · Not active, pregain read from DSP|0'),
+            ('original', 'FACTORY', 'partial', 'Saved: bypass · Not active, part read from DSP|0'),
             # A readback that contradicts the loaded file is never shown as active and asks for attention.
             ('configured', 'FACTORY', '', 'Saved: bypass · Loaded file and DSP differ|2'),
             ('original', 'ACTIVE', '', 'Saved: bypass · Loaded file and DSP differ|2'),

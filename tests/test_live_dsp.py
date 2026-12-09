@@ -7,6 +7,7 @@ read without playback on the path, without root, or on a failed check, and the
 Pocket EVO's Media switch is never readable this way.
 """
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -91,7 +92,8 @@ public final class LiveDspHarness {
                     self.assertEqual(self.read(answer(ull, media, device=device, flags=flags))[0], expected)
         self.assertEqual(self.read(answer(get(9, 'ull2') + state(9, 'ull2', 4), flags=8))[0][:2], ('ACTIVE', 'NONE'))
         _, summary = self.read(answer(ull, media, flags=24))
-        self.assertEqual(summary, 'ULL bass cut: bypass, read from DSP · Media gain: 0 dB pregain, read from DSP')
+        self.assertTrue(summary.startswith('ULL bass cut: bypass, read from DSP · Media gain: 0 dB (part read), read from DSP'),
+                        summary)
 
     def test_no_playback_on_a_path_is_not_a_readback(self):
         self.assertEqual(self.read(answer(flags=24, active=0))[0], ('NOT_READ', 'NO_PLAYBACK', 'NOT_READ', 'NO_PLAYBACK'))
@@ -106,12 +108,76 @@ public final class LiveDspHarness {
                      success=0, active=2)
         self.assertEqual(self.read((7, out, False))[0], ('NOT_READ', 'FAILED', 'NOT_READ', 'FAILED'))
 
+    def test_smini_game_stage_reads_both_switches(self):
+        game = get(40, 'primary') + state(40, 'primary')
+        for flags, expected in [(0, ('FACTORY', 'NONE', 'FACTORY', 'NONE')),
+                                (8, ('ACTIVE', 'NONE', 'FACTORY', 'NONE')),
+                                (16, ('FACTORY', 'NONE', 'ACTIVE', 'NONE')),
+                                (31, ('ACTIVE', 'NONE', 'ACTIVE', 'NONE'))]:
+            with self.subTest(flags=flags):
+                self.assertEqual(self.read(answer(game, device='smini0123', flags=flags))[0], expected)
+        # A ULL route alone reads the bass switch; the S mini's Media stage is not its Media switch.
+        reading, summary = self.read(answer(get(2, 'ull1') + state(2, 'ull1') + get(3, 'media_shared')
+                                            + state(3, 'media_shared'), device='smini0123', flags=24))
+        self.assertEqual(reading, ('ACTIVE', 'NONE', 'NOT_READ', 'FAILED'))
+        _, summary = self.read(answer(game, device='smini0123', flags=24))
+        self.assertTrue(summary.startswith('ULL bass cut: bypass, read from DSP · Media gain: 0 dB (part read), read from DSP'),
+                        summary)
+        idle = self.read(answer(device='smini0123', flags=24, active=0))[1]
+        self.assertIn('not read, no ULL or game playback during the last check', idle)
+
+    def test_factory_lines_read_the_expanders_and_the_media_gain_block(self):
+        def factory(session, path, expander, gain=-1):
+            return (f'json={{"op":"factory","session":{session},"path":"{path}","expander":{expander},'
+                    f'"gain_q13":{gain}}}\n')
+        # The S mini's music player read of 2026-12-09: Media expander neutral, Gain at unity.
+        media = get(117, 'media_shared') + state(117, 'media_shared', 4) + factory(117, 'media_shared', 1, 8192)
+        result = self.read(answer(media, device='smini0123', flags=24))
+        self.assertEqual(result[0][2:], ('ACTIVE', 'NONE'))
+        self.assertIn('Media gain: 0 dB (part read), read from DSP', result[1])
+        self.assertIn('Media expander: off, read from DSP', result[1])
+        self.assertIn('Primary expander: not read, no Primary playback', result[1])
+        # The EVO's Media switch is now read through its Gain modules; one factory value is enough to say so.
+        evo = (get(1, 'media_offload') + state(1, 'media_offload') + factory(1, 'media_offload', 0, 5799)
+               + get(2, 'media_deep_buffer') + state(2, 'media_deep_buffer') + factory(2, 'media_deep_buffer', 1, 8192))
+        reading, summary = self.read(answer(evo, device='evo0708', flags=16))
+        self.assertEqual(reading[2:], ('FACTORY', 'NONE'))
+        self.assertIn('Media expander: factory, read from DSP', summary)
+        unity = get(1, 'media_shared') + state(1, 'media_shared') + factory(1, 'media_shared', 1, 8192)
+        reading, summary = self.read(answer(unity, device='evo0708', flags=16))
+        self.assertEqual(reading[2:], ('ACTIVE', 'NONE'))
+        self.assertIn('Media gain: 0 dB, read from DSP', summary)
+        # The DMG needs both its Gain block and its pregain to agree.
+        self.assertEqual(self.read(answer(unity, device='dmg0708', flags=0))[0][2], 'FACTORY')
+        self.assertEqual(self.read(answer(unity, device='dmg0708', flags=16))[0][2], 'ACTIVE')
+        # Primary and ULL expanders, and an unreadable layout.
+        lines = (get(5, 'primary') + state(5, 'primary') + factory(5, 'primary', 1)
+                 + get(6, 'ull1') + state(6, 'ull1') + factory(6, 'ull1', -1))
+        _, summary = self.read(answer(lines, device='dmg0708', flags=0))
+        self.assertIn('Primary expander: off, read from DSP', summary)
+        self.assertIn('ULL expander: not read, the last check failed', summary)
+        # A look-alike line is not a readback.
+        fake = get(5, 'primary') + state(5, 'primary') + 'json={"op":"factory","session":5,"path":"primary","expander":1}\n'
+        self.assertIn('Primary expander: not read, the last check failed', self.read(answer(fake, flags=0))[1])
+        # An earlier read survives a later check without that path.
+        first = answer(media, device='smini0123', flags=24)
+        later = answer(device='smini0123', flags=24, active=0)
+        self.assertIn('Media expander: off, read from DSP', self.read(first, later)[1])
+
+    def test_the_helper_reads_the_factory_modules_only(self):
+        engine = ENGINE.read_text()
+        reader = engine.split('static int read_module(', 1)[1].split('\nstatic ', 1)[0]
+        printer = engine.split('static void print_factory_modules(', 1)[1].split('\nstatic ', 1)[0]
+        for code in (reader, printer):
+            self.assertIsNone(re.search(r'(?<![a-z_])set\(|eq_set_fn|set_one', code))
+        self.assertIn('print_factory_modules(&snapshot->id,&snapshot->routes[i],get)', SYSTEM_EQ.read_text())
+
     def test_evo_media_switch_is_gain_blocks_only_and_never_read(self):
         out = answer(get(1, 'media_shared') + state(1, 'media_shared') + get(2, 'ull1') + state(2, 'ull1'),
                      device='evo0708', flags=24)
         reading, summary = self.read(out)
         self.assertEqual(reading, ('ACTIVE', 'NONE', 'NOT_READ', 'NOT_READABLE'))
-        self.assertIn('Media gain: not readable here (gain blocks only)', summary)
+        self.assertIn('Media gain: not readable here', summary)
 
     def test_root_unsupported_timeout_and_untrustworthy_answers_read_nothing(self):
         good = answer(get(125, 'ull1') + state(125, 'ull1'), flags=8)

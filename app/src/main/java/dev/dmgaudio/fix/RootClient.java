@@ -172,7 +172,7 @@ public final class RootClient {
 
     public Result run(String action) {
         if (!"inspect".equals(action) && !"verify".equals(action)
-                && !"restore".equals(action) && !"reboot".equals(action)) {
+                && !"restore".equals(action) && !"reboot".equals(action) && !"remove-all".equals(action)) {
             throw new IllegalArgumentException("Unsupported backend action");
         }
         return execute(action);
@@ -201,6 +201,14 @@ public final class RootClient {
             throw new IllegalArgumentException("Invalid update file");
         }
         return "install " + shellQuote(path) + " " + sha256;
+    }
+
+    /** FIT Elite only: allows this app's own overlay through root, where Android blocks the setting. */
+    public Result grantOverlay() {
+        COMMAND_LOCK.lock();
+        try {
+            return executeLocked("dmgaudio.sh", "overlay-grant", 20);
+        } finally { COMMAND_LOCK.unlock(); }
     }
 
     /** A missed overlay update must never queue behind an audio operation. */
@@ -472,12 +480,15 @@ public final class RootClient {
         if ("dmgaudio.sh".equals(scriptName)) {
             if ("verify".equals(arguments)) {
                 return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh",
-                        "config/audio_policy_volumes.original.xml", "probe.dex"};
+                        "config/audio_policy_volumes.original.xml", "probe.dex", "module/post-fs-data.sh",
+                        "module/service.sh"};
             }
-            if ("inspect".equals(arguments) || "restore".equals(arguments) || "reboot".equals(arguments)) {
+            if ("overlay-grant".equals(arguments)) return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh"};
+            if ("inspect".equals(arguments) || "restore".equals(arguments) || "reboot".equals(arguments)
+                    || "remove-all".equals(arguments)) {
                 // Restore uses the protected EQ runtime already on the device, when present.
                 return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh",
-                        "config/audio_policy_volumes.original.xml"};
+                        "config/audio_policy_volumes.original.xml", "module/post-fs-data.sh", "module/service.sh"};
             }
         }
         // Applying and compatibility collection retain their complete payload.
@@ -488,7 +499,32 @@ public final class RootClient {
         return executeLocked(scriptName, arguments, TIMEOUT_SECONDS);
     }
 
+    /**
+     * Set once Remove everything has deleted the app's root folders: any later command (the
+     * Equalizer page's refresh, a check) would create the state folder and the EQ helper again.
+     * The app clears its own data and closes next, which ends the process.
+     */
+    private static volatile boolean removed;
+
+    static boolean removedEverything() { return removed; }
+
+    /** Speaker EQ writes under way in this process; the route tile waits for them instead of counting a miss. */
+    private static final java.util.concurrent.atomic.AtomicInteger WRITING = new java.util.concurrent.atomic.AtomicInteger();
+
+    static boolean writing() { return WRITING.get() > 0; }
+
     private Result executeLocked(String scriptName, String arguments, long timeoutSeconds) {
+        if (!"system_eq.sh".equals(scriptName) || !arguments.startsWith("set")) {
+            return executeUnmarked(scriptName, arguments, timeoutSeconds);
+        }
+        WRITING.incrementAndGet();
+        try {
+            return executeUnmarked(scriptName, arguments, timeoutSeconds);
+        } finally { WRITING.decrementAndGet(); }
+    }
+
+    private Result executeUnmarked(String scriptName, String arguments, long timeoutSeconds) {
+        if (removed) return new Result(1, "error=Everything was removed. Close the app.\nsuccess=0\n", false);
         try {
             File payload = new File(context.getFilesDir(), "payload");
             String[] assets = assetsForCommand(scriptName, arguments);
@@ -513,6 +549,12 @@ public final class RootClient {
                 return new Result(127, "error=Invalid backend arguments.\n", false);
             }
             Result result = runInSession(command, timeoutSeconds);
+            // Set before the command lock is released, so no queued command runs after the removal.
+            if ("remove-all".equals(arguments) && result.exitCode == 0
+                    && java.util.Arrays.asList(result.output.split("\\r?\\n")).contains("removed=1")) {
+                removed = true;
+                return result;
+            }
             hideRootNoticeLocked();
             return result;
         } catch (IOException error) {

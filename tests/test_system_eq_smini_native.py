@@ -21,7 +21,7 @@ import eq_generate_smini_fixtures as smini  # noqa: E402
 MAIN = r'''
 static int keys_for(const struct dmg_eq_graph_pattern *p,struct eq_keys *keys){memset(keys,0,sizeof(*keys));keys->n=p->keycount;for(u32 k=0;k<keys->n;k++){keys->key[k]=p->key[k];keys->value[k]=p->value[k];}return 1;}
 int main(void){
- CHECK(EQ_SMINI_PROFILE_BASE==10 && EQ_SMINI_MEDIA_PROFILE==12 && EQ_SMINI_PRIMARY_PROFILE==13 && EQ_PROFILE_COUNT==14);
+ CHECK(EQ_SMINI_PROFILE_BASE==10 && EQ_SMINI_MEDIA_PROFILE==12 && EQ_SMINI_PRIMARY_PROFILE==13 && EQ_FITELITE_PROFILE_BASE==14 && EQ_PROFILE_COUNT==18);
  test_hashes[0]="211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb";
  test_hashes[1]="e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374";
  test_hashes[2]="04ff78634b6c8b20a1284265638d046a03935fb7e63fa882370634f7ce686611";
@@ -33,7 +33,7 @@ int main(void){
   if(strcmp(e->profile,"smini0123")){CHECK(!support_guard());continue;}
   files++;CHECK(support_guard() && eq_device==EQ_DEVICE_SMINI0123 && eq_factory_flags==(e->mask&24u));
   CHECK(!strcmp(eq_device_name(),"smini0123"));
-  for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_SMINI_PROFILE_BASE));
+  for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_SMINI_PROFILE_BASE && p<EQ_FITELITE_PROFILE_BASE));
   /* Same image, other firmware, model or type: refused. */
   test_build="01.00_20260303_private_user";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_build="01.00_20260123_private_user";
   test_model="Pocket DMG";test_type="AR02";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());

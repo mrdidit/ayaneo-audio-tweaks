@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "tools/magisk/customize.sh"
 STOCK_FILES = {
     "etc/audio_policy_volumes.xml": "6732440a6237e80159e71cd4b861d94b9aed6908070a43786f9e216bfbb3f2c7",
-    "etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml": "fa5720736e0beaa105b93269226762448b4081cebc3958963c49f7577a87d988",
 }
+KALAMA_MIXER = {"etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml": "fa5720736e0beaa105b93269226762448b4081cebc3958963c49f7577a87d988"}
 FIRMWARE_FILES = {
     "01.00_20250708_private_user": {
         "etc/default_volume_tables.xml": "2f393725cde400638434bdbd5af18d662393a8c826449819b3cf527fecbbe651",
@@ -32,11 +32,19 @@ EVO_FILES = {
     "etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb": "2567cbcdd251d3824b5136eb67e6ad685540bccf51703c87dd10f8409018f857",
 }
 PROFILES = {
-    ("Pocket DMG", "AR02", firmware): files
+    ("Pocket DMG", "AR02", firmware): {**files, **KALAMA_MIXER}
     for firmware, files in FIRMWARE_FILES.items()
 }
 EVO_PROFILE = ("Pocket EVO", "AR07", "01.00_20250708_private_user")
-PROFILES[EVO_PROFILE] = EVO_FILES
+PROFILES[EVO_PROFILE] = {**EVO_FILES, **KALAMA_MIXER}
+# The S mini: same kalama paths, its own table, mixer and calibration (dmgaudio.sh smini0123).
+SMINI_PROFILE = ("Pocket S mini", "AR16", "01.00_20260123_private_user")
+PROFILES[SMINI_PROFILE] = {
+    "etc/default_volume_tables.xml": "3c3f7a62c1bab688d607ae552dfe608d3408f51d5d60f6e807167b11a92484b0",
+    "etc/audio/sku_kalama_qssi/audio_policy_configuration.xml": "1831b7a1fd5327c348902e3791f4f418d05ce742058d85d6fed96517701d4aef",
+    "etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb": "d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c",
+    "etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml": "883018c133186660d7dd06a97a65052c992e6b8444e325f12eff468a452720c6",
+}
 
 
 class ReleaseModuleInstallerTests(unittest.TestCase):
@@ -184,7 +192,7 @@ tinymix() {{ printf 'MUTATION tinymix %s\\n' "$*" >> "$LOG"; exit 99; }}
                 self.assert_rejected()
 
     def test_evo_source_files_match_reviewed_hashes(self):
-        for relative, expected in {**STOCK_FILES, **EVO_FILES}.items():
+        for relative, expected in {**STOCK_FILES, **EVO_FILES, **KALAMA_MIXER}.items():
             with self.subTest(file=relative):
                 source = ROOT / "EVO/vendor" / Path(relative).name
                 self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), expected)
@@ -215,6 +223,31 @@ tinymix() {{ printf 'MUTATION tinymix %s\\n' "$*" >> "$LOG"; exit 99; }}
                 self.set_profile(EVO_PROFILE)
                 self.env[key] = value
                 self.assert_rejected()
+
+    def test_smini_requires_matching_model_type_and_build(self):
+        for key, value in (("MODEL", "Pocket DMG"), ("DEVICE_TYPE", "AR02"), ("FIRMWARE", "01.00_20250708_private_user")):
+            with self.subTest(property=key, value=value):
+                self.set_profile(SMINI_PROFILE)
+                self.env[key] = value
+                self.assert_rejected()
+
+    def test_smini_hashes_are_the_backends(self):
+        backend = (ROOT / "app/src/main/assets/payload/dmgaudio.sh").read_text()
+        profile = backend.split("'01.00_20260123_private_user:Pocket S mini:AR16')", 1)[1].split(";;", 1)[0]
+        for name, relative in (("TABLE_ORIGINAL", "etc/default_volume_tables.xml"),
+                               ("PRIMARY_ORIGINAL", "etc/audio/sku_kalama_qssi/audio_policy_configuration.xml"),
+                               ("ACDB_ORIGINAL", "etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb"),
+                               ("MIXER_ORIGINAL", "etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml")):
+            self.assertIn(f"{name}={PROFILES[SMINI_PROFILE][relative]}", profile)
+
+    def test_zip_carries_the_standard_magisk_installer(self):
+        binary = (ROOT / "tools/magisk/META-INF/com/google/android/update-binary").read_text()
+        self.assertIn(". /data/adb/magisk/util_functions.sh", binary)
+        self.assertIn("install_module", binary)
+        self.assertEqual((ROOT / "tools/magisk/META-INF/com/google/android/updater-script").read_text(), "#MAGISK\n")
+        packager = (ROOT / "tools/package_release.py").read_text()
+        self.assertIn('"META-INF/com/google/android/update-binary"', packager)
+        self.assertIn('"META-INF/com/google/android/updater-script"', packager)
 
     def test_evo_configured_module_is_rejected(self):
         self.set_profile(EVO_PROFILE)

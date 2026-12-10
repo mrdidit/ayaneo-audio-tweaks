@@ -6,15 +6,20 @@
 set -u
 umask 022
 PACKAGE=dev.dmgaudio.fix
-STAGED=/data/local/tmp/dmgaudio-update.apk
-RESULT=/data/local/tmp/dmgaudio-update.result
+# Root-only: nothing but root can change the checked file before it is installed.
+# Its own folder: the app's state folder must be created by the first Apply, with its owner.
+UPDATE_DIR=/data/adb/dmg_audio_fix_update
+STAGED=$UPDATE_DIR/dmgaudio-update.apk
+RESULT=$UPDATE_DIR/dmgaudio-update.result
 
 fail() { printf 'error=%s\n' "$1"; exit "${2:-1}"; }
 
 sha_of() { sha256sum "$1" 2>/dev/null | { read -r sum _ && printf '%s' "$sum"; }; }
 
 detached() {
-    out=$(pm install -r "$STAGED" 2>&1); code=$?
+    # Streamed through a pipe: the package manager never opens the root-only file itself.
+    size=$(wc -c < "$STAGED" | tr -d ' ')
+    out=$(cat "$STAGED" | pm install -r -S "$size" 2>&1); code=$?
     rm -f "$STAGED"
     case "$code:$out" in
         0:*Success*)
@@ -41,9 +46,12 @@ case "$source" in *..*) fail 'Unexpected update file' 2;; esac
 case "$expected" in *[!0-9a-f]*|'') fail 'Invalid checksum' 2;; esac
 [ "${#expected}" = 64 ] || fail 'Invalid checksum' 2
 [ -f "$source" ] || fail 'The downloaded file is missing' 3
+[ -d /data/adb ] && [ ! -L /data/adb ] && [ ! -L "$UPDATE_DIR" ] || fail 'Cannot stage the update' 3
+{ [ -d "$UPDATE_DIR" ] || mkdir -m 0700 "$UPDATE_DIR"; } && chmod 0700 "$UPDATE_DIR" || fail 'Cannot stage the update' 3
 rm -f "$STAGED" "$RESULT"
-cp "$source" "$STAGED" && chmod 0644 "$STAGED" || { rm -f "$STAGED"; fail 'Cannot stage the update' 3; }
-chcon u:object_r:shell_data_file:s0 "$STAGED" 2>/dev/null || :
+# Old builds staged here; remove what they may have left.
+rm -f /data/local/tmp/dmgaudio-update.apk /data/local/tmp/dmgaudio-update.result
+cp "$source" "$STAGED" && chmod 0600 "$STAGED" || { rm -f "$STAGED"; fail 'Cannot stage the update' 3; }
 [ "$(sha_of "$STAGED")" = "$expected" ] || { rm -f "$STAGED"; fail 'The staged file does not match the checked download' 3; }
 setsid sh "$0" detached </dev/null >/dev/null 2>&1 &
 # Wait for the outcome. On success this app is normally stopped before it can read it.

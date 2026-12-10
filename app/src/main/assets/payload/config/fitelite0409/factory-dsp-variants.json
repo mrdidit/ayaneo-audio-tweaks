@@ -1,0 +1,770 @@
+{
+  "schema_version": 1,
+  "source": {
+    "firmware": "01.00_20260409_private_user",
+    "model": "Pocket FIT Elite",
+    "sha256": "0504c5a3906f9c8abf7c0a32fef9855469c2430a23489178813025aa7e53ef25",
+    "size": 3298798
+  },
+  "canonical_vendor_path": "/vendor/etc/acdbdata/sun_qrd_sku2/QRD_sun_sku2_acdb_cal.acdb",
+  "mask_bits": {
+    "ll": 1,
+    "ull": 2,
+    "media": 4,
+    "primary_bass_cut": 8,
+    "media_level": 16
+  },
+  "variants": {
+    "0": {
+      "asset": null,
+      "mask": 0,
+      "sha256": "0504c5a3906f9c8abf7c0a32fef9855469c2430a23489178813025aa7e53ef25",
+      "size": 3298798
+    },
+    "1": {
+      "asset": "QRD_DVT_acdb_cal.expander_1.acdb",
+      "mask": 1,
+      "sha256": "3089c4a6a808ddf33901fed9614bec449db2b00a43e141e72d9e260471d0cbe2",
+      "size": 3303306,
+      "groups": [
+        "ll"
+      ],
+      "changed_calibration_rows": 16,
+      "cloned_payloads": 1,
+      "appended_pool_bytes": 580,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1db22": "0x2b27d4"
+      }
+    },
+    "2": {
+      "asset": "QRD_DVT_acdb_cal.expander_2.acdb",
+      "mask": 2,
+      "sha256": "c882c06c3fdca5ada7d96fa1c7d6878e67a91795800200f6ae350a5e191c2fe1",
+      "size": 3305006,
+      "groups": [
+        "ull"
+      ],
+      "changed_calibration_rows": 2,
+      "cloned_payloads": 2,
+      "appended_pool_bytes": 2280,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1e6a6": "0x2b27d4",
+        "0x1e6c2": "0x2b2c48"
+      }
+    },
+    "3": {
+      "asset": "QRD_DVT_acdb_cal.expander_3.acdb",
+      "mask": 3,
+      "sha256": "d785b279cf8cd77a1c02662336981aa01e2aa7a275cfacfc7233ee9412dd1bef",
+      "size": 3305586,
+      "groups": [
+        "ll",
+        "ull"
+      ],
+      "changed_calibration_rows": 18,
+      "cloned_payloads": 3,
+      "appended_pool_bytes": 2860,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1db22": "0x2b27d4",
+        "0x1e6a6": "0x2b2a18",
+        "0x1e6c2": "0x2b2e8c"
+      }
+    },
+    "4": {
+      "asset": "QRD_DVT_acdb_cal.expander_4.acdb",
+      "mask": 4,
+      "sha256": "cafae57acd97ef363d065069c6bce5b036a20a42f3fd347b6ce442b0f43aa6be",
+      "size": 3307158,
+      "groups": [
+        "media"
+      ],
+      "changed_calibration_rows": 16,
+      "cloned_payloads": 2,
+      "appended_pool_bytes": 4432,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cdca": "0x2b27d4",
+        "0x1cdda": "0x2b307c"
+      }
+    },
+    "5": {
+      "asset": "QRD_DVT_acdb_cal.expander_5.acdb",
+      "mask": 5,
+      "sha256": "bcfe5e048087bfea958e7e4a83226caed03ff8063237d7caff673c7573b4a2de",
+      "size": 3307738,
+      "groups": [
+        "ll",
+        "media"
+      ],
+      "changed_calibration_rows": 32,
+      "cloned_payloads": 3,
+      "appended_pool_bytes": 5012,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cdca": "0x2b27d4",
+        "0x1cdda": "0x2b307c",
+        "0x1db22": "0x2b3924"
+      }
+    },
+    "6": {
+      "asset": "QRD_DVT_acdb_cal.expander_6.acdb",
+      "mask": 6,
+      "sha256": "e62564321aaac45dab41903cc8a4a6cb7ab4152bafd74febd864f51df237f18b",
+      "size": 3309438,
+      "groups": [
+        "ull",
+        "media"
+      ],
+      "changed_calibration_rows": 18,
+      "cloned_payloads": 4,
+      "appended_pool_bytes": 6712,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cdca": "0x2b27d4",
+        "0x1cdda": "0x2b307c",
+        "0x1e6a6": "0x2b3924",
+        "0x1e6c2": "0x2b3d98"
+      }
+    },
+    "7": {
+      "asset": "QRD_DVT_acdb_cal.expander_7.acdb",
+      "mask": 7,
+      "sha256": "55cf10118db6ada9f3fa30db82a1afb1f14faad4ab7d3baa1b26af74a61f6aa3",
+      "size": 3310018,
+      "groups": [
+        "ll",
+        "ull",
+        "media"
+      ],
+      "changed_calibration_rows": 34,
+      "cloned_payloads": 5,
+      "appended_pool_bytes": 7292,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cdca": "0x2b27d4",
+        "0x1cdda": "0x2b307c",
+        "0x1db22": "0x2b3924",
+        "0x1e6a6": "0x2b3b68",
+        "0x1e6c2": "0x2b3fdc"
+      }
+    },
+    "8": {
+      "asset": "QRD_DVT_acdb_cal.expander_8.acdb",
+      "mask": 8,
+      "sha256": "ae5b58d800ac791e7e8963c781ca1fe8dec88aa6e9f6e0da0b58696e6357f60b",
+      "size": 3302834,
+      "groups": [
+        "primary_bass_cut"
+      ],
+      "changed_calibration_rows": 1,
+      "cloned_payloads": 1,
+      "appended_pool_bytes": 108,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1db06": "0x2b27d4"
+      }
+    },
+    "9": {
+      "asset": "QRD_DVT_acdb_cal.expander_9.acdb",
+      "mask": 9,
+      "sha256": "c6fda0b6183f471f973f79ff6b23c93fc06837ac4a6cd9f7c4db4b791f36a58e",
+      "size": 3303414,
+      "groups": [
+        "ll",
+        "primary_bass_cut"
+      ],
+      "changed_calibration_rows": 17,
+      "cloned_payloads": 2,
+      "appended_pool_bytes": 688,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1db06": "0x2b27d4",
+        "0x1db22": "0x2b2840"
+      }
+    },
+    "10": {
+      "asset": "QRD_DVT_acdb_cal.expander_10.acdb",
+      "mask": 10,
+      "sha256": "c6436c8e00767717f1946f544af0ee92f0c5f4cb5ba4e8c6a4c9b5dc86447f5e",
+      "size": 3305114,
+      "groups": [
+        "ull",
+        "primary_bass_cut"
+      ],
+      "changed_calibration_rows": 3,
+      "cloned_payloads": 3,
+      "appended_pool_bytes": 2388,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1db06": "0x2b27d4",
+        "0x1e6a6": "0x2b2840",
+        "0x1e6c2": "0x2b2cb4"
+      }
+    },
+    "11": {
+      "asset": "QRD_DVT_acdb_cal.expander_11.acdb",
+      "mask": 11,
+      "sha256": "2e7af93fabfc4a11cbe9c84afbfa78a76bc450258321936be004e5cb85a72ead",
+      "size": 3305694,
+      "groups": [
+        "ll",
+        "ull",
+        "primary_bass_cut"
+      ],
+      "changed_calibration_rows": 19,
+      "cloned_payloads": 4,
+      "appended_pool_bytes": 2968,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1db06": "0x2b27d4",
+        "0x1db22": "0x2b2840",
+        "0x1e6a6": "0x2b2a84",
+        "0x1e6c2": "0x2b2ef8"
+      }
+    },
+    "12": {
+      "asset": "QRD_DVT_acdb_cal.expander_12.acdb",
+      "mask": 12,
+      "sha256": "69c2a3bdc3b7b8e79be47f51219c413f128b8c1465a6fb40ccfd8634f515e720",
+      "size": 3307266,
+      "groups": [
+        "media",
+        "primary_bass_cut"
+      ],
+      "changed_calibration_rows": 17,
+      "cloned_payloads": 3,
+      "appended_pool_bytes": 4540,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cdca": "0x2b27d4",
+        "0x1cdda": "0x2b307c",
+        "0x1db06": "0x2b3924"
+      }
+    },
+    "13": {
+      "asset": "QRD_DVT_acdb_cal.expander_13.acdb",
+      "mask": 13,
+      "sha256": "5ccbea2212474a0997ae6772823f31da7915e2fb6fd37a4aed05f82228131125",
+      "size": 3307846,
+      "groups": [
+        "ll",
+        "media",
+        "primary_bass_cut"
+      ],
+      "changed_calibration_rows": 33,
+      "cloned_payloads": 4,
+      "appended_pool_bytes": 5120,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cdca": "0x2b27d4",
+        "0x1cdda": "0x2b307c",
+        "0x1db06": "0x2b3924",
+        "0x1db22": "0x2b3990"
+      }
+    },
+    "14": {
+      "asset": "QRD_DVT_acdb_cal.expander_14.acdb",
+      "mask": 14,
+      "sha256": "ff2cf4d2e7bc586f3161bbac72c23bbabcbfb494ed42e4a6c509dffad9fbe11e",
+      "size": 3309546,
+      "groups": [
+        "ull",
+        "media",
+        "primary_bass_cut"
+      ],
+      "changed_calibration_rows": 19,
+      "cloned_payloads": 5,
+      "appended_pool_bytes": 6820,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cdca": "0x2b27d4",
+        "0x1cdda": "0x2b307c",
+        "0x1db06": "0x2b3924",
+        "0x1e6a6": "0x2b3990",
+        "0x1e6c2": "0x2b3e04"
+      }
+    },
+    "15": {
+      "asset": "QRD_DVT_acdb_cal.expander_15.acdb",
+      "mask": 15,
+      "sha256": "7717ba6aded88c951eb506ea95841bd536109bc445886cefd9d56333b96c2672",
+      "size": 3310126,
+      "groups": [
+        "ll",
+        "ull",
+        "media",
+        "primary_bass_cut"
+      ],
+      "changed_calibration_rows": 35,
+      "cloned_payloads": 6,
+      "appended_pool_bytes": 7400,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cdca": "0x2b27d4",
+        "0x1cdda": "0x2b307c",
+        "0x1db06": "0x2b3924",
+        "0x1db22": "0x2b3990",
+        "0x1e6a6": "0x2b3bd4",
+        "0x1e6c2": "0x2b4048"
+      }
+    },
+    "16": {
+      "asset": "QRD_DVT_acdb_cal.expander_16.acdb",
+      "mask": 16,
+      "sha256": "3a6a87ecb28494f053e32d7e085231374104d7e41fc4c9870d069639aff32220",
+      "size": 3302754,
+      "groups": [
+        "media_level"
+      ],
+      "changed_calibration_rows": 2,
+      "cloned_payloads": 2,
+      "appended_pool_bytes": 28,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1db02": "0x2b27dc"
+      }
+    },
+    "17": {
+      "asset": "QRD_DVT_acdb_cal.expander_17.acdb",
+      "mask": 17,
+      "sha256": "63e7c51726db69625d165c569afa71ea80b3daee1438fdd9b56b6e9ffca05408",
+      "size": 3303334,
+      "groups": [
+        "ll",
+        "media_level"
+      ],
+      "changed_calibration_rows": 18,
+      "cloned_payloads": 3,
+      "appended_pool_bytes": 608,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1db02": "0x2b27dc",
+        "0x1db22": "0x2b27f0"
+      }
+    },
+    "18": {
+      "asset": "QRD_DVT_acdb_cal.expander_18.acdb",
+      "mask": 18,
+      "sha256": "60efd6a315970031befe14d08e88b51c300fd3ba4b55118cc3e67b520241a7df",
+      "size": 3305034,
+      "groups": [
+        "ull",
+        "media_level"
+      ],
+      "changed_calibration_rows": 4,
+      "cloned_payloads": 4,
+      "appended_pool_bytes": 2308,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1db02": "0x2b27dc",
+        "0x1e6a6": "0x2b27f0",
+        "0x1e6c2": "0x2b2c64"
+      }
+    },
+    "19": {
+      "asset": "QRD_DVT_acdb_cal.expander_19.acdb",
+      "mask": 19,
+      "sha256": "759c145fab5497b1767a438b7d18a87610f14ed9f5d8d14a58736c4c4ca3b57c",
+      "size": 3305614,
+      "groups": [
+        "ll",
+        "ull",
+        "media_level"
+      ],
+      "changed_calibration_rows": 20,
+      "cloned_payloads": 5,
+      "appended_pool_bytes": 2888,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1db02": "0x2b27dc",
+        "0x1db22": "0x2b27f0",
+        "0x1e6a6": "0x2b2a34",
+        "0x1e6c2": "0x2b2ea8"
+      }
+    },
+    "20": {
+      "asset": "QRD_DVT_acdb_cal.expander_20.acdb",
+      "mask": 20,
+      "sha256": "30da3f0df98a1a79d5664bbe219677e64d5a07165aa6a65f42f4a0d91f59009f",
+      "size": 3307186,
+      "groups": [
+        "media",
+        "media_level"
+      ],
+      "changed_calibration_rows": 18,
+      "cloned_payloads": 4,
+      "appended_pool_bytes": 4460,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1cdca": "0x2b27dc",
+        "0x1cdda": "0x2b3084",
+        "0x1db02": "0x2b392c"
+      }
+    },
+    "21": {
+      "asset": "QRD_DVT_acdb_cal.expander_21.acdb",
+      "mask": 21,
+      "sha256": "b0581f2b43c330a82cd268195cd4fbacb5a89f8c9c0b22c3d8a192adeddf0ace",
+      "size": 3307766,
+      "groups": [
+        "ll",
+        "media",
+        "media_level"
+      ],
+      "changed_calibration_rows": 34,
+      "cloned_payloads": 5,
+      "appended_pool_bytes": 5040,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1cdca": "0x2b27dc",
+        "0x1cdda": "0x2b3084",
+        "0x1db02": "0x2b392c",
+        "0x1db22": "0x2b3940"
+      }
+    },
+    "22": {
+      "asset": "QRD_DVT_acdb_cal.expander_22.acdb",
+      "mask": 22,
+      "sha256": "a199d287fbf45f4d0a065b717ddf4a0120be12c1996def0183aa7a032860f997",
+      "size": 3309466,
+      "groups": [
+        "ull",
+        "media",
+        "media_level"
+      ],
+      "changed_calibration_rows": 20,
+      "cloned_payloads": 6,
+      "appended_pool_bytes": 6740,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1cdca": "0x2b27dc",
+        "0x1cdda": "0x2b3084",
+        "0x1db02": "0x2b392c",
+        "0x1e6a6": "0x2b3940",
+        "0x1e6c2": "0x2b3db4"
+      }
+    },
+    "23": {
+      "asset": "QRD_DVT_acdb_cal.expander_23.acdb",
+      "mask": 23,
+      "sha256": "5c6ce709ea5b421ddeb41e6720629184449a31fc11fe837111621cc158ce42f3",
+      "size": 3310046,
+      "groups": [
+        "ll",
+        "ull",
+        "media",
+        "media_level"
+      ],
+      "changed_calibration_rows": 36,
+      "cloned_payloads": 7,
+      "appended_pool_bytes": 7320,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1cdca": "0x2b27dc",
+        "0x1cdda": "0x2b3084",
+        "0x1db02": "0x2b392c",
+        "0x1db22": "0x2b3940",
+        "0x1e6a6": "0x2b3b84",
+        "0x1e6c2": "0x2b3ff8"
+      }
+    },
+    "24": {
+      "asset": "QRD_DVT_acdb_cal.expander_24.acdb",
+      "mask": 24,
+      "sha256": "007ca212fcadbe114588ae343a028400fc3a9d9483506edf786d801d618f872e",
+      "size": 3302862,
+      "groups": [
+        "primary_bass_cut",
+        "media_level"
+      ],
+      "changed_calibration_rows": 3,
+      "cloned_payloads": 3,
+      "appended_pool_bytes": 136,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1db02": "0x2b27dc",
+        "0x1db06": "0x2b27f0"
+      }
+    },
+    "25": {
+      "asset": "QRD_DVT_acdb_cal.expander_25.acdb",
+      "mask": 25,
+      "sha256": "146edeb79dc4bd366856e3cbf7fb236d75fc1d0de7fe09e162c54622f7b5a3a3",
+      "size": 3303442,
+      "groups": [
+        "ll",
+        "primary_bass_cut",
+        "media_level"
+      ],
+      "changed_calibration_rows": 19,
+      "cloned_payloads": 4,
+      "appended_pool_bytes": 716,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1db02": "0x2b27dc",
+        "0x1db06": "0x2b27f0",
+        "0x1db22": "0x2b285c"
+      }
+    },
+    "26": {
+      "asset": "QRD_DVT_acdb_cal.expander_26.acdb",
+      "mask": 26,
+      "sha256": "d95dab913238e23473b17ba9993ed9351e185a126d760a90859ef63469f8b3fe",
+      "size": 3305142,
+      "groups": [
+        "ull",
+        "primary_bass_cut",
+        "media_level"
+      ],
+      "changed_calibration_rows": 5,
+      "cloned_payloads": 5,
+      "appended_pool_bytes": 2416,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1db02": "0x2b27dc",
+        "0x1db06": "0x2b27f0",
+        "0x1e6a6": "0x2b285c",
+        "0x1e6c2": "0x2b2cd0"
+      }
+    },
+    "27": {
+      "asset": "QRD_DVT_acdb_cal.expander_27.acdb",
+      "mask": 27,
+      "sha256": "a032e721f1c0a2a6adbd574f2572f5143c363be07fda4da0bd7948bcd815aac0",
+      "size": 3305722,
+      "groups": [
+        "ll",
+        "ull",
+        "primary_bass_cut",
+        "media_level"
+      ],
+      "changed_calibration_rows": 21,
+      "cloned_payloads": 6,
+      "appended_pool_bytes": 2996,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1db02": "0x2b27dc",
+        "0x1db06": "0x2b27f0",
+        "0x1db22": "0x2b285c",
+        "0x1e6a6": "0x2b2aa0",
+        "0x1e6c2": "0x2b2f14"
+      }
+    },
+    "28": {
+      "asset": "QRD_DVT_acdb_cal.expander_28.acdb",
+      "mask": 28,
+      "sha256": "fb83a4a4b77e68fe68b7a11f91a5b8cfbb319fb0b84063cd7f5a28832afede12",
+      "size": 3307294,
+      "groups": [
+        "media",
+        "primary_bass_cut",
+        "media_level"
+      ],
+      "changed_calibration_rows": 19,
+      "cloned_payloads": 5,
+      "appended_pool_bytes": 4568,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1cdca": "0x2b27dc",
+        "0x1cdda": "0x2b3084",
+        "0x1db02": "0x2b392c",
+        "0x1db06": "0x2b3940"
+      }
+    },
+    "29": {
+      "asset": "QRD_DVT_acdb_cal.expander_29.acdb",
+      "mask": 29,
+      "sha256": "4dde76b9bebdcb0ae37855f5c52c222252476341335cfed994e0d7f38dfa9fed",
+      "size": 3307874,
+      "groups": [
+        "ll",
+        "media",
+        "primary_bass_cut",
+        "media_level"
+      ],
+      "changed_calibration_rows": 35,
+      "cloned_payloads": 6,
+      "appended_pool_bytes": 5148,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1cdca": "0x2b27dc",
+        "0x1cdda": "0x2b3084",
+        "0x1db02": "0x2b392c",
+        "0x1db06": "0x2b3940",
+        "0x1db22": "0x2b39ac"
+      }
+    },
+    "30": {
+      "asset": "QRD_DVT_acdb_cal.expander_30.acdb",
+      "mask": 30,
+      "sha256": "f289ca38a442c85dc53035958f8247998c082951486821b47438a581536de977",
+      "size": 3309574,
+      "groups": [
+        "ull",
+        "media",
+        "primary_bass_cut",
+        "media_level"
+      ],
+      "changed_calibration_rows": 21,
+      "cloned_payloads": 7,
+      "appended_pool_bytes": 6848,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1cdca": "0x2b27dc",
+        "0x1cdda": "0x2b3084",
+        "0x1db02": "0x2b392c",
+        "0x1db06": "0x2b3940",
+        "0x1e6a6": "0x2b39ac",
+        "0x1e6c2": "0x2b3e20"
+      }
+    },
+    "31": {
+      "asset": "QRD_DVT_acdb_cal.expander_31.acdb",
+      "mask": 31,
+      "sha256": "3cdf2ff66cd1a979ab099bfc12ed9689f8ffb157d5f1e49503eae211795459ce",
+      "size": 3310154,
+      "groups": [
+        "ll",
+        "ull",
+        "media",
+        "primary_bass_cut",
+        "media_level"
+      ],
+      "changed_calibration_rows": 37,
+      "cloned_payloads": 8,
+      "appended_pool_bytes": 7428,
+      "ull_eq_stage": {
+        "ull1": "0x4a1a",
+        "ull2": "0x4a1b"
+      },
+      "redirected_CDDO_slots": {
+        "0x1cd9a": "0x2b27d4",
+        "0x1cdca": "0x2b27dc",
+        "0x1cdda": "0x2b3084",
+        "0x1db02": "0x2b392c",
+        "0x1db06": "0x2b3940",
+        "0x1db22": "0x2b39ac",
+        "0x1e6a6": "0x2b3bf0",
+        "0x1e6c2": "0x2b4064"
+      }
+    }
+  },
+  "xml_assets": {
+    "default_volume_tables.xml": "8f5c1fb389771c353ef4f8346a5851437f6cfc2d694ccc2f2e7152d5f3d17859",
+    "audio_module_config_primary.original.xml": "5b48f2e86003d5a1335b5a523e4f1445e6a67bac7ce6af2264a8bce6a3783ce1",
+    "audio_module_config_primary.game_primary.xml": "72b414f866eff30dfa756dc832af69fcae7de1186e747d95f6f9cb6702a5e1bc",
+    "resourcemanager_sun_qrd_sku2.music.xml": "2fa6d3a3a52345b5e7522ff0e844e19edaf8ab6c9d297b18342675c861c5641b",
+    "resourcemanager_sun_qrd_sku2.ull.xml": "c31d7dc6d2d1a7f5d8d0cccf880162b9131dd469eeaf44efd9ac9e58a1ef9823",
+    "resourcemanager_sun_qrd_sku2.both.xml": "79ebe4b3b407c220b3d523ad90e8d845e53b9bd3fc0b420327ada0b4cf3cd370"
+  },
+  "status": "Pocket FIT Elite calibration candidates validated offline; boot loading and listening pending.",
+  "factory_state": "All target modules on. Primary MSIIR 0x40e6 on with a high-pass stage (-12 dB at 200 Hz, -35 dB at 31.5 Hz) and a -6.02 dB pregain. Media MSIIR 0x40e5 off (left alone). No ULL filter stage (every installed variant adds a flat one: 0x4a1a, 0x4a1b). Media gain 0x49f9 -3.5 dB."
+}

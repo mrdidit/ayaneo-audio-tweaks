@@ -25,6 +25,19 @@ final class EqPrefs {
     }
     static final String LAST_TIME = "boot_restore_time";
     static final String LAST_OUTCOME = "boot_restore_outcome";
+    /** The kernel's boot id when the restore ran: a clock change cannot move it, unlike LAST_TIME. */
+    static final String LAST_BOOT = "boot_restore_boot_id";
+
+    /** This boot's id, or "" if it cannot be read. */
+    static String bootId() {
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.FileReader("/proc/sys/kernel/random/boot_id"))) {
+            String line = reader.readLine();
+            return line == null ? "" : line.trim();
+        } catch (java.io.IOException | RuntimeException unreadable) {
+            return "";
+        }
+    }
     static final String LAST_DETAIL = "boot_restore_detail";
     static final String LAST_ATTEMPTS = "boot_restore_attempts";
 

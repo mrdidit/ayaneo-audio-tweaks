@@ -61,8 +61,10 @@ extern void __libc_init(void *,void (*)(void),int (*)(int,char **,char **),const
 #define O_CREAT 64
 #define O_EXCL 128
 #define O_TRUNC 512
-#define O_DIRECTORY 65536
-#define O_NOFOLLOW 131072
+/* arm64 values (asm/fcntl.h), not asm-generic: 65536 and 131072 are O_DIRECT and O_LARGEFILE
+ * there, which f2fs rejects on a directory. */
+#define O_DIRECTORY 040000
+#define O_NOFOLLOW 0100000
 #define O_CLOEXEC 524288
 #define LOCK_SH 1
 #define LOCK_EX 2

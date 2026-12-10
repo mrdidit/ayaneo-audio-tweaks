@@ -18,9 +18,9 @@ struct eq_apm {u32 miid,pid,size,error;};
 union eq_packet {u64 align;unsigned char data[976];};
 static int eq_io_fatal;
 static int route_profile(const struct eq_keys *keys){
- int evo=eq_device==EQ_DEVICE_EVO0708,smini=eq_device==EQ_DEVICE_SMINI0123;
- const struct dmg_eq_graph_pattern *patterns=evo?dmg_eq_graph_patterns:smini?smini0123_eq_graph_patterns:dmg0708_eq_graph_patterns;
- u32 count=evo?DMG_EQ_GRAPH_PATTERN_COUNT:smini?SMINI0123_EQ_GRAPH_PATTERN_COUNT:DMG0708_EQ_GRAPH_PATTERN_COUNT,base=evo?0:smini?EQ_SMINI_PROFILE_BASE:EQ_DMG_PROFILE_BASE;
+ int evo=eq_device==EQ_DEVICE_EVO0708,smini=eq_device==EQ_DEVICE_SMINI0123,fit=eq_device==EQ_DEVICE_FITELITE0409;
+ const struct dmg_eq_graph_pattern *patterns=evo?dmg_eq_graph_patterns:smini?smini0123_eq_graph_patterns:fit?fitelite0409_eq_graph_patterns:dmg0708_eq_graph_patterns;
+ u32 count=evo?DMG_EQ_GRAPH_PATTERN_COUNT:smini?SMINI0123_EQ_GRAPH_PATTERN_COUNT:fit?FITELITE0409_EQ_GRAPH_PATTERN_COUNT:DMG0708_EQ_GRAPH_PATTERN_COUNT,base=evo?0:smini?EQ_SMINI_PROFILE_BASE:fit?EQ_FITELITE_PROFILE_BASE:EQ_DMG_PROFILE_BASE;
  int found=-1;for(u32 i=0;i<count;i++){const struct dmg_eq_graph_pattern *p=&patterns[i];u32 profile=base+p->profile;if(!eq_profile_allowed(profile) || keys->n!=p->keycount)continue;int ok=1;for(u32 j=0;j<p->keycount;j++)if(!key_equals(keys,p->key[j],p->value[j]))ok=0;if(ok){if(found>=0 && found!=(int)profile)return -1;found=(int)profile;}}return found;
 }
 static int spec_valid(const struct eq_spec *s){
@@ -43,13 +43,17 @@ static u32 config_record(unsigned char *out,u32 lo,u32 hi,const struct dmg_eq_bi
 }
 static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *out){
  const struct dmg_eq_profile *p=eq_profile(profile);if(!p || !spec_valid(spec) || !eq_factory_flags_valid(eq_factory_flags))return 0;memset(out,0,sizeof(*out));for(int i=0;i<4;i++)value_set(&out->param[i],p->baseline[i],p->baseline_size[i]);
- int bass_bypass=eq_profile_is_ull(profile) && (eq_factory_flags&EQ_FACTORY_ULL_BASS_BYPASS);
+ /* FIT Elite: bit 8 is the Primary bass cut; its ULL stages have no factory stage to bypass. */
+ int fit_ull=profile==EQ_FITELITE_ULL1_PROFILE || profile==EQ_FITELITE_ULL2_PROFILE;
+ int bass_bypass=eq_profile_is_ull(profile) && !fit_ull && (eq_factory_flags&EQ_FACTORY_ULL_BASS_BYPASS);
  /* The pregain of the selected factory calibration, which is never written. */
  const unsigned char *pregain=eq_baseline_pregain(profile);if(!pregain)return 0;value_set(&out->param[2],pregain,p->baseline_size[2]);
  if(bass_bypass)value_set(&out->param[3],eq_factory_ull_bypass_config,sizeof(eq_factory_ull_bypass_config));
  /* S mini Primary: the ULL bass flag also loads its bass cut as one unity stage. */
- int smini_primary=profile==EQ_SMINI_PRIMARY_PROFILE;
- if(smini_primary && (eq_factory_flags&EQ_FACTORY_ULL_BASS_BYPASS))value_set(&out->param[3],eq_factory_smini_primary_bypass_config,sizeof(eq_factory_smini_primary_bypass_config));
+ int smini_primary=profile==EQ_SMINI_PRIMARY_PROFILE || profile==EQ_FITELITE_PRIMARY_PROFILE;
+ if(profile==EQ_SMINI_PRIMARY_PROFILE && (eq_factory_flags&EQ_FACTORY_ULL_BASS_BYPASS))value_set(&out->param[3],eq_factory_smini_primary_bypass_config,sizeof(eq_factory_smini_primary_bypass_config));
+ /* FIT Elite Primary: the bass cut flag makes the first of its four factory stages unity. */
+ if(profile==EQ_FITELITE_PRIMARY_PROFILE && (eq_factory_flags&EQ_FACTORY_ULL_BASS_BYPASS))value_set(&out->param[3],fitelite0409_eq_primary_bypass_config,sizeof(fitelite0409_eq_primary_bypass_config));
  if(!spec->kind)return 1;
  if(spec->kind==2 || spec->kind==3){if(profile!=DMG_EQ_LEGACY_PILOT_PROFILE || bass_bypass)return 0;value_set(&out->param[3],spec->kind==2?dmg_eq_legacy_bass_config:dmg_eq_legacy_cut_config,DMG_EQ_LEGACY_PILOT_SIZE);return 1;}
  struct dmg_eq_biquad stages[DMG_EQ_V2_BAND_COUNT+6];memset(stages,0,sizeof(stages));u32 n=0;
@@ -61,6 +65,9 @@ static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *o
   const unsigned char *cfg=out->param[3].data;u32 size=out->param[3].size,st=size>=16?get16(cfg+14):0;
   if(size<16 || get32(cfg)!=1 || get32(cfg+4)!=6 || get32(cfg+8) || get16(cfg+12) || st<1 || st>4 || size!=16+22*st+2*(st&1) || ((st&1) && get16(cfg+size-2)))return 0;
   for(u32 i=0;i<st;i++){for(int j=0;j<5;j++)stages[n].coeff[j]=(int)get32(cfg+16+i*20+j*4);stages[n++].shift=(short)get16(cfg+16+st*20+i*2);}
+ }else if(fit_ull){
+  /* No factory stage; the live default is two empty channel records (fixture-pinned). */
+  if(p->baseline_size[3]!=28 || get32(p->baseline[3])!=2)return 0;
  }else if(p->expected_enabled && !stereo_factory){const unsigned char *cfg=p->baseline[3];if(p->baseline_size[3]!=40 || get32(cfg)!=1 || get16(cfg+14)!=1)return 0;for(int j=0;j<5;j++)factory_stage.coeff[j]=(int)get32(cfg+16+j*4);factory_stage.shift=(short)get16(cfg+36);if(!bass_bypass)stages[n++]=factory_stage;}
  u32 preamp_index=n;
  if(spec->kind==1){
@@ -76,11 +83,11 @@ static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *o
   * floor(2^57 / 67243082) fits signed Q30; its exact product with Q27 pregain
   * is <= unity. Flooring again while combining cannot introduce extra gain.
   * The S mini Media stage has the same disabled shape and the same pregain. */
- if(profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_MEDIA_PROFILE){
+ if(profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_MEDIA_PROFILE || profile==EQ_FITELITE_MEDIA_PROFILE){
   if(p->baseline_size[2]!=16 || get32(p->baseline[2]+12)!=67243082U)return 0;
   stages[preamp_index].coeff[0]=(int)(((u64)(u32)stages[preamp_index].coeff[0]*2143197244U)>>30);
  }
- struct eq_value *cfg=&out->param[3];memset(cfg,0,sizeof(*cfg));put32(cfg->data,p->expected_enabled && !smini_primary?2:1);u32 len=4+config_record(cfg->data+4,6,0,stages,n);
+ struct eq_value *cfg=&out->param[3];memset(cfg,0,sizeof(*cfg));put32(cfg->data,p->expected_enabled && !smini_primary && !fit_ull?2:1);u32 len=4+config_record(cfg->data+4,6,0,stages,n);
  if(stereo_factory){
   /* DMG media has distinct factory channels: no stage on L, one on R.
    * Keep the R stage first, preserve channel enables and active pregain. */
@@ -90,9 +97,9 @@ static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *o
   for(u32 i=n;i;i--)stages[i]=stages[i-1];
   for(int j=0;j<5;j++)stages[0].coeff[j]=(int)get32(factory+28+j*4);stages[0].shift=(short)get16(factory+48);
   len+=config_record(cfg->data+len,4,0,stages,n+1);
- }else if(p->expected_enabled && !smini_primary)len+=config_record(cfg->data+len,0xfffffff8,0xffff0007,&factory_stage,1);cfg->size=len;
+ }else if(p->expected_enabled && !smini_primary && !fit_ull)len+=config_record(cfg->data+len,0xfffffff8,0xffff0007,&factory_stage,1);cfg->size=len;
  put32(out->param[0].data,1);
- if(!p->expected_enabled){unsigned char enable[16]={0};put32(enable,1);put32(enable+4,6);put32(enable+12,1);value_set(&out->param[1],enable,16);}return 1;
+ if(!p->expected_enabled || fit_ull){unsigned char enable[16]={0};put32(enable,1);put32(enable+4,6);put32(enable+12,1);value_set(&out->param[1],enable,16);}return 1;
 }
 static int channels_shape(const unsigned char *b,u32 n,int enable){
  if(n<4)return 0;u32 count=get32(b),seenlo=0,seenhi=0;if(count<1 || count>2 || n!=4+12*count)return 0;
@@ -117,11 +124,16 @@ static int get_state(const struct eq_identity *id,const struct eq_route *r,eq_ge
 /* Downward-expander slopes of an MBDRC config, first and second speaker channel
  * records (a centre record, mask 8, is skipped): 1 all zero (neutralised), 0 one
  * is negative (the factory expander), -1 the layout is not one the patchers know. */
+/* The FIT Elite (sun_qrd_sku2) has a 5-band Primary expander and 10-band ULL expanders whose
+ * second header word is 0; tools/patch_fitelite.py neutralises the first channel record
+ * only, so only that one is read there. The other devices keep their layouts. */
 static int mbdrc_expander_state(const unsigned char *b,u32 n){
- if(n<20)return -1;u32 bands=get32(b),channels=get32(b+16);if((bands!=1 && bands!=4 && bands!=10) || get32(b+4)!=1 || channels<1 || channels>3)return -1;
+ if(n<20)return -1;u32 bands=get32(b),channels=get32(b+16);int fit=eq_device==EQ_DEVICE_FITELITE0409;
+ if(fit){if((bands!=5 && bands!=10) || get32(b+4)>1 || channels<1 || channels>2)return -1;}
+ else if((bands!=1 && bands!=4 && bands!=10) || get32(b+4)!=1 || channels<1 || channels>3)return -1;
  u32 start=20+4*bands,stride=108*bands-4;if(n!=start+stride*channels)return -1;
  int checked=0,negative=0;
- for(u32 c=0;c<channels;c++){const unsigned char *r=b+start+stride*c;if(get32(r)==8 && !get32(r+4))continue;
+ for(u32 c=0;c<(fit?1:channels);c++){const unsigned char *r=b+start+stride*c;if(get32(r)==8 && !get32(r+4))continue;
   for(u32 i=0;i<bands;i++){int slope=(short)get16(r+44+56*i+12);if(slope>0)return -1;if(slope<0)negative=1;checked++;}}
  return !checked?-1:negative?0:1;
 }

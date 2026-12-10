@@ -44,6 +44,9 @@ def main():
             "module.prop": module_prop.encode(),
             "owner": b"dmg_audio_fix_v1\n",
             "customize.sh": (ROOT / "tools/magisk/customize.sh").read_bytes(),
+            # Magisk's module format: its standard installer, which runs customize.sh.
+            "META-INF/com/google/android/update-binary": (ROOT / "tools/magisk/META-INF/com/google/android/update-binary").read_bytes(),
+            "META-INF/com/google/android/updater-script": (ROOT / "tools/magisk/META-INF/com/google/android/updater-script").read_bytes(),
         }
     destination = ROOT / version
     destination.mkdir(exist_ok=True)
@@ -55,6 +58,90 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
+- Pocket FIT Elite (testing), firmware 01.00_20260409_private_user: the
+  tweaks, Speaker EQ on Primary, games (ULL) and Media, Game audio path and
+  Exact volume. The Primary and ULL expanders are read live from the DSP.
+  Limit: Speaker EQ in games works only while at least one calibration tweak
+  is applied (the three Software expander switches, Disable Primary bass cut
+  or Remove Media volume reduction). The game path has no filter stage in the
+  factory calibration; the app adds one to its own calibration file. With
+  none of the five on, the EQ still works on Primary and Media. No speaker
+  idle detector and no 24-bit output on this device; its bass cut is on the
+  Primary path, so the switch reads Disable Primary bass cut.
+- Speaker EQ over games: the floating route tile has an EQ button that opens
+  the Speaker EQ over the game or player, by touch only, with a see-through
+  cover so no touch reaches the game. All paths or one path (Primary, ULL,
+  Media), on/off and the presets, your own first. Save, beside the path
+  chips, stores the curve as "Custom 1", "Custom 2" and so on (rename it on
+  the Equalizer page); the same curve is not saved twice. Opening the panel
+  and writing a change each take about 10 seconds: the moving mark and a
+  "Reading..." or "Writing..." line show meanwhile, so give it a moment.
+- Show overlay needs no trip to Android's settings: the app allows the
+  floating tile and its notification through root. If root refuses, Android
+  asks as before.
+- Pocket DMG after Ayaneo's AYASettings 1.1.117 update: the GameWindow
+  1.5.110 it installs is accepted (the exact file; its equalizer code was
+  compared with 1.5.66, and only its start-up read of the Ayaneo Equalizer
+  switch changed, a fix). With 0.6.5 a DMG with this update shows as
+  unsupported. The Pocket EVO got AYASettings 1.1.115 with the old
+  GameWindow, which was already accepted.
+- After an app update, Overview says "The app was updated. Apply and
+  restart." while the tweaks still run the previous version, and its Refresh
+  button becomes Apply and restart: it applies your saved choices, then
+  offers the restart.
+- When Speaker EQ was left on but could not be switched back on (the device
+  became unsupported, Ayaneo's own Equalizer is on, or root or audio was not
+  ready after a restart): the Speaker EQ tile turns to the warning colour
+  ("Off - could not be switched back on"), the Equalizer page gives the
+  reason, and after a failed restore at restart one notification says so.
+- Remove everything (Tweaks page, Recovery): restores first, then removes the
+  app's module, saved choices, backups, Speaker EQ helper and any staged
+  update, and offers to uninstall the app (Android asks to confirm). If you
+  keep the app, it clears its own data. Restore and uninstalling alone leave
+  those root files in place, so a reinstall found the old curve and EQ.
+- Preset files name the device model and firmware they were made on.
+  Importing shows the result in a dialog, closed with OK, naming the source
+  and noting another device or firmware. Older versions ignore that line.
+
+Improved
+- Verify tweaks also lists Speaker EQ, the volume curve, Exact volume and
+  Game audio path in its result.
+- Playing the sample updates the Overview tiles with what it reads from the
+  DSP.
+- Plainer tile words: "On - set successfully", "Off - set successfully",
+  "Set, but the DSP disagrees", "Factory", "Not verified".
+- Export compatibility report shows "Collecting... about a minute" on its own
+  button while it works.
+- The route tile keeps its last answer while the Speaker EQ is written or the
+  audio backend is busy, and says "out of date" only after 30 seconds.
+
+Fixed
+- Navigation sounds stay silent while another app is playing, so opening the
+  app over a music player no longer pops the speaker or reloads the Speaker
+  EQ.
+- The ULL sample starts after a second of silence, as a game does, so the
+  click of the low-latency path opening is gone on the older devices.
+- The sample on the Equalizer page stops when another page is opened.
+- The route tile no longer shows "Another audio check is running" for a long
+  while after an EQ change.
+- Verify tweaks no longer reports "no playback" for a path an earlier step
+  did reach.
+- The Restart button's volume safeguard now also works on the Pocket S mini.
+- An Apply that was killed or lost power is undone at the next Apply;
+  Restore also clears it.
+- After a firmware update, the module's audio files are left unmounted at
+  boot until the tweaks are applied again.
+- In-app updates are staged in a root-only folder.
+- The starter Magisk ZIP accepts the Pocket S mini and carries Magisk's
+  standard installer files.
+- The Speaker EQ helper opens its settings folder with the correct Android
+  ARM64 flags (they were x86 values; the FIT Elite's storage refused them,
+  the others accepted them by chance).
+
+Tested by the developer on a Pocket DMG (0708 and 0303), Pocket EVO (0708),
+Pocket S mini (0123) and Pocket FIT Elite (0409).
+
+From 0.6.5
 - Verify tweaks needs nothing playing any more. It plays the app's sample,
   muted, on Primary, ULL and Media in turn (about 4 seconds each, about 16
   seconds in all), reads the DSP during each, and then checks 24-bit output,
@@ -276,6 +363,7 @@ Supported device profiles (exact model, type and firmware required):
 - Pocket DMG / AR02: 01.00_20260303_private_user (0303, March 2026)
 - Pocket EVO / AR07: 01.00_20250708_private_user (0708)
 - Pocket S mini / AR16: 01.00_20260123_private_user (0123, Testing; GameWindow 1.5.106)
+- Pocket FIT Elite: 01.00_20260409_private_user (0409, Testing)
 The app verifies each profile's own audio files and the inspected AYA GameWindow
 APK before applying fixes. Files mixed between devices or builds are rejected.
 
@@ -327,7 +415,7 @@ Magisk packaging reference: https://topjohnwu.github.io/Magisk/guides.html
         for name, data in sorted(entries.items()):
             info = zipfile.ZipInfo(name, date_time=(2026, 11, 21, 0, 0, 0))
             info.create_system = 3
-            mode = 0o755 if name.endswith(".sh") else 0o644
+            mode = 0o755 if name.endswith(".sh") or name.endswith("/update-binary") else 0o644
             info.external_attr = (stat.S_IFREG | mode) << 16
             info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, data, compresslevel=9)

@@ -149,6 +149,19 @@ public final class LiveDspHarness {
         idle = self.read(answer(device='smini0123', flags=24, active=0))[1]
         self.assertIn('not read, no ULL or game playback during the last check', idle)
 
+    def test_fit_elite_reads_both_switches_on_primary_only(self):
+        game = get(40, 'primary') + state(40, 'primary')
+        for flags, expected in [(0, ('FACTORY', 'NONE', 'FACTORY', 'NONE')),
+                                (8, ('ACTIVE', 'NONE', 'FACTORY', 'NONE')),
+                                (16, ('FACTORY', 'NONE', 'ACTIVE', 'NONE')),
+                                (24, ('ACTIVE', 'NONE', 'ACTIVE', 'NONE'))]:
+            with self.subTest(flags=flags):
+                self.assertEqual(self.read(answer(game, device='fitelite0409', flags=flags))[0], expected)
+        # Its ULL stage carries neither switch.
+        reading, summary = self.read(answer(get(126, 'ull1') + state(126, 'ull1'), device='fitelite0409', flags=24))
+        self.assertEqual(reading[0], 'NOT_READ')
+        self.assertIn('Primary bass cut: not read, no Primary playback during the last check', summary)
+
     def test_factory_lines_read_the_expanders_and_the_media_gain_block(self):
         def factory(session, path, expander, gain=-1):
             return (f'json={{"op":"factory","session":{session},"path":"{path}","expander":{expander},'
@@ -186,6 +199,27 @@ public final class LiveDspHarness {
         first = answer(media, device='smini0123', flags=24)
         later = answer(device='smini0123', flags=24, active=0)
         self.assertIn('Media expander: off, read from DSP', self.read(first, later)[1])
+
+    def test_a_later_step_on_another_path_keeps_the_reason_of_the_step_that_read_a_path(self):
+        def factory(session, path, expander):
+            return (f'json={{"op":"factory","session":{session},"path":"{path}","expander":{expander},'
+                    f'"gain_q13":-1}}\n')
+        # Verify on the FIT Elite: the Primary step reached Primary but its layout was not read,
+        # then the Media step played on Media only. Primary stays "failed", not "no playback".
+        primary = answer(get(126, 'primary') + state(126, 'primary', 4) + factory(126, 'primary', -1),
+                         device='fitelite0409', flags=31)
+        media = answer(get(127, 'media_shared') + state(127, 'media_shared', 4) + factory(127, 'media_shared', 1),
+                       device='fitelite0409', flags=31)
+        _, summary = self.read(primary, media)
+        self.assertIn('Primary expander: not read, the last check failed', summary)
+        self.assertIn('ULL expander: not read, no ULL playback', summary)
+        self.assertIn('Media expander: off, read from DSP', summary)
+        # A read clears the kept reason; another calibration drops it.
+        read = answer(get(126, 'primary') + state(126, 'primary', 4) + factory(126, 'primary', 1),
+                      device='fitelite0409', flags=31)
+        self.assertIn('Primary expander: off, read from DSP', self.read(primary, read, media)[1])
+        other = answer(device='fitelite0409', flags=24, active=0)
+        self.assertIn('Primary expander: not read, no Primary playback', self.read(primary, other)[1])
 
     def test_the_helper_reads_the_factory_modules_only(self):
         engine = ENGINE.read_text()

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / '.build'
+# The released signer (0.6.5 and earlier); a build with any other key cannot update installed copies.
+RELEASE_CERTIFICATE_SHA256 = '204c749d176db68237c71626d745adb321e0ede5e1a2b5626950eb3812cb5932'
 REPOSITORY = 'https://dl.google.com/android/repository/'
 # SHA-1 values are the ones published in Google's repository2-3.xml.
 PLATFORM_ARCHIVE = ('platform-35_r02.zip', '0bb560a90a7a2cbd0dd8348224d518b638fe7949')
@@ -136,6 +139,9 @@ def dex(android, bt, classes, out):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--sdk', type=Path, default=Path(os.environ.get('DMG_ANDROID_SDK', str(WORK / 'sdk'))))
+    parser.add_argument('--create-signing-key', action='store_true',
+                        help='Make a new signing key when none exists. Installed copies and the in-app '
+                             'updater then refuse every later build; never use it for a release.')
     args = parser.parse_args()
     android, bt = sdk_tools(args.sdk.resolve())
     # Rebuild the helper from the reviewed sources before hashing APK assets.
@@ -176,6 +182,11 @@ def main():
 
     signing = WORK / 'local-signing.p12'
     if not signing.exists():
+        # A new key locks every installed copy out of updates: never make one silently.
+        if not args.create_signing_key:
+            raise SystemExit('The signing key ' + str(signing) + ' is missing. Restore it from the backup; '
+                             'a new key would make Android and the in-app updater refuse this build. '
+                             '(--create-signing-key makes a new one for a throwaway build.)')
         run('keytool', '-genkeypair', '-keystore', signing, '-storetype', 'PKCS12',
             '-storepass', 'android', '-keypass', 'android', '-alias', 'dmgaudio',
             '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000',
@@ -187,6 +198,13 @@ def main():
         '--ks-key-alias', 'dmgaudio', '--ks-pass', 'pass:android', '--key-pass', 'pass:android',
         '--out', output, build / 'aligned.apk')
     run('java', '-jar', bt / 'lib/apksigner.jar', 'verify', '--verbose', output)
+    certificates = subprocess.run(['java', '-jar', str(bt / 'lib/apksigner.jar'), 'verify', '--print-certs', str(output)],
+                                  check=True, capture_output=True, text=True).stdout
+    signers = set(re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})', certificates))
+    if signers != {RELEASE_CERTIFICATE_SHA256} and not args.create_signing_key:
+        output.unlink()
+        raise SystemExit('Signed with an unexpected certificate ' + ', '.join(sorted(signers)) + '; expected '
+                         + RELEASE_CERTIFICATE_SHA256 + '. The APK was removed.')
     digest = hashlib.sha256(output.read_bytes()).hexdigest()
     output.with_suffix('.apk.sha256').write_text(digest + '  ' + output.name + '\n')
     print('Built:', output)

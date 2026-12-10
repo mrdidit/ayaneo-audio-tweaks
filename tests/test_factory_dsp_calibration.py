@@ -205,10 +205,13 @@ class FactoryDspCalibrationTests(unittest.TestCase):
     def test_manifest_and_shell_native_tables_cover_every_hash(self):
         shell = ROOT / 'app/src/main/assets/payload/factory_dsp_profiles.sh'
         native = ROOT / 'tools/native/eq_factory_dsp_profiles.h'
-        self.assertEqual(shell.read_text(), factory.render_shell(self.manifests))
-        self.assertEqual(native.read_text(), factory.render_native(self.manifests))
+        # The FIT Elite builds its own variants (tools/patch_fitelite.py); generate() adds its manifest last.
+        manifests = dict(self.manifests)
+        manifests['fitelite0409'] = json.loads((ROOT / 'app/src/main/assets/payload/config/fitelite0409/factory-dsp-variants.json').read_text())
+        self.assertEqual(shell.read_text(), factory.render_shell(manifests))
+        self.assertEqual(native.read_text(), factory.render_native(manifests))
         native_rows = re.findall(r'\{"([^"]+)", "([0-9a-f]{64})", (\d+)u\}', native.read_text())
-        self.assertEqual(len(native_rows), 128)
+        self.assertEqual(len(native_rows), 160)  # four profiles here plus the FIT Elite
         lines = []
         for profile, manifest in self.manifests.items():
             self.assertEqual(manifest['factory_options_default'],

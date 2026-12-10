@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Pocket DMG / EVO / S mini audio controller. Run in Magisk's mount-master namespace (su -mm).
+# Pocket DMG / EVO / S mini / FIT Elite audio controller. Run in Magisk's mount-master namespace (su -mm).
 # Only the explicit apply/restore/reboot/daemon commands modify device state.
 set -u
 umask 077
@@ -8,15 +8,37 @@ BASE=/data/adb/dmg_audio_fix
 STATE=$BASE/state
 MODULE=/data/adb/modules/dmg_audio_fix
 ROLLBACK=$BASE/apply-rollback
+# The starter ZIP's module before Magisk moves it at the next start, and the in-app update folder.
+PENDING_MODULE=/data/adb/modules_update/dmg_audio_fix
+UPDATE_DIR=/data/adb/dmg_audio_fix_update
 OWNER=dmg_audio_fix_v1
 SHARE=ayaneo/share/equalizer_enabled
 SENTINEL=ayaneo/setting/equalizer_enabled
 VENDOR_VOLUME=/vendor/etc/audio_policy_volumes.xml
-VENDOR_MIXER=/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml
-VENDOR_PRIMARY=/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml
-VENDOR_ACDB=/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb
+# Vendor files the options replace, relative to / (Magisk overlays them under
+# system/). The kalama devices share these paths; the FIT Elite has its own.
+MIXER_REL_KALAMA=vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml
+PRIMARY_REL_KALAMA=vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml
+ACDB_REL_KALAMA=vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb
+RM_REL_KALAMA=vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml
+MIXER_REL=$MIXER_REL_KALAMA
+PRIMARY_REL=$PRIMARY_REL_KALAMA
+ACDB_REL=$ACDB_REL_KALAMA
+RM_REL=$RM_REL_KALAMA
+# Payload names of the resource manager variants: <RM_ASSET>.<music|ull|both>.xml
+RM_ASSET=config/resourcemanager_kalama_qrd
+# kalama: audio_policy_configuration.<original|pcm8_24>.xml per policy directory.
+# aidl (FIT Elite): audio_module_config_primary.<original|game_primary>.xml, 16-bit only.
+PRIMARY_KIND=kalama
+# The speaker mixer options (idle detector, quiet speaker) need the WSA codec
+# path; the 24-bit option needs the kalama primary policy.
+MIXER_SUPPORTED=1
+PRECISION_SUPPORTED=1
+VENDOR_MIXER=/$MIXER_REL
+VENDOR_PRIMARY=/$PRIMARY_REL
+VENDOR_ACDB=/$ACDB_REL
 ACDB_DELTA=/data/vendor/audio/acdbdata/delta
-VENDOR_RM=/vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml
+VENDOR_RM=/$RM_REL
 # PAL resource manager: stock, and the exact-volume variants that change only
 # <config_volume> (tools/make_exact_volume_variants.py). Bit 1: direct PCM and
 # compressed offload (music); bit 2: ULL/MMAP. Deep buffer and low latency are never listed.
@@ -24,6 +46,10 @@ RM_ORIGINAL=b5e115d0eedf689cfe27b2e10b2315cb5e68e3fa3c61a33221e92eaf2a625c10
 RM_MUSIC=fd0ddb4b465cc94e4209e97078a40f6007bb274898d1f59db814abf3b666c99a
 RM_ULL=90a28eed9e6a64f687168d83d10b4859412eb7a5fc4287b5d648d6685c0d9b11
 RM_BOTH=f1c12983f31f062fd30ffb9690ba691325e989a044f662e543f3a7d981513eaa
+RM_ORIGINAL_KALAMA=$RM_ORIGINAL
+RM_MUSIC_KALAMA=$RM_MUSIC
+RM_ULL_KALAMA=$RM_ULL
+RM_BOTH_KALAMA=$RM_BOTH
 EXACT_VOLUME_SUPPORTED=0
 EXACT_VOLUME_REASON=
 EXACT_VOLUME_MOUNTED_MASK=unknown
@@ -58,6 +84,12 @@ MIXER_FIXED_DMG=$MIXER_FIXED
 MIXER_ORIGINAL_QUIET_DMG=$MIXER_ORIGINAL_QUIET
 MIXER_FIXED_QUIET_DMG=$MIXER_FIXED_QUIET
 GAMEWINDOW_HASH_DMG=$GAMEWINDOW_HASH
+# GameWindow 1.5.110 (code 230), delivered with AYASettings 1.1.117 on the DMG 0708 on
+# 2026-12-10. Its equalizer code is 1.5.66's apart from renamed obfuscated methods, except that
+# it now reads the share key it observes at start (the 1.5.66 start-up defect is fixed): same
+# settings keys, same observer, same DynamicsProcessing construction. Comparison:
+# diagnostics/ayasettings-update-20261210/equalizer-compare.txt.
+GAMEWINDOW_HASH_DMG_1110=2d0c2b61ed6edfe9081dade4fb1ef7edbcd32024d02d5c29f269cb46f78b2e22
 TABLE_0708=$TABLE_ORIGINAL
 PRIMARY_0708=$PRIMARY_ORIGINAL
 PRIMARY_PCM24_0708=$PRIMARY_PCM24
@@ -97,6 +129,7 @@ select_firmware_profile() {
     MIXER_ORIGINAL_QUIET=$MIXER_ORIGINAL_QUIET_DMG
     MIXER_FIXED_QUIET=$MIXER_FIXED_QUIET_DMG
     GAMEWINDOW_HASH=$GAMEWINDOW_HASH_DMG
+    GAMEWINDOW_HASH_ALT=$GAMEWINDOW_HASH_DMG_1110
     TABLE_ORIGINAL=$TABLE_0708
     PRIMARY_ORIGINAL=$PRIMARY_0708
     PRIMARY_PCM24=$PRIMARY_PCM24_0708
@@ -121,6 +154,19 @@ select_firmware_profile() {
     PRIMARY_ALT=$PRIMARY_0303
     PRIMARY_PCM24_ALT=$PRIMARY_PCM24_0303
     ALT_POLICY_SUFFIX=/0303
+    MIXER_REL=$MIXER_REL_KALAMA
+    PRIMARY_REL=$PRIMARY_REL_KALAMA
+    ACDB_REL=$ACDB_REL_KALAMA
+    RM_REL=$RM_REL_KALAMA
+    RM_ASSET=config/resourcemanager_kalama_qrd
+    RM_ORIGINAL=$RM_ORIGINAL_KALAMA
+    RM_MUSIC=$RM_MUSIC_KALAMA
+    RM_ULL=$RM_ULL_KALAMA
+    RM_BOTH=$RM_BOTH_KALAMA
+    PRIMARY_KIND=kalama
+    MIXER_SUPPORTED=1
+    PRECISION_SUPPORTED=1
+    VENDOR_MIXER=/$MIXER_REL; VENDOR_PRIMARY=/$PRIMARY_REL; VENDOR_ACDB=/$ACDB_REL; VENDOR_RM=/$RM_REL
     # The build date is shared across models. Runtime callers always supply both
     # identity fields; one-argument use keeps the legacy offline DMG interface.
     case "$1:${2-Pocket DMG}:${3-AR02}" in
@@ -197,6 +243,7 @@ select_firmware_profile() {
             # GameWindow 1.5.106 (code 226): at start it reads the share key it
             # observes; the startup defect of 1.5.66 was not seen on this device.
             GAMEWINDOW_HASH=ef5ad78d306ea392e90ca6c1b8d8f0aee33c0ad90bc0dd8d0b61b8545782da80
+            GAMEWINDOW_HASH_ALT=
             ACDB_ORIGINAL=d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c
             ACDB_MASK_1=5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2
             ACDB_MASK_2=b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9
@@ -206,8 +253,63 @@ select_firmware_profile() {
             ACDB_MASK_6=3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842
             ACDB_MASK_7=d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4
             ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
+        # Pocket FIT Elite: SM8750 (sun), Android 16, AIDL audio HAL. The speakers
+        # are two AW88261 amplifiers on I2S, not the WSA codec, so the mixer options
+        # do not apply. The primary module lives in audio_module_config_primary.xml;
+        # games open its raw_out port, which plays on ULL (tools/patch_fitelite.py).
+        # The volume policy is the DMG/EVO stock file; the firmware has its own curve.
+        '01.00_20260409_private_user:Pocket FIT Elite:')
+            FIRMWARE_PROFILE=fitelite0409
+            DEVICE_PROFILE=fitelite
+            DEVICE_LABEL='Pocket FIT Elite'
+            FIRMWARE_TESTING=1
+            PROFILE_SUFFIX=/fitelite0409
+            VOLUME_BUILTIN_PROFILE=1
+            VOLUME_EXPECTED='-758 -46 -32 -25.142857143 -20 -15.916666667 -12.285714286 -9.833333333 -7.928571429 -6.014285714 -4.531428571 -3.471428571 -2.3375 -1.2 -0.5 0'
+            TABLE_ORIGINAL=8f5c1fb389771c353ef4f8346a5851437f6cfc2d694ccc2f2e7152d5f3d17859
+            MIXER_REL=vendor/etc/audio/sku_sun/mixer_paths_sun_qrd_sku2.xml
+            PRIMARY_REL=vendor/etc/audio/audio_module_config_primary.xml
+            ACDB_REL=vendor/etc/acdbdata/sun_qrd_sku2/QRD_sun_sku2_acdb_cal.acdb
+            RM_REL=vendor/etc/audio/sku_sun/resourcemanager_sun_qrd_sku2.xml
+            RM_ASSET=config/fitelite0409/resourcemanager_sun_qrd_sku2
+            RM_ORIGINAL=54c6686d639c7d3fdf19245447ea3dc8c9c4da72ba7748110007c2429a1ebe1a
+            RM_MUSIC=2fa6d3a3a52345b5e7522ff0e844e19edaf8ab6c9d297b18342675c861c5641b
+            RM_ULL=c31d7dc6d2d1a7f5d8d0cccf880162b9131dd469eeaf44efd9ac9e58a1ef9823
+            RM_BOTH=79ebe4b3b407c220b3d523ad90e8d845e53b9bd3fc0b420327ada0b4cf3cd370
+            PRIMARY_KIND=aidl
+            MIXER_SUPPORTED=0
+            PRECISION_SUPPORTED=0
+            # The stock mixer is the only known one; no variant hash can match a file.
+            MIXER_ORIGINAL=ee16b58f4118f6334e61d4434d16c5a9a7070cb8e9982ca12675c941e1795f4d
+            MIXER_FIXED=none
+            MIXER_ORIGINAL_QUIET=none
+            MIXER_FIXED_QUIET=none
+            FACTORY_GAME_PATH=ull
+            PRIMARY_ORIGINAL=5b48f2e86003d5a1335b5a523e4f1445e6a67bac7ce6af2264a8bce6a3783ce1
+            PRIMARY_PCM24=none
+            PRIMARY_ALT=72b414f866eff30dfa756dc832af69fcae7de1186e747d95f6f9cb6702a5e1bc
+            PRIMARY_PCM24_ALT=none
+            ALT_POLICY_SUFFIX=/fitelite0409
+            # GameWindow 1.5.110 (code 230): its equalizer code is the same as
+            # 1.5.106's apart from renamed obfuscated methods; the decompiled
+            # comparison is diagnostics/pocket-fit-elite-20261209/gamewindow/equalizer-compare.txt.
+            GAMEWINDOW_HASH=524f1ae2756d67fd9a449a5beb458a7204d8f8d7d29310ee973017c227ad4d4d
+            GAMEWINDOW_HASH_ALT=
+            ACDB_ORIGINAL=0504c5a3906f9c8abf7c0a32fef9855469c2430a23489178813025aa7e53ef25
+            ACDB_MASK_1=3089c4a6a808ddf33901fed9614bec449db2b00a43e141e72d9e260471d0cbe2
+            ACDB_MASK_2=c882c06c3fdca5ada7d96fa1c7d6878e67a91795800200f6ae350a5e191c2fe1
+            ACDB_MASK_3=d785b279cf8cd77a1c02662336981aa01e2aa7a275cfacfc7233ee9412dd1bef
+            ACDB_MASK_4=cafae57acd97ef363d065069c6bce5b036a20a42f3fd347b6ce442b0f43aa6be
+            ACDB_MASK_5=bcfe5e048087bfea958e7e4a83226caed03ff8063237d7caff673c7573b4a2de
+            ACDB_MASK_6=e62564321aaac45dab41903cc8a4a6cb7ab4152bafd74febd864f51df237f18b
+            ACDB_MASK_7=55cf10118db6ada9f3fa30db82a1afb1f14faad4ab7d3baa1b26af74a61f6aa3
+            ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
         *) return 1;;
     esac
+    VENDOR_MIXER=/$MIXER_REL
+    VENDOR_PRIMARY=/$PRIMARY_REL
+    VENDOR_ACDB=/$ACDB_REL
+    VENDOR_RM=/$RM_REL
 }
 LOCKED=0
 LOCK_FD_HELD=0
@@ -359,10 +461,11 @@ load_factory_dsp_profiles() {
 # The Media level option: on the EVO it sets three Media Gain blocks to 0 dB; on
 # the DMG (firmware 0708 and 0303) the one Media Gain block (-4 dB) and the
 # pregain of the Media filter stage (-6 dB); on the S mini the one Media Gain
-# block (-3 dB), its Media filter stage being off at the factory.
+# block (-3 dB), its Media filter stage being off at the factory; on the FIT
+# Elite its one Media Gain block (-3.5 dB) and the active Primary pregain.
 media_gain_unity_supported() {
     [ "$DEVICE_PROFILE" = evo ] || [ "$FIRMWARE_PROFILE" = 0708 ] || [ "$FIRMWARE_PROFILE" = 0303 ] ||
-        [ "$FIRMWARE_PROFILE" = smini0123 ]
+        [ "$FIRMWARE_PROFILE" = smini0123 ] || [ "$FIRMWARE_PROFILE" = fitelite0409 ]
 }
 exact_volume_choice() {
     case "$1" in exact_volume_music|exact_volume_ull) choice=$(cfg "$1");; *) return 1;; esac
@@ -398,7 +501,7 @@ exact_volume_support() {
         EXACT_VOLUME_REASON='Exact volume file is mounted without this app-owned module'; return 1
     fi
     # Another module that overlays this file, pending or disabled too.
-    exact_volume_owner=$(conflicts 'system/vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml') || {
+    exact_volume_owner=$(conflicts "system/$RM_REL $RM_REL") || {
         EXACT_VOLUME_REASON=$exact_volume_owner; return 1; }
     EXACT_VOLUME_SUPPORTED=1
 }
@@ -436,11 +539,24 @@ acdb_superseded_mask() {
 # Expected primary policy hash for <precision 0|1> <game path ull|primary>.
 primary_policy_hash() {
     case "$2" in ull|primary) :;; *) return 1;; esac
+    [ "$1" = 0 ] || [ "$PRECISION_SUPPORTED" = 1 ] || return 1
     if [ "$2" = "$FACTORY_GAME_PATH" ]; then
         case "$1" in 0) printf '%s' "$PRIMARY_ORIGINAL";; 1) printf '%s' "$PRIMARY_PCM24";; *) return 1;; esac
     else
         case "$1" in 0) printf '%s' "$PRIMARY_ALT";; 1) printf '%s' "$PRIMARY_PCM24_ALT";; *) return 1;; esac
     fi
+}
+# Payload file of the primary policy for <precision 0|1> <game path ull|primary>.
+primary_asset() {
+    primary_policy_hash "$1" "$2" >/dev/null || return 1
+    if [ "$PRIMARY_KIND" = aidl ]; then
+        if [ "$2" = "$FACTORY_GAME_PATH" ]; then printf 'config%s/audio_module_config_primary.original.xml' "$PROFILE_SUFFIX"
+        else printf 'config%s/audio_module_config_primary.game_primary.xml' "$PROFILE_SUFFIX"; fi
+        return 0
+    fi
+    primary_variant=original; [ "$1" = 0 ] || primary_variant=pcm8_24
+    if [ "$2" = "$FACTORY_GAME_PATH" ]; then primary_dir=$PROFILE_SUFFIX; else primary_dir=$ALT_POLICY_SUFFIX; fi
+    printf 'config%s/audio_policy_configuration.%s.xml' "$primary_dir" "$primary_variant"
 }
 # "<precision> <game path>" of a known primary policy hash of this profile.
 primary_policy_parts() {
@@ -454,7 +570,7 @@ primary_policy_parts() {
 mute_for_gain_return() {
     [ "$1" = 0 ] || return 0
     if [ "$(cfg quiet)" != 1 ] && ! mixer_is_quiet "$(file_sha256 "$VENDOR_MIXER")" &&
-        ! mixer_is_quiet "$(file_sha256 "$MODULE/system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml")"; then return 0; fi
+        ! mixer_is_quiet "$(file_sha256 "$MODULE/system/$MIXER_REL")"; then return 0; fi
     cmd media_session volume --stream 3 --set 0 >/dev/null 2>&1 || return 1
     media_volume=$(cmd media_session volume --stream 3 --get 2>/dev/null) || return 1
     media_index=$(printf '%s\n' "$media_volume" | sed -n 's/.*volume is \([0-9][0-9]*\).*/\1/p')
@@ -469,7 +585,8 @@ gamewindow_compatible() {
         CHECKED_APK_HASH=$(file_sha256 "$apk_path")
         CHECKED_APK_PATH=$apk_path
     fi
-    [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH" ]
+    [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH" ] ||
+        { [ -n "${GAMEWINDOW_HASH_ALT:-}" ] && [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH_ALT" ]; }
 }
 
 release_lock() {
@@ -520,39 +637,45 @@ wait_operation_lock() {
     done
 }
 
+# Undoes an unfinished Apply: from the EXIT trap, or at the next Apply when the last
+# one was killed or lost power before its trap ran (the operation lock is held then).
+recover_apply() {
+    if is_owned "$ROLLBACK" && [ -f "$ROLLBACK/module.existed" ]; then
+        if [ -d "$ROLLBACK/module" ]; then
+            rollback_apply || kv recovery 'Previous module transaction could not be fully restored; saved recovery files were retained. Do not restart until reviewed.'
+        elif is_owned "$MODULE" && restore_prior_config && restore_apply_eq; then
+            rm -rf "$ROLLBACK"
+            if [ "$(cfg enabled)" = 1 ] && [ ! -f "$MODULE/disable" ] && [ ! -f "$MODULE/remove" ]; then start_daemon; fi
+            kv recovery 'Apply stopped before replacing the previous module; its original configuration was restored.'
+        else kv recovery 'Previous module state needs review; saved recovery files were retained.'; fi
+    elif is_owned "$MODULE"; then
+        if mute_for_gain_return 0; then
+            touch "$MODULE/disable" 2>/dev/null || :
+            if is_owned "$ROLLBACK" && [ -f "$ROLLBACK/config" ]; then restore_prior_config || :
+            else write_config 0 0 aya 0 || :; fi
+            if restore_apply_eq; then
+                kv recovery 'Incomplete apply disabled its module and restored the previous EQ settings. Restore remains available.'
+                is_owned "$ROLLBACK" && rm -rf "$ROLLBACK"
+            else kv recovery 'Module disabled but previous EQ settings could not be fully restored; saved recovery files were retained.'; fi
+        else
+            # A new quiet profile is safer than silently scheduling +18 dB.
+            restore_apply_eq || kv recovery 'Previous EQ settings could not be fully restored; saved recovery files were retained.'
+            # At the start of the next Apply the options are not parsed yet: keep the saved
+            # configuration then; that Apply stops for review on the leftover transaction.
+            if [ "${RECOVERING_AT_APPLY:-0}" != 1 ] && mixer_is_quiet "$(file_sha256 "$MODULE/system/$MIXER_REL")"; then
+                rm -f "$MODULE/disable"
+                write_config "${volume:-0}" "${gate:-0}" "${eq:-aya}" 0 "${precision:-0}" 1 "${expander_ll:-0}" "${expander_ull:-0}" "${expander_media:-0}" "${eq_periodic:-0}" "${volume_mode:-recommended}" "${volume_custom_curve:-}" "${ull_bass_bypass:-0}" "${media_gain_unity:-0}" "${exact_volume_music:-0}" "${exact_volume_ull:-0}" "${game_path:-}" || :
+            fi
+            kv recovery 'Media mute could not be verified. The quiet profile was retained to avoid a speaker gain increase; retry Restore before restarting.'
+        fi
+    elif is_owned "$ROLLBACK"; then
+        restore_prior_config && restore_apply_eq && rm -rf "$ROLLBACK"
+    fi
+}
+
 cleanup() {
     [ "$MOUNTED_DEBUG" = 0 ] || umount /sys/kernel/debug >/dev/null 2>&1
-    if [ "$APPLY_PENDING" = 1 ]; then
-        if is_owned "$ROLLBACK" && [ -f "$ROLLBACK/module.existed" ]; then
-            if [ -d "$ROLLBACK/module" ]; then
-                rollback_apply || kv recovery 'Previous module transaction could not be fully restored; saved recovery files were retained. Do not restart until reviewed.'
-            elif is_owned "$MODULE" && restore_prior_config && restore_apply_eq; then
-                rm -rf "$ROLLBACK"
-                if [ "$(cfg enabled)" = 1 ] && [ ! -f "$MODULE/disable" ] && [ ! -f "$MODULE/remove" ]; then start_daemon; fi
-                kv recovery 'Apply stopped before replacing the previous module; its original configuration was restored.'
-            else kv recovery 'Previous module state needs review; saved recovery files were retained.'; fi
-        elif is_owned "$MODULE"; then
-            if mute_for_gain_return 0; then
-                touch "$MODULE/disable" 2>/dev/null || :
-                if is_owned "$ROLLBACK" && [ -f "$ROLLBACK/config" ]; then restore_prior_config || :
-                else write_config 0 0 aya 0 || :; fi
-                if restore_apply_eq; then
-                    kv recovery 'Incomplete apply disabled its module and restored the previous EQ settings. Restore remains available.'
-                    is_owned "$ROLLBACK" && rm -rf "$ROLLBACK"
-                else kv recovery 'Module disabled but previous EQ settings could not be fully restored; saved recovery files were retained.'; fi
-            else
-                # A new quiet profile is safer than silently scheduling +18 dB.
-                restore_apply_eq || kv recovery 'Previous EQ settings could not be fully restored; saved recovery files were retained.'
-                if mixer_is_quiet "$(file_sha256 "$MODULE/system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml")"; then
-                    rm -f "$MODULE/disable"
-                    write_config "${volume:-0}" "${gate:-0}" "${eq:-aya}" 0 "${precision:-0}" 1 "${expander_ll:-0}" "${expander_ull:-0}" "${expander_media:-0}" "${eq_periodic:-0}" "${volume_mode:-recommended}" "${volume_custom_curve:-}" "${ull_bass_bypass:-0}" "${media_gain_unity:-0}" "${exact_volume_music:-0}" "${exact_volume_ull:-0}" "${game_path:-}" || :
-                fi
-                kv recovery 'Media mute could not be verified. The quiet profile was retained to avoid a speaker gain increase; retry Restore before restarting.'
-            fi
-        elif is_owned "$ROLLBACK"; then
-            restore_prior_config && restore_apply_eq && rm -rf "$ROLLBACK"
-        fi
-    fi
+    if [ "$APPLY_PENDING" = 1 ]; then recover_apply; fi
     release_lock
     [ -z "$DAEMON_SLEEP" ] || kill "$DAEMON_SLEEP" 2>/dev/null || :
     if [ "$DAEMON" = 1 ] && [ "$(read_value "$STATE/daemon.pid")" = "$$" ]; then
@@ -564,16 +687,26 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
+# 0.6.5 and earlier wrote a staging folder's owner file last: one left by a killed Apply
+# is known by our module id, staged as a regular file.
+stage_from_old_build() {
+    [ -d "$1" ] && [ ! -L "$1" ] && [ ! -e "$1/owner" ] && [ -f "$1/module.prop" ] && [ ! -L "$1/module.prop" ] &&
+        grep -qx 'id=dmg_audio_fix' "$1/module.prop"
+}
+
 conflicts() {
-    conflict_paths=${1:-system/vendor/etc/audio_policy_volumes.xml system/vendor/etc/default_volume_tables.xml system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb vendor/etc/audio_policy_volumes.xml vendor/etc/default_volume_tables.xml vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb}
+    conflict_paths=${1:-system/vendor/etc/audio_policy_volumes.xml system/vendor/etc/default_volume_tables.xml system/$MIXER_REL system/$PRIMARY_REL system/$ACDB_REL vendor/etc/audio_policy_volumes.xml vendor/etc/default_volume_tables.xml $MIXER_REL $PRIMARY_REL $ACDB_REL}
     for parent in /data/adb/modules /data/adb/modules_update; do
         [ -d "$parent" ] || continue
-        for candidate in "$parent"/*; do
+        for candidate in "$parent"/* "$parent"/.dmg_audio_fix.stage.*; do
             [ -d "$candidate" ] || continue
             if [ "$candidate" = "$MODULE" ]; then
                 is_owned "$candidate" || { printf '%s' 'Unrecognized module using dmg_audio_fix ID'; return 1; }
                 continue
             fi
+            # Our own staging folder left by an Apply that died: the next Apply removes it.
+            # One that is not ours is checked like any other module.
+            case "${candidate##*/}" in .dmg_audio_fix.stage.*) ! is_owned "$candidate" && ! stage_from_old_build "$candidate" || continue;; esac
             # Pending/disabled overlays also require review; they may still be mounted this boot.
             for relative in $conflict_paths; do
                 if [ -e "$candidate/$relative" ] || [ -L "$candidate/$relative" ]; then
@@ -625,21 +758,23 @@ validate_payload() {
     [ "$(file_sha256 "$PAYLOAD/config/audio_policy_volumes.original.xml")" = "$VOLUME_ORIGINAL" ] &&
     [ "$(file_sha256 "$PAYLOAD/config$VOLUME_PROFILE_SUFFIX/audio_policy_volumes.fixed.xml")" = "$VOLUME_FIXED" ] &&
     [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/default_volume_tables.xml")" = "$TABLE_ORIGINAL" ] &&
+    { [ "$MIXER_SUPPORTED" != 1 ] || {
     [ "$(file_sha256 "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.original.xml")" = "$MIXER_ORIGINAL" ] &&
     [ "$(file_sha256 "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.fixed.xml")" = "$MIXER_FIXED" ] &&
     [ "$(file_sha256 "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.original_quiet.xml")" = "$MIXER_ORIGINAL_QUIET" ] &&
-    [ "$(file_sha256 "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.fixed_quiet.xml")" = "$MIXER_FIXED_QUIET" ] &&
-    [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/audio_policy_configuration.original.xml")" = "$PRIMARY_ORIGINAL" ] &&
-    [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/audio_policy_configuration.pcm8_24.xml")" = "$PRIMARY_PCM24" ] || fail 'Payload configuration validation failed'
-    [ "$(file_sha256 "$PAYLOAD/config$ALT_POLICY_SUFFIX/audio_policy_configuration.original.xml")" = "$PRIMARY_ALT" ] &&
-    [ "$(file_sha256 "$PAYLOAD/config$ALT_POLICY_SUFFIX/audio_policy_configuration.pcm8_24.xml")" = "$PRIMARY_PCM24_ALT" ] || fail 'Payload configuration validation failed'
+    [ "$(file_sha256 "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.fixed_quiet.xml")" = "$MIXER_FIXED_QUIET" ]; }; } || fail 'Payload configuration validation failed'
+    for policy_pair in 0:ull 1:ull 0:primary 1:primary; do
+        policy_expected=$(primary_policy_hash "${policy_pair%:*}" "${policy_pair#*:}") || continue
+        policy_file=$(primary_asset "${policy_pair%:*}" "${policy_pair#*:}") || fail 'Payload configuration validation failed'
+        [ "$(file_sha256 "$PAYLOAD/$policy_file")" = "$policy_expected" ] || fail 'Payload configuration validation failed'
+    done
     load_factory_dsp_profiles || fail 'Factory DSP profile map is missing'
     profile_masks=$(factory_dsp_masks "$FIRMWARE_PROFILE") || fail 'Unknown factory DSP profile'
     for profile_mask in $profile_masks; do
         [ "$profile_mask" != 0 ] || continue
         [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$profile_mask.acdb")" = "$(expander_profile_hash "$profile_mask")" ] || fail 'Speaker calibration payload validation failed'
     done
-    [ -f "$PAYLOAD/module/module.prop" ] && [ -f "$PAYLOAD/module/service.sh" ] || fail 'Module templates are missing'
+    [ -f "$PAYLOAD/module/module.prop" ] && [ -f "$PAYLOAD/module/service.sh" ] && [ -f "$PAYLOAD/module/post-fs-data.sh" ] || fail 'Module templates are missing'
 }
 
 prepare_state() {
@@ -734,16 +869,24 @@ eq_presence() {
     [ -n "$flinger" ] || { printf unknown; return; }
     # This supported firmware emits these sections in every complete dump.
     # dumpsys can print a timeout/failure message while returning exit code 0.
-    printf '%s\n' "$flinger" | awk '
+    # Android 16 on the FIT Elite prints no effect libraries, TimeCheck or
+    # retired lines; its complete dump ends with Patches, Device Effects and
+    # Sound Dose. Only that profile accepts that layout.
+    eq_dump_layout=kalama; [ "$FIRMWARE_PROFILE" = fitelite0409 ] && eq_dump_layout=fitelite
+    printf '%s\n' "$flinger" | awk -v layout="$eq_dump_layout" '
         tolower($0) ~ /dump timeout|failed to dump|error dumping|permission denial|can.t find service/ {bad=1}
         /^Libraries loaded:/ {libraries=1}
         /^Output thread .*type [0-9]+/ {output=1}
         /^TimeCheck:/ {timecheck=1}
         /^retired \[.*\]$/ {complete=1}
-        END {exit (bad || !libraries || !output || !timecheck || !complete)}' || { printf unknown; return; }
+        /^Patches:/ {patches=1}
+        /^Device Effects:/ {device_effects=1}
+        /^Sound Dose:/ {dose=1}
+        END {if (layout == "fitelite") exit (bad || !output || !patches || !device_effects || !dose)
+             exit (bad || !libraries || !output || !timecheck || !complete)}' || { printf unknown; return; }
     aya_pids=$(pidof com.ayaneo.gamewindow 2>/dev/null)
     [ -n "$aya_pids" ] || { printf off; return; }
-    printf '%s\n' "$flinger" | awk -v pids="$aya_pids" '
+    printf '%s\n' "$flinger" | awk -v pids="$aya_pids" -v layout="$eq_dump_layout" '
         BEGIN {split(pids,a," "); for(i in a) owned[a[i]]=1}
         /^Historical Thread Log/ {live=0}
         /^Input thread / {live=0}
@@ -751,7 +894,9 @@ eq_presence() {
         !live {next}
         /effects for session/ {session=$NF}
         /Effect ID [0-9]+:/ {candidate=0}
-        /Session State Registered Enabled Suspended/ {getline; enabled=$4}
+        /Session State Registered Enabled Suspended/ && layout != "fitelite" {getline; enabled=$4}
+        # Android 16 (FIT Elite) adds an Internal column before Enabled, which moves it to $5.
+        /Session State Registered Internal Enabled Suspended/ && layout == "fitelite" {getline; enabled=$5}
         /- UUID: e0e6539b-1781-7261-676f-6d7573696340/ {if(session==0 && enabled=="y") candidate=1}
         candidate && ($1 in owned) && $2==2147483647 && $3=="yes" {found=1}
         END {print (found ? "on" : "off")}'
@@ -891,8 +1036,18 @@ rollback_apply() {
 stage_module() {
     STAGING=/data/adb/modules/.dmg_audio_fix.stage.$$
     [ ! -e "$STAGING" ] && [ ! -L "$STAGING" ] || fail 'Staging path already exists'
-    mkdir -p "$STAGING/system/vendor/etc/audio/sku_kalama" "$STAGING/backend" || fail 'Cannot create module staging directory'
-    cp "$PAYLOAD/module/module.prop" "$STAGING/module.prop" && cp "$PAYLOAD/module/service.sh" "$STAGING/service.sh" || fail 'Cannot copy module templates'
+    # Marked disabled and owned before anything is copied: a crash part way leaves a
+    # folder Magisk will not load and the next Apply recognises as ours.
+    mkdir "$STAGING" && touch "$STAGING/disable" && printf '%s\n' "$OWNER" > "$STAGING/owner" || fail 'Cannot create module staging directory'
+    if [ "$FIRMWARE_PROFILE" = fitelite0409 ]; then
+        mkdir -p "$STAGING/system/vendor/etc" "$STAGING/backend" || fail 'Cannot create module staging directory'
+    else
+        mkdir -p "$STAGING/system/vendor/etc/audio/sku_kalama" "$STAGING/backend" || fail 'Cannot create module staging directory'
+    fi
+    cp "$PAYLOAD/module/module.prop" "$STAGING/module.prop" && cp "$PAYLOAD/module/service.sh" "$STAGING/service.sh" &&
+        cp "$PAYLOAD/module/post-fs-data.sh" "$STAGING/post-fs-data.sh" || fail 'Cannot copy module templates'
+    # What post-fs-data.sh compares at boot, before Magisk mounts the audio files.
+    printf 'build=%s\nmodel=%s\ntype=%s\n' "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" > "$STAGING/identity" || fail 'Cannot record the module firmware identity'
     cp "$PAYLOAD/dmgaudio.sh" "$STAGING/backend/dmgaudio.sh" || fail 'Cannot copy service backend'
     cp "$PAYLOAD/factory_dsp_profiles.sh" "$STAGING/backend/factory_dsp_profiles.sh" || fail 'Cannot copy factory DSP profile map'
     [ ! -f "$PAYLOAD/probe.dex" ] || cp "$PAYLOAD/probe.dex" "$STAGING/backend/probe.dex" || fail 'Cannot copy diagnostic probe'
@@ -918,38 +1073,40 @@ stage_module() {
         *) fail 'Invalid speaker mixer options';;
     esac
     if [ -n "$mixer_variant" ]; then
-        cp "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.$mixer_variant.xml" "$STAGING/system/vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml" || fail 'Cannot stage mixer policy'
+        [ "$MIXER_SUPPORTED" = 1 ] || fail 'Speaker mixer options are not available on this device'
+        mkdir -p "$STAGING/system/${MIXER_REL%/*}" || fail 'Cannot create mixer policy directory'
+        cp "$PAYLOAD/config$MIXER_PROFILE_SUFFIX/mixer_paths_kalama_qrd_dvt.$mixer_variant.xml" "$STAGING/system/$MIXER_REL" || fail 'Cannot stage mixer policy'
     fi
     staged_game_path=${12:-$FACTORY_GAME_PATH}
     case "${3:-0}:$staged_game_path" in [01]:ull|[01]:primary) :;; *) fail 'Invalid primary output options';; esac
     primary_source=
-    if [ "$staged_game_path" != "$FACTORY_GAME_PATH" ]; then
-        primary_policy=original; [ "${3:-0}" = 0 ] || primary_policy=pcm8_24
-        primary_source=config$ALT_POLICY_SUFFIX/audio_policy_configuration.$primary_policy.xml
-    elif [ "${3:-0}" = 1 ]; then primary_source=config$PROFILE_SUFFIX/audio_policy_configuration.pcm8_24.xml; fi
+    if [ "$staged_game_path" != "$FACTORY_GAME_PATH" ] || [ "${3:-0}" = 1 ]; then
+        primary_source=$(primary_asset "${3:-0}" "$staged_game_path") || fail 'This primary output option is not available on this device'
+    fi
     if [ -n "$primary_source" ]; then
-        mkdir -p "$STAGING/system/vendor/etc/audio/sku_kalama_qssi" || fail 'Cannot create primary policy directory'
-        cp "$PAYLOAD/$primary_source" "$STAGING/system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml" || fail 'Cannot stage primary precision policy'
-        [ "$(file_sha256 "$STAGING/system/vendor/etc/audio/sku_kalama_qssi/audio_policy_configuration.xml")" = "$(primary_policy_hash "${3:-0}" "$staged_game_path")" ] || fail 'Staged primary policy validation failed'
+        mkdir -p "$STAGING/system/${PRIMARY_REL%/*}" || fail 'Cannot create primary policy directory'
+        cp "$PAYLOAD/$primary_source" "$STAGING/system/$PRIMARY_REL" || fail 'Cannot stage primary precision policy'
+        [ "$(file_sha256 "$STAGING/system/$PRIMARY_REL")" = "$(primary_policy_hash "${3:-0}" "$staged_game_path")" ] || fail 'Staged primary policy validation failed'
     fi
     staged_expander_mask=$(calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}") || fail 'Invalid speaker calibration options'
     if [ "$staged_expander_mask" != 0 ]; then
-        mkdir -p "$STAGING/system/vendor/etc/acdbdata/kalama_qrd_dvt" || fail 'Cannot create speaker calibration directory'
-        cp "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$staged_expander_mask.acdb" "$STAGING/system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb" || fail 'Cannot stage speaker expander calibration'
-        [ "$(file_sha256 "$STAGING/system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb")" = "$(expander_profile_hash "$staged_expander_mask")" ] || fail 'Staged speaker calibration validation failed'
+        mkdir -p "$STAGING/system/${ACDB_REL%/*}" || fail 'Cannot create speaker calibration directory'
+        cp "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$staged_expander_mask.acdb" "$STAGING/system/$ACDB_REL" || fail 'Cannot stage speaker expander calibration'
+        [ "$(file_sha256 "$STAGING/system/$ACDB_REL")" = "$(expander_profile_hash "$staged_expander_mask")" ] || fail 'Staged speaker calibration validation failed'
     fi
     staged_exact_mask=$(exact_volume_mask "${10:-0}" "${11:-0}") || fail 'Invalid exact volume options'
     if [ "$staged_exact_mask" != 0 ]; then
         staged_exact_variant=$(exact_volume_variant "$staged_exact_mask") || fail 'Invalid exact volume options'
-        cp "$PAYLOAD/config/resourcemanager_kalama_qrd.$staged_exact_variant.xml" "$STAGING/system/vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml" || fail 'Cannot stage exact volume configuration'
-        [ "$(file_sha256 "$STAGING/system/vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml")" = "$(exact_volume_hash "$staged_exact_mask")" ] || fail 'Staged exact volume configuration validation failed'
+        mkdir -p "$STAGING/system/${RM_REL%/*}" || fail 'Cannot create exact volume directory'
+        cp "$PAYLOAD/$RM_ASSET.$staged_exact_variant.xml" "$STAGING/system/$RM_REL" || fail 'Cannot stage exact volume configuration'
+        [ "$(file_sha256 "$STAGING/system/$RM_REL")" = "$(exact_volume_hash "$staged_exact_mask")" ] || fail 'Staged exact volume configuration validation failed'
     fi
     printf '%s\n' "$OWNER" > "$STAGING/owner"
     # Enable only after settings and the requested configuration are committed.
     touch "$STAGING/disable" || fail 'Cannot mark staging module disabled'
     chmod -R 755 "$STAGING" || fail 'Cannot set module directory permissions'
     find "$STAGING" -type f -exec chmod 644 {} \;
-    chmod 755 "$STAGING/service.sh" "$STAGING/backend/dmgaudio.sh"
+    chmod 755 "$STAGING/service.sh" "$STAGING/post-fs-data.sh" "$STAGING/backend/dmgaudio.sh"
     chown -R 0:0 "$STAGING" || fail 'Cannot set module ownership'
     chcon -R u:object_r:system_file:s0 "$STAGING" || fail 'Cannot label module files for Magisk'
     find "$STAGING/system/vendor/etc" -type f -exec chcon u:object_r:vendor_configs_file:s0 {} \; || fail 'Cannot label vendor configuration files'
@@ -965,6 +1122,7 @@ stage_module() {
 gate_status() {
     GATE_STATUS=unknown
     QUIET_ROUTE_ACTIVE=0
+    [ "$MIXER_SUPPORTED" = 1 ] || { GATE_STATUS=unsupported; return; }
     mixer_dump=$(tinymix 2>/dev/null) || return
     [ -n "$mixer_dump" ] || return
     left=$(printf '%s\n' "$mixer_dump" | awk '/WSA_RX0 INP0 /{print $NF;exit}')
@@ -1044,6 +1202,7 @@ precision_runtime() {
 
 quiet_status() {
     QUIET_STATUS=unknown
+    [ "$MIXER_SUPPORTED" = 1 ] || { QUIET_STATUS=unsupported; return; }
     QUIET_RAW_LEFT=$(printf '%s\n' "${mixer_dump:-}" | awk '/WSA_RX0 Digital Volume / {value=$NF; count++} END {if(count==1) print value}')
     QUIET_RAW_RIGHT=$(printf '%s\n' "${mixer_dump:-}" | awk '/WSA_RX1 Digital Volume / {value=$NF; count++} END {if(count==1) print value}')
     case "$MIXER_HASH" in
@@ -1162,6 +1321,18 @@ exact_volume_status() {
     EXACT_VOLUME_ULL_STATUS=$(exact_volume_group_status 2)
 }
 
+module_current_state() {
+    is_owned "$MODULE" && [ ! -f "$MODULE/disable" ] && [ ! -f "$MODULE/remove" ] && [ "$(cfg enabled)" = 1 ] || return 0
+    module_current=1
+    for module_file in backend/dmgaudio.sh:dmgaudio.sh backend/factory_dsp_profiles.sh:factory_dsp_profiles.sh \
+        post-fs-data.sh:module/post-fs-data.sh service.sh:module/service.sh; do
+        installed=$(file_sha256 "$MODULE/${module_file%%:*}"); shipped=$(file_sha256 "$PAYLOAD/${module_file#*:}")
+        [ -n "$shipped" ] || continue
+        [ "$installed" = "$shipped" ] || module_current=0
+    done
+    kv module_current "$module_current"
+}
+
 report() {
     if is_root; then ROOT_STATUS=1; else ROOT_STATUS=0; fi
     if has_magisk; then MAGISK_STATUS=1; else MAGISK_STATUS=0; fi
@@ -1253,6 +1424,7 @@ report() {
     FLINGER_SNAPSHOT=$(dumpsys media.audio_flinger 2>/dev/null) || FLINGER_SNAPSHOT=
     FLINGER_SNAPSHOT_READY=1
     PRECISION_RUNTIME=$(precision_runtime)
+    [ "$PRECISION_SUPPORTED" = 1 ] || PRECISION_STATUS=unsupported
     if [ "$PRECISION_STATUS" = configured ]; then
         case "$PRECISION_RUNTIME" in verified_pcm24|format_mismatch) PRECISION_STATUS=$PRECISION_RUNTIME;; esac
     fi
@@ -1262,10 +1434,17 @@ report() {
     kv root "$ROOT_STATUS"; kv supported "$SUPPORTED"; kv firmware "$FIRMWARE"; kv magisk "$MAGISK_STATUS"
     kv firmware_profile "$FIRMWARE_PROFILE"; kv firmware_testing "$FIRMWARE_TESTING"; kv volume_builtin "$VOLUME_BUILTIN"
     kv device_profile "$DEVICE_PROFILE"; kv device_label "$DEVICE_LABEL"
+    # Only the FIT Elite lacks these options; other profiles report exactly as before.
+    if [ "$FIRMWARE_PROFILE" = fitelite0409 ]; then kv mixer_supported "$MIXER_SUPPORTED"; kv precision_supported "$PRECISION_SUPPORTED"; fi
     kv volume_mode "$requested_volume_mode"; kv volume_custom_curve "$requested_volume_curve"
     if [ "${requested_volume:-0}" = 1 ] || [ "$VOLUME_BUILTIN" = 1 ]; then kv volume_expected_curve "$VOLUME_EXPECTED"; fi
     kv module "$MODULE_STATUS"; kv volume_state "$VOLUME_STATUS"; kv gate_state "$GATE_STATUS"
     kv precision_state "$PRECISION_STATUS"; kv precision_requested "$requested_precision"
+    # Set at boot by the module's post-fs-data.sh when this is not the firmware it was made for.
+    if [ -e "$MODULE/skip_mount" ]; then kv module_skip_mount 1; else kv module_skip_mount 0; fi
+    # After an app update the applied module still runs the backend and boot scripts of the
+    # last Apply: say so, so the app can ask for Apply and a restart. Only while applied.
+    module_current_state
     kv game_path_factory "$FACTORY_GAME_PATH"; kv game_path_state "$GAME_PATH_STATUS"; kv game_path_requested "$requested_game_path"
     [ "$mounted_game_path" = unknown ] || kv game_path_mounted "$mounted_game_path"
     kv quiet_state "$QUIET_STATUS"; kv quiet_requested "$requested_quiet"
@@ -1341,6 +1520,22 @@ daemon_run() {
     done
 }
 
+# Restore: the app's module off, the tweaks recorded as off, the original EQ settings back,
+# the Speaker EQ filters back to stock. Used by Restore and Remove everything.
+restore_stock() {
+    is_owned "$BASE" || fail 'No app-owned backup is available'
+    [ ! -e "$MODULE" ] || is_owned "$MODULE" || fail 'Refusing to modify an unknown module'
+    stop_live_speaker_eq
+    prepare_state
+    mute_for_gain_return 0 || fail 'Cannot verify media is muted; restore did not disable the speaker gain profile'
+    [ ! -d "$MODULE" ] || touch "$MODULE/disable" || fail 'Cannot disable own module'
+    stop_daemon
+    write_config 0 0 aya 0 || fail 'Restore completed but state update failed'
+    restore_eq || fail 'EQ backup restoration failed; module remains disabled'
+    # Restore wins over an Apply that was killed earlier: its saved module must not come back.
+    if is_owned "$ROLLBACK"; then rm -rf "$ROLLBACK" || fail 'Restore completed but an earlier apply transaction remains'; fi
+}
+
 stop_live_speaker_eq() {
     live_eq=$BASE/system-eq
     [ -e "$live_eq" ] || [ -L "$live_eq" ] || return 0
@@ -1370,6 +1565,22 @@ stop_live_speaker_eq() {
 command=${1:-inspect}
 case "$command" in
     inspect) [ "$#" -le 1 ] || fail 'Unexpected arguments'; report; kv success 1;;
+    overlay-grant)
+        # Android blocks "Display over other apps" for apps installed from a file on newer
+        # firmware (restricted settings) and otherwise sends the user to Settings. With root the
+        # app allows its own overlay and notifications on a supported device; nothing else is changed.
+        [ "$#" = 1 ] || fail 'Unexpected arguments'
+        is_root || fail 'Root permission is required'
+        select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" ||
+            fail 'Overlay permission through root is only used on a supported device'
+        appops set dev.dmgaudio.fix SYSTEM_ALERT_WINDOW allow || fail 'Android refused the overlay permission'
+        kv overlay_granted 1
+        # The tile's notification (its Stop action), asked by Android 13 and later; optional.
+        if [ "$(getprop ro.build.version.sdk)" -ge 33 ] 2>/dev/null; then
+            if pm grant dev.dmgaudio.fix android.permission.POST_NOTIFICATIONS >/dev/null 2>&1; then
+                kv notifications_granted 1; else kv notifications_granted 0; fi
+        fi
+        kv success 1;;
     verify)
         [ "$#" = 1 ] || fail 'Unexpected arguments'
         if is_root && ! grep -q ' /sys/kernel/debug debugfs ' /proc/mounts; then
@@ -1393,10 +1604,30 @@ case "$command" in
         [ "$VOLUME_BUILTIN" != 1 ] || [ "$volume_mode" = custom ] || volume=0
         [ "$eq" = off ] || stop_live_speaker_eq
         prepare_state
+        # An Apply that was killed or lost power left its transaction behind; the lock
+        # proves it is not running. Undo it as its own exit trap would have.
+        if is_owned "$ROLLBACK"; then
+            RECOVERING_AT_APPLY=1; recover_apply; RECOVERING_AT_APPLY=0
+            [ ! -e "$ROLLBACK" ] && [ ! -L "$ROLLBACK" ] || fail 'A previous apply transaction needs review'
+        fi
+        # Staging folders of an Apply that died while copying: ours (owner file) or empty.
+        for stale_stage in /data/adb/modules/.dmg_audio_fix.stage.*; do
+            [ -d "$stale_stage" ] && [ ! -L "$stale_stage" ] || continue
+            if is_owned "$stale_stage" || stage_from_old_build "$stale_stage" || [ -z "$(ls -A "$stale_stage" 2>/dev/null)" ]; then
+                rm -rf "$stale_stage" || fail 'An earlier module staging folder needs review'
+            fi
+        done
+        # A partial EQ backup is never used: backup_eq renames it only when complete.
+        if [ -d "$STATE/original.new" ] && [ ! -L "$STATE/original.new" ]; then
+            rm -rf "$STATE/original.new" || fail 'Incomplete EQ backup needs review'
+        fi
         if [ "$#" -ge 5 ]; then precision=$5; else precision=$(cfg precision); precision=${precision:-0}; fi
         case "$precision" in 0|1) ;; *) fail 'Invalid precision option';; esac
         if [ "$#" -ge 6 ]; then quiet=$6; else quiet=$(cfg quiet); quiet=${quiet:-0}; fi
         case "$quiet" in 0|1) ;; *) fail 'Invalid quiet speaker option';; esac
+        # Options this device does not have are recorded and staged as off.
+        if [ "$MIXER_SUPPORTED" != 1 ]; then gate=0; quiet=0; fi
+        [ "$PRECISION_SUPPORTED" = 1 ] || precision=0
         if [ "$#" -ge 7 ]; then expander_ll=$7; else expander_ll=$(expander_choice ll); fi
         if [ "$#" -ge 9 ]; then expander_ull=$8; expander_media=$9;
         else expander_ull=$(expander_choice ull); expander_media=$(expander_choice media); fi
@@ -1439,22 +1670,67 @@ case "$command" in
     restore)
         [ "$#" = 1 ] || fail 'Unexpected arguments'
         is_root || fail 'Root permission is required'
-        is_owned "$BASE" || fail 'No app-owned backup is available'
-        [ ! -e "$MODULE" ] || is_owned "$MODULE" || fail 'Refusing to modify an unknown module'
-        stop_live_speaker_eq
-        prepare_state
-        mute_for_gain_return 0 || fail 'Cannot verify media is muted; restore did not disable the speaker gain profile'
-        [ ! -d "$MODULE" ] || touch "$MODULE/disable" || fail 'Cannot disable own module'
-        stop_daemon
-        write_config 0 0 aya 0 || fail 'Restore completed but state update failed'
-        restore_eq || fail 'EQ backup restoration failed; module remains disabled'
+        restore_stock
         report; kv reboot_required 1; kv success 1
         [ "$MEDIA_MUTED_FOR_GAIN_RETURN" = 0 ] || kv gain_return_note 'Media was muted before scheduling the return to stock speaker gain.'
         if [ "$MEDIA_MUTED_FOR_GAIN_RETURN" = 1 ]; then
             kv summary 'Media was muted before scheduling stock speaker gain. Module disabled and original EQ settings restored; restart Android to remove audio overlays.'
         else kv summary 'App-owned module disabled and original EQ key values/existence restored. Restart Android to remove existing audio overlays.'; fi;;
+    remove-all)
+        # "Remove everything from this device": Restore first, in this same call, then what the
+        # app placed outside its own data: the state folder (settings, EQ backups, the Speaker
+        # EQ helper and its journal), the update folder, staging folders and the module, which
+        # is disabled now and deleted by Magisk at the next start. Only folders this app owns.
+        [ "$#" = 1 ] || fail 'Unexpected arguments'
+        is_root || fail 'Root permission is required'
+        for own_module in "$MODULE" "$PENDING_MODULE"; do
+            [ ! -e "$own_module" ] && [ ! -L "$own_module" ] || is_owned "$own_module" ||
+                fail 'Refusing to remove an unknown module'
+        done
+        [ ! -L "$UPDATE_DIR" ] || fail 'Refusing to remove an unknown update folder'
+        # The mixer hashes of the quiet speaker profile differ by device (the S mini has its own).
+        select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" || :
+        if [ -e "$BASE" ] || [ -L "$BASE" ]; then
+            is_owned "$BASE" || fail 'Refusing to remove an unknown state folder'
+            was_quiet=$(cfg quiet)
+            if [ ! -e "$MODULE" ] && [ ! -L "$MODULE" ] && [ ! -e "$ROLLBACK" ] && [ ! -L "$ROLLBACK" ] &&
+                [ ! -e "$STATE/original" ] && [ ! -L "$STATE/original" ] &&
+                [ ! -e "$STATE/original.new" ] && [ ! -L "$STATE/original.new" ]; then
+                # Nothing was ever applied: opening the app made the folder, Apply makes the
+                # backup. Only the Speaker EQ filters need to go back to stock.
+                stop_live_speaker_eq
+            else
+                restore_stock
+                # The quiet speaker profile gives stock speaker gain back only at a restart, and
+                # the restart's media mute needs the state folder: keep it until then.
+                if [ "$was_quiet" = 1 ] || mixer_is_quiet "$(file_sha256 "$VENDOR_MIXER")"; then
+                    report; kv remove_after_restart 1; kv reboot_required 1; kv success 1
+                    kv summary 'Restored. The quiet speaker profile is still loaded: restart Android, then use Remove everything again.'
+                    exit 0
+                fi
+                release_lock
+            fi
+        fi
+        if [ -d "$MODULE" ]; then
+            touch "$MODULE/disable" && touch "$MODULE/remove" || fail 'Cannot mark the module for removal'
+        fi
+        rm -rf "$PENDING_MODULE" || fail 'Cannot remove the pending module'
+        for stale_stage in "${MODULE%/*}"/.dmg_audio_fix.stage.*; do
+            [ -d "$stale_stage" ] && [ ! -L "$stale_stage" ] || continue
+            if is_owned "$stale_stage" || stage_from_old_build "$stale_stage"; then
+                rm -rf "$stale_stage" || fail 'Cannot remove a module staging folder'
+            fi
+        done
+        rm -rf "$UPDATE_DIR" || fail 'Cannot remove the update folder'
+        if [ -e "$BASE" ] || [ -L "$BASE" ]; then
+            is_owned "$BASE" && rm -rf "$BASE" || fail 'Cannot remove the state folder'
+        fi
+        kv removed 1; kv reboot_required 1; kv success 1
+        kv summary 'Everything the app placed on this device was removed. Restart Android to unload the audio files; the module is deleted then.';;
     reboot)
         [ "$#" = 1 ] || fail 'Unexpected arguments'; is_root || fail 'Root permission is required'
+        # The quiet profile's mixer hashes differ by device (the S mini has its own).
+        select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" || :
         if is_owned "$BASE" && is_owned "$MODULE" && mixer_is_quiet "$(file_sha256 "$VENDOR_MIXER")" &&
             { [ "$(cfg quiet)" != 1 ] || [ "$(cfg enabled)" != 1 ] || [ -f "$MODULE/disable" ] || [ -f "$MODULE/remove" ]; }; then
             prepare_state

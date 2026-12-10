@@ -1,0 +1,8 @@
+read session=126 miid=0x4a1a pid=0x8001026 rc=0 size=4 error=0x0 hex=01000000
+read session=126 miid=0x4a1a pid=0x8001021 rc=0 size=28 error=0x0 hex=02000000020000000000000000000008040000000000000000000008
+read session=126 miid=0x4a1a pid=0x8001022 rc=0 size=28 error=0x0 hex=02000000020000000000000000000000040000000000000000000000
+read session=126 miid=0x4a1a pid=0x8001020 rc=0 size=16 error=0x0 hex=01000000060000000000000000000000
+read session=126 miid=0x4a1a pid=0x8001023 rc=-12 size=64 error=0xa5a5a5a5 hex=
+read session=126 miid=0x4a1b pid=0x8001026 rc=-12 size=16 error=0xa5a5a5a5 hex=
+read session=126 miid=0x49fb pid=0x8001026 rc=0 size=4 error=0x0 hex=01000000
+read session=126 miid=0x4011 pid=0x800101f rc=-12 size=64 error=0xa5a5a5a5 hex=

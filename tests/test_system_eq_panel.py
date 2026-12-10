@@ -33,7 +33,7 @@ STUBS = {
  public void runOnUiThread(Runnable r){tasks.add(r);} public void flush(){Runnable r;while((r=tasks.poll())!=null)r.run();}
  public boolean isFinishing(){return false;} public boolean isDestroyed(){return false;} }
 """,
-'android/os/SystemClock.java': 'package android.os; public class SystemClock { public static long now; public static long uptimeMillis(){return now;} }',
+'android/os/SystemClock.java': 'package android.os; public class SystemClock { public static long now; public static long uptimeMillis(){return now;} public static long elapsedRealtime(){return 600_000L+now;} }',
 'android/os/Looper.java': 'package android.os; public class Looper { public static Looper getMainLooper(){return new Looper();} }',
 'android/os/Handler.java': r"""package android.os; import java.util.*; public class Handler {
  private final List<Runnable> tasks=new ArrayList<>(); public Handler(Looper l){}

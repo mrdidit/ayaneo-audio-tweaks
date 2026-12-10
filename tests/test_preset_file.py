@@ -51,6 +51,26 @@ public final class PresetHarness {
   Library full=new Library(CHECK);for(int i=0;i<Library.MAX_ENTRIES;i++)full.put("P"+i,String.valueOf(i));
   Library extra=new Library(CHECK);extra.put("One more","999");
   counts=PresetFile.merge(full,extra);check(counts[0]==0&&counts[2]==1&&full.size()==Library.MAX_ENTRIES,"a full list refuses and keeps its entries");
+  // The device and firmware a file was made on: one line before the first section.
+  String from=PresetFile.write(eq,volume,"Pocket FIT Elite","01.00_20260409_private_user");
+  check(from.equals("Ayaneo Audio Tweaks presets 1\nFrom\tPocket FIT Elite\t01.00_20260409_private_user\n[eq]\nNight\t1,2,3\nLoud\t9,9,9\n[volume]\nSoft\t4,5\n"),"source line: "+from);
+  read=PresetFile.read(from);
+  check(read!=null&&read[0].equals("Night\t1,2,3\nLoud\t9,9,9\n")&&read[1].equals("Soft\t4,5\n"),"the source line is not a preset");
+  String[] src=PresetFile.source(from);
+  check(src!=null&&src[0].equals("Pocket FIT Elite")&&src[1].equals("01.00_20260409_private_user"),"source reads back");
+  check(PresetFile.source(text)==null,"an older file names no source");
+  check(PresetFile.source(PresetFile.HEADER+"\n[eq]\nFrom\tX\tY\n")==null,"a From line inside a section is a preset name, not a source");
+  check(PresetFile.source("hello\nFrom\tX\tY\n")==null,"not a preset file");
+  check(PresetFile.write(eq,volume,null,"1").equals(text)&&PresetFile.write(eq,volume,"\t\n","1").equals(text),"no line without both values");
+  String odd=PresetFile.write(new Library(CHECK),new Library(CHECK),"A\tB\nC","f\u00e9"+"x".repeat(100));
+  src=PresetFile.source(odd);
+  check(src!=null&&src[0].equals("A B C")&&src[1].length()==PresetFile.MAX_SOURCE&&src[1].startsWith("f x"),"cleaned: "+odd);
+  // The import message.
+  String[] elite={"Pocket FIT Elite","01.00_20260409_private_user"};
+  check(PresetFile.importSource(null,"Pocket DMG","0708").equals("."),"no source, plain end");
+  check(PresetFile.importSource(elite,"Pocket FIT Elite","01.00_20260409_private_user").equals(" from a Pocket FIT Elite (firmware 01.00_20260409_private_user)."),"same device");
+  check(PresetFile.importSource(elite,"Pocket FIT Elite","01.00_20260501").endsWith("It was made on other firmware."),"other firmware");
+  check(PresetFile.importSource(elite,"Pocket DMG","x").endsWith("It was made on another device: the same curve can sound different here."),"other device");
   System.out.println("PRESET_FILE_CHECKS_PASSED");
  }
 }

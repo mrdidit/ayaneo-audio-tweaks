@@ -26,6 +26,14 @@ final class TunePlayer {
     private static final Object LOCK = new Object();
     /** Held while the native stream is opened or closed, so that an old start cannot close a new stream. */
     private static final Object NATIVE = new Object();
+    /**
+     * On the older devices the low-latency path clicks the moment its stream starts, even with
+     * the speaker already on. A game opens that path a moment before its sound, so the sample
+     * does the same: its stream starts silent and the tune is let in after this long.
+     */
+    static final long ULL_LEAD_IN_MS = 1000;
+    /** True while the low-latency stream is still in its silent lead-in. Guarded by LOCK. */
+    private static boolean leadIn;
     private static AudioTrack track;
     private static boolean nativeRunning;
     private static boolean wanted;
@@ -55,6 +63,13 @@ final class TunePlayer {
      */
     static void setMediaBoost(boolean value) { mediaBoost = value; }
 
+    /** Makes the tune now, on the calling (worker) thread, if it has not been made yet. */
+    static void prepare() {
+        synchronized (LOCK) { if (samples != null) return; }
+        short[] tune = Tune.render();
+        synchronized (LOCK) { if (samples == null) samples = tune; }
+    }
+
     /** Starts the loop on a path. The tune is made on first use, off the main thread; failed runs there too. */
     static void start(final int path, final Runnable failed) { start(path, failed, false); }
 
@@ -69,17 +84,20 @@ final class TunePlayer {
         synchronized (LOCK) {
             if (wanted) return;
             wanted = true;
-            muted = false;
+            // The low-latency library keeps the first tune it is given, so a silent check there
+            // plays the tune muted instead of a buffer of silence.
+            muted = silent && path == ULL;
             current = path;
             mine = ++request;
         }
         new Thread(() -> {
             try {
                 short[] tune;
-                synchronized (LOCK) { tune = silent ? silence : samples; }
-                if (tune == null && silent) {
+                final boolean silence = silent && path != ULL;
+                synchronized (LOCK) { tune = silence ? TunePlayer.silence : samples; }
+                if (tune == null && silence) {
                     tune = new short[Tune.FRAMES * 2];
-                    synchronized (LOCK) { silence = tune; }
+                    synchronized (LOCK) { TunePlayer.silence = tune; }
                 } else if (tune == null) {
                     tune = Tune.render();
                     synchronized (LOCK) { samples = tune; }
@@ -116,14 +134,19 @@ final class TunePlayer {
             // Stopped, or stopped and asked for again, while the tune was being made.
             if (!current(mine)) return;
             if (!TuneNative.available()) throw new IllegalStateException("No low-latency player in this build");
-            int result = TuneNative.start(tune, Tune.FRAMES, Tune.RATE);
-            if (result != 0) throw new IllegalStateException("AAudio refused the stream: " + result);
+            synchronized (LOCK) { leadIn = true; }
+            int result = TuneNative.start(tune, Tune.FRAMES, Tune.RATE, true);
+            if (result != 0) {
+                synchronized (LOCK) { leadIn = false; }
+                throw new IllegalStateException("AAudio refused the stream: " + result);
+            }
             synchronized (LOCK) {
                 if (wanted && request == mine) {
                     nativeRunning = true;
-                    if (muted) TuneNative.mute(true);
+                    endLeadInLater(mine);
                     return;
                 }
+                leadIn = false;
             }
             TuneNative.stop();
         }
@@ -199,11 +222,25 @@ final class TunePlayer {
             muted = value;
             try {
                 if (track != null) track.setVolume(value ? 0f : 1f);
-                if (nativeRunning) TuneNative.mute(value);
+                if (nativeRunning) TuneNative.mute(value || leadIn);
             } catch (RuntimeException | LinkageError gone) {
                 // The stream is gone already; there is nothing left to silence.
             }
         }
+    }
+
+    private static void endLeadInLater(final int mine) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            synchronized (LOCK) {
+                if (request != mine || !leadIn) return;
+                leadIn = false;
+                try {
+                    if (nativeRunning) TuneNative.mute(muted);
+                } catch (RuntimeException | LinkageError gone) {
+                    // The stream is gone already.
+                }
+            }
+        }, ULL_LEAD_IN_MS);
     }
 
     /** The path the sample was last started on. */

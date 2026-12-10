@@ -342,6 +342,7 @@ class AndroidSurfaceTests(unittest.TestCase):
             "android.permission.INTERNET",
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.REQUEST_DELETE_PACKAGES",
             "android.permission.REQUEST_INSTALL_PACKAGES",
             "android.permission.SYSTEM_ALERT_WINDOW",
         ], "Root app should not request unrelated Android permissions")
@@ -890,6 +891,94 @@ printf 'enabled=0\nquiet=0\ncandidate=value\n' > "$STATE/config"
                     self.assertFalse(injected.exists(), "Saved configuration is literal data, never shell code")
                     self.assertFalse(rollback.exists(), "A completed rollback should leave no stale transaction")
                     self.assertIn("recovery=", result.stdout)
+
+    def test_apply_killed_before_its_trap_is_undone_by_the_next_apply(self):
+        # SIGKILL or power loss skips the EXIT trap. The leftover transaction is undone
+        # under the next Apply's lock by the same recovery the trap runs.
+        module = self.directory / "module"
+        rollback = self.base / "apply-rollback"
+        old_files = {"owner": b"dmg_audio_fix_v1\n", "old/policy.xml": b"old policy"}
+        old_config = b"enabled=0\nquiet=1\nvolume=1\ngate=1\neq=off\n"
+        for phase, transition in {
+            "before replacing": "",
+            "after saving previous module": 'mv "$MODULE" "$ROLLBACK/module"\n',
+        }.items():
+            with self.subTest(phase=phase):
+                shutil.rmtree(module, ignore_errors=True)
+                shutil.rmtree(rollback, ignore_errors=True)
+                for name, contents in old_files.items():
+                    (module / name).parent.mkdir(parents=True, exist_ok=True)
+                    (module / name).write_bytes(contents)
+                (self.state / "config").write_bytes(old_config)
+                killed = self.run_helper("begin_apply_transaction\nprintf 'candidate=1\\n' > \"$STATE/config\"\n"
+                                         + transition + "APPLY_PENDING=0\n")
+                self.assertEqual(killed.returncode, 0, killed.stderr)
+                self.assertTrue((rollback / "owner").exists(), "the killed Apply left its transaction")
+                result = self.run_helper("start_daemon() { :; }\nrecover_apply\n")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertFalse(rollback.exists())
+                self.assertEqual({p.relative_to(module).as_posix(): p.read_bytes()
+                                  for p in module.rglob("*") if p.is_file()}, old_files)
+                self.assertEqual((self.state / "config").read_bytes(), old_config)
+
+    def test_apply_recovers_leftovers_under_its_lock(self):
+        source = (PAYLOAD / "dmgaudio.sh").read_text()
+        apply = source.split("    apply)\n", 1)[1].split("\n        ;;", 1)[0]
+        lock = apply.index("prepare_state")
+        recover = apply.index('if is_owned "$ROLLBACK"; then\n            RECOVERING_AT_APPLY=1; recover_apply; RECOVERING_AT_APPLY=0')
+        partial = apply.index('rm -rf "$STATE/original.new"')
+        self.assertLess(lock, recover)
+        self.assertLess(recover, partial)
+        self.assertLess(partial, apply.index("begin_apply_transaction"))
+        self.assertIn("fail 'A previous apply transaction needs review'", apply[recover:partial])
+        cleanup = source.split("cleanup() {\n", 1)[1].split("\n}", 1)[0]
+        self.assertIn('if [ "$APPLY_PENDING" = 1 ]; then recover_apply; fi', cleanup)
+
+    def test_staging_folder_is_never_loadable_and_stale_ones_are_handled(self):
+        source = (PAYLOAD / "dmgaudio.sh").read_text()
+        stage = source.split("stage_module() {\n", 1)[1].split("\n}", 1)[0]
+        first = stage.index('mkdir "$STAGING" && touch "$STAGING/disable" && printf')
+        self.assertLess(first, stage.index("mkdir -p"))
+        self.assertLess(first, stage.index("cp "))
+        apply = source.split("    apply)\n", 1)[1].split("\n        ;;", 1)[0]
+        sweep = apply.index("for stale_stage in /data/adb/modules/.dmg_audio_fix.stage.*; do")
+        self.assertLess(apply.index("prepare_state"), sweep)
+        self.assertIn('if is_owned "$stale_stage" || stage_from_old_build "$stale_stage" || [ -z "$(ls -A "$stale_stage" 2>/dev/null)" ]; then',
+                      apply[sweep:])
+        conflicts = source.split("conflicts() {\n", 1)[1].split("\n}", 1)[0]
+        self.assertIn('for candidate in "$parent"/* "$parent"/.dmg_audio_fix.stage.*; do', conflicts)
+        self.assertIn('.dmg_audio_fix.stage.*) ! is_owned "$candidate" && ! stage_from_old_build "$candidate" || continue;;', conflicts)
+
+    def test_an_unowned_staging_folder_is_reported_as_a_conflict(self):
+        source = (PAYLOAD / "dmgaudio.sh").read_text()
+        function = "conflicts() {\n" + source.split("conflicts() {\n", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+        parent = self.directory / "modules"
+        function = function.replace("/data/adb/modules /data/adb/modules_update", shlex.quote(str(parent)))
+        for name, owned in ((".dmg_audio_fix.stage.1", False), (".dmg_audio_fix.stage.2", True), (".dmg_audio_fix.stage.3", None)):
+            overlay = parent / name / "system/vendor/etc/audio_policy_volumes.xml"
+            overlay.parent.mkdir(parents=True)
+            overlay.write_text("x")
+            if owned:
+                (parent / name / "owner").write_text("dmg_audio_fix_v1\n")
+            if owned is None:  # left by 0.6.5, which wrote the owner file last
+                (parent / name / "module.prop").write_text("id=dmg_audio_fix\nname=Ayaneo Audio Tweaks\n")
+        old = "stage_from_old_build() {\n" + source.split("stage_from_old_build() {\n", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+        result = self.run_helper(old + function + 'conflicts || :\nprintf "\\n"\nrm -rf '
+                                 + shlex.quote(str(parent / ".dmg_audio_fix.stage.1")) + '\nconflicts && echo CLEAN\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Overlapping module: .dmg_audio_fix.stage.1", result.stdout)
+        self.assertIn("CLEAN", result.stdout)
+
+    def test_restore_clears_a_leftover_transaction_and_report_shows_skip_mount(self):
+        source = (PAYLOAD / "dmgaudio.sh").read_text()
+        restore = source.split("    restore)\n", 1)[1].split(";;\n", 1)[0]
+        self.assertIn("restore_stock\n", restore)
+        stock = source.split("restore_stock() {\n", 1)[1].split("\n}\n", 1)[0]
+        self.assertLess(stock.index("restore_eq ||"), stock.index('if is_owned "$ROLLBACK"; then rm -rf "$ROLLBACK"'))
+        recover = source.split("recover_apply() {\n", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn('if [ "${RECOVERING_AT_APPLY:-0}" != 1 ] && mixer_is_quiet', recover)
+        self.assertIn('if [ -e "$MODULE/skip_mount" ]; then kv module_skip_mount 1; else kv module_skip_mount 0; fi',
+                      source.split("report() {", 1)[1])
 
     def test_new_quiet_profile_survives_failed_apply_if_media_mute_cannot_be_verified(self):
         # Without a previous module, disabling a newly staged quiet profile

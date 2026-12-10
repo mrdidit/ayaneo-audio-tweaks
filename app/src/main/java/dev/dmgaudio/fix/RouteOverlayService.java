@@ -36,7 +36,10 @@ import android.widget.TextView;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Optional read-only route monitor. Never starts audio or changes EQ. */
+/**
+ * Optional route monitor. The tile only reads; its EQ button opens {@link OverlayEq}, which changes
+ * the Speaker EQ only when the user moves a fader, picks a preset or switches it.
+ */
 public final class RouteOverlayService extends Service {
     private static final String CHANNEL = "speaker-route";
     private static final String STOP = "dev.dmgaudio.fix.STOP_ROUTE_OVERLAY";
@@ -55,11 +58,25 @@ public final class RouteOverlayService extends Service {
     private boolean inFlight;
     private boolean shown; // A real answer is on the tile.
     private int busyStreak;
+    private int failStreak;
+    private int lastEqPath = -1;
+    private FrameLayout cover;
+    private OverlayEq eqPanel;
+    /** Failed reads in a row kept off the tile: a single one is retried, a repeated one is shown. */
+    private static final int FAIL_LIMIT = 1;
     private static final int TILE_WIDTH = 264;
     // A read-only check through the app's open root shell; no new root request each time.
     private static final long REFRESH_MS = 3000;
     private static final long BUSY_RETRY_MS = 700;
     private static final int BUSY_LIMIT = 8;
+    /**
+     * Once a real answer is shown, a busy lock never replaces it: the tile looks again on this
+     * beat, off the Speaker EQ worker's three seconds, and says the answer is out of date only
+     * when none came for {@link #STALE_AFTER_MS}.
+     */
+    private static final long SHOWN_BUSY_RETRY_MS = 1300;
+    private static final long STALE_AFTER_MS = 30_000;
+    private long answeredAt;
     private RootClient root;
     private Palette themed;
     private boolean keepPlace;
@@ -156,9 +173,26 @@ public final class RouteOverlayService extends Service {
         refreshHint.setTypeface(Ui.font(overlayContext, false));
         refreshHint.setTextColor(Ui.FAINT);
         refreshHint.setText("Updates by itself · Drag to move");
+        LinearLayout footer = new LinearLayout(overlayContext);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.addView(refreshHint, new LinearLayout.LayoutParams(0, -2, 1));
+        // Bottom right: opens the Speaker EQ over the game.
+        TextView eq = new TextView(overlayContext);
+        eq.setText("EQ");
+        eq.setTextSize(15);
+        eq.setTypeface(Ui.font(overlayContext, true));
+        eq.setTextColor(Ui.ON_ACCENT);
+        eq.setGravity(Gravity.CENTER);
+        eq.setBackground(new Ui.PixelBox(overlayContext, Ui.ACCENT, Ui.TEXT, 2, 2, false));
+        eq.setContentDescription("Open the Speaker EQ panel");
+        eq.setOnClickListener(view -> openEqPanel());
+        LinearLayout.LayoutParams eqParams = new LinearLayout.LayoutParams(dp(52), dp(34));
+        eqParams.setMarginStart(dp(8));
+        footer.addView(eq, eqParams);
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
         hintParams.topMargin = dp(4);
-        labels.addView(refreshHint, hintParams);
+        labels.addView(footer, hintParams);
         labels.setContentDescription("Speaker route status. Drag to move; tap to check now.");
         labels.setOnClickListener(view -> refreshRoute(true));
         labels.setOnTouchListener(new View.OnTouchListener() {
@@ -247,6 +281,16 @@ public final class RouteOverlayService extends Service {
             return;
         }
         if (inFlight) return; // Its answer schedules the next check.
+        // An EQ write of this app holds the lock: wait for it instead of counting a miss.
+        if (SystemEqPanel.OVERLAY_WRITING.get() > 0 || RootClient.writing()) {
+            // The same rule as a busy answer: a shown answer is kept, but only for so long.
+            if (shown && android.os.SystemClock.uptimeMillis() - answeredAt > STALE_AFTER_MS) {
+                render(RouteOverlayStatus.stale());
+                shown = false;
+            }
+            handler.postDelayed(refresher, SHOWN_BUSY_RETRY_MS);
+            return;
+        }
         PowerManager power = getSystemService(PowerManager.class);
         if (!requested && power != null && !power.isInteractive()) {
             // Nobody is looking: wait without waking the audio backend.
@@ -262,16 +306,88 @@ public final class RouteOverlayService extends Service {
                 inFlight = false;
                 if (stopped) return;
                 boolean busy = status.state == RouteOverlayStatus.State.BUSY;
+                // A read that failed once, while a real answer is shown, is retried before it is
+                // shown; one that fails again is shown. Root refusal is never held back.
+                boolean failed = (status.state == RouteOverlayStatus.State.ERROR
+                        || status.state == RouteOverlayStatus.State.STALE) && !"Root access required".equals(status.title);
+                if (failed) {
+                    android.util.Log.w("AudioTweaks", "Route check failed: exit " + result.exitCode
+                            + (result.timedOut ? " (timed out)" : "") + "\n" + clip(result.output));
+                }
+                boolean held = failed && shown && ++failStreak <= FAIL_LIMIT;
+                if (!failed) failStreak = 0;
                 // Another audio operation held the lock for a moment. Keep what is
                 // shown and look again shortly; never ask the user to do that.
-                if (!busy || !shown || ++busyStreak > BUSY_LIMIT) {
+                long now = android.os.SystemClock.uptimeMillis();
+                if (busy && shown) {
+                    // A real answer is on the tile: keep it, unless it has grown old.
+                    if (now - answeredAt > STALE_AFTER_MS) {
+                        render(RouteOverlayStatus.stale());
+                        shown = false;
+                    }
+                } else if (!held && (!busy || !shown || ++busyStreak > BUSY_LIMIT)) {
                     render(status);
-                    shown = !busy;
+                    shown = !busy && !failed;
+                    if (shown) answeredAt = now;
                 }
                 if (!busy) busyStreak = 0;
-                handler.postDelayed(refresher, busy ? BUSY_RETRY_MS : REFRESH_MS);
+                if (status.state == RouteOverlayStatus.State.SUPPORTED) lastEqPath = status.eqPath;
+                handler.postDelayed(refresher, busy && shown ? SHOWN_BUSY_RETRY_MS
+                        : busy || held ? BUSY_RETRY_MS : REFRESH_MS);
             });
         });
+    }
+
+    private static String clip(String output) {
+        if (output == null) return "";
+        return output.length() > 4000 ? output.substring(0, 4000) : output;
+    }
+
+    /**
+     * Opens the Speaker EQ over the game: a see-through cover over the whole screen catches every
+     * touch, so none reaches the game, and the panel sits in its centre, over the route tile too. Neither takes
+     * the focus, so the game keeps the controller. A touch on the cover closes the panel.
+     */
+    private void openEqPanel() {
+        if (stopped || cover != null) return;
+        cover = new FrameLayout(overlayContext);
+        cover.setBackgroundColor(Palette.alpha(Ui.SHADOW, Math.round(OverlayEq.COVER_DIM * 255)));
+        cover.setOnClickListener(view -> closeEqPanel());
+        eqPanel = new OverlayEq(overlayContext, root, this::closeEqPanel);
+        View panel = eqPanel.build(lastEqPath);
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(dp(560), -2, Gravity.CENTER);
+        panelParams.setMargins(dp(12), dp(12), dp(12), dp(12));
+        cover.addView(panel, panelParams);
+        cover.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            int width = Math.min(dp(560), Math.max(1, right - left - dp(24)));
+            if (panel.getLayoutParams().width != width) {
+                panel.getLayoutParams().width = width;
+                panel.post(panel::requestLayout);
+            }
+        });
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        // The app's own blips stay quiet while a game plays under the panel.
+        Sfx.mute(true);
+        try {
+            windows.addView(cover, params);
+        } catch (RuntimeException error) {
+            android.util.Log.w("AudioTweaks", "Could not show the EQ panel", error);
+            closeEqPanel();
+        }
+    }
+
+    private void closeEqPanel() {
+        if (cover == null) return;
+        if (eqPanel != null) eqPanel.close();
+        eqPanel = null;
+        if (cover.isAttachedToWindow()) windows.removeView(cover);
+        cover = null;
+        Sfx.mute(false);
     }
 
     private void render(RouteOverlayStatus status) {
@@ -322,6 +438,7 @@ public final class RouteOverlayService extends Service {
         handler.removeCallbacksAndMessages(null);
         // This dedicated command only reads route metadata, so interruption is safe.
         worker.shutdownNow();
+        closeEqPanel();
         if (overlayContext != null) overlayContext.unregisterComponentCallbacks(windowChanges);
         if (tile != null && tile.isAttachedToWindow()) windows.removeView(tile);
         tile = null;

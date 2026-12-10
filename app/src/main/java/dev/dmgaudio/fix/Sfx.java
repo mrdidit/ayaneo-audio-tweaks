@@ -24,6 +24,11 @@ import java.nio.ByteOrder;
  * on a Pocket DMG: an unfinished EQ change on the Primary path, left behind by a blip).
  * So while the app is on screen a silent stream is kept running next to the sounds: the path
  * is opened once, stays as steady as it does under a game, and closes when the app leaves.
+ *
+ * Opening that stream while another app already plays (a music player) can make Android reset
+ * the shared speaker output: a pop, and the music's DSP path restarts, so the Speaker EQ is put
+ * back a moment later. So neither the stream nor the sounds start while another app plays; the
+ * app looks again every few seconds and starts them once that playback has stopped.
  */
 final class Sfx {
     static final int NONE = -1;
@@ -73,6 +78,10 @@ final class Sfx {
     private static volatile boolean hushed;
     private static boolean holdReady;
     private static int holdStream;
+    private static android.media.AudioManager audio;
+    private static final long OTHER_PLAYBACK_RECHECK_MS = 2500;
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final Runnable RECHECK = () -> { synchronized (LOCK) { hold(); } };
 
     private Sfx() { }
 
@@ -81,6 +90,7 @@ final class Sfx {
         if (!Options.sounds) return;
         final Context app = context.getApplicationContext();
         synchronized (LOCK) {
+            if (audio == null) audio = app.getSystemService(android.media.AudioManager.class);
             if (pool != null) return;
             pool = new SoundPool.Builder().setMaxStreams(4).setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
@@ -156,8 +166,12 @@ final class Sfx {
     /** Starts or ends the silent stream to match what the app wants now. Call with LOCK held. */
     private static void hold() {
         boolean wanted = onScreen && muted == 0 && Options.sounds && pool != null && holdReady;
+        MAIN.removeCallbacks(RECHECK);
         try {
-            if (wanted && holdStream == 0) {
+            if (wanted && holdStream == 0 && otherPlayback()) {
+                // Not now: another app plays. Look again shortly; nothing sounds until then.
+                MAIN.postDelayed(RECHECK, OTHER_PLAYBACK_RECHECK_MS);
+            } else if (wanted && holdStream == 0) {
                 // Above the sounds in priority, so a burst of blips never takes its stream.
                 holdStream = pool.play(loaded[HOLD], 1f, 1f, 2, -1, 1f);
             } else if (!wanted && holdStream != 0) {
@@ -167,6 +181,18 @@ final class Sfx {
             }
         } catch (RuntimeException unavailable) {
             holdStream = 0; // Audio is busy or gone; the app works the same without its sounds.
+        }
+    }
+
+    /**
+     * Something is playing while this app holds no stream of its own. That is nearly always
+     * another app; when it is this app's own sample or check, waiting costs only the blips.
+     */
+    private static boolean otherPlayback() {
+        try {
+            return audio != null && audio.isMusicActive();
+        } catch (RuntimeException unavailable) {
+            return true; // Unknown: stay silent rather than risk the pop.
         }
     }
 

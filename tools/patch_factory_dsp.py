@@ -448,6 +448,14 @@ def generate():
     # Validate every combination before changing generated assets.
     products = {name: build_profile(spec['source'].read_bytes(), name) for name, spec in PROFILES.items()}
     manifests = {name: manifest for name, (_, manifest) in products.items()}
+    # The Pocket FIT Elite builds all 31 of its variants itself (tools/patch_fitelite.py);
+    # its manifest joins the generated hash maps here, after its assets are checked.
+    fit_dir = PAYLOAD / 'config/fitelite0409'
+    fit_manifest = json.loads((fit_dir / 'factory-dsp-variants.json').read_text())
+    for mask, variant in fit_manifest['variants'].items():
+        if int(mask):
+            require(sha256((fit_dir / variant['asset']).read_bytes()) == variant['sha256'],
+                    'FIT Elite asset mismatch: ' + variant['asset'])
     for name, (results, manifest) in products.items():
         directory = PROFILES[name]['asset_dir']
         for mask, (data, _) in results.items():
@@ -461,6 +469,7 @@ def generate():
         (directory / 'factory-dsp-variants.json').write_text(json.dumps(manifest, indent=2) + '\n')
         (directory / 'factory-dsp-variants.sha256').write_text(''.join(
             f'{v["sha256"]}  {v["asset"]}\n' for m, v in manifest['variants'].items() if int(m)))
+    manifests['fitelite0409'] = fit_manifest
     (PAYLOAD / 'factory_dsp_profiles.sh').write_text(render_shell(manifests))
     (ROOT / 'tools/native/eq_factory_dsp_profiles.h').write_text(render_native(manifests))
     return manifests

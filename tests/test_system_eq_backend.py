@@ -871,11 +871,16 @@ class SystemEqBackendTest(unittest.TestCase):
     def test_global_stop_dispatch_order_prevents_recursive_lock(self):
         source = (SOURCE.parent / 'dmgaudio.sh').read_text().split('command=${1:-inspect}', 1)[1]
         apply = source.split('    apply)', 1)[1].split('    restore)', 1)[0]
-        restore = source.split('    restore)', 1)[1]
+        restore = source.split('    restore)', 1)[1].split(';;\n', 1)[0]
         self.assertLess(apply.index('[ "$eq" = off ] || stop_live_speaker_eq'),
                         apply.index('        prepare_state'))
-        self.assertLess(restore.index('        stop_live_speaker_eq'),
-                        restore.index('        prepare_state'))
+        # Restore and Remove everything share restore_stock, which stops the live EQ before the lock.
+        self.assertIn('        restore_stock\n', restore)
+        remove = source.split('    remove-all)', 1)[1].split(';;\n', 1)[0]
+        self.assertIn('            restore_stock\n', remove)
+        self.assertNotIn('prepare_state', remove)
+        stock = (SOURCE.parent / 'dmgaudio.sh').read_text().split('restore_stock() {\n', 1)[1].split('\n}\n', 1)[0]
+        self.assertLess(stock.index('    stop_live_speaker_eq'), stock.index('    prepare_state'))
 
     # Boot restore: the app decides whether the user wants EQ back after a
     # restart; the backend only ever re-enables its own saved settings.

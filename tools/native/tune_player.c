@@ -23,7 +23,8 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static AAudioStream *stream;            /* Guarded by lock. */
 static char summary[192];               /* Guarded by lock. */
 /* The tune is kept for the life of the process: a callback of a stream that is being closed
-   may still be reading it, and it is the same tune every time. */
+   may still be reading it, and it is the same tune every time. A silent start passes the same
+   tune with silent set, so silence is never kept in its place. */
 static int16_t *tune;
 static int32_t tune_frames;
 static _Atomic int32_t position;
@@ -65,7 +66,7 @@ static void close_locked(void) {
     stream = NULL;
 }
 
-static jint start_locked(JNIEnv *env, jshortArray samples, jint frames, jint rate) {
+static jint start_locked(JNIEnv *env, jshortArray samples, jint frames, jint rate, jboolean muted) {
     close_locked();
     summary[0] = 0;
     if (tune == NULL || tune_frames != frames) {
@@ -108,7 +109,7 @@ static jint start_locked(JNIEnv *env, jshortArray samples, jint frames, jint rat
     }
     atomic_store(&position, 0);
     atomic_store(&lost, 0);
-    atomic_store(&silent, 0);
+    atomic_store(&silent, muted ? 1 : 0);
     result = AAudioStream_requestStart(opened);
     if (result != AAUDIO_OK) {
         AAudioStream_close(opened);
@@ -124,12 +125,12 @@ static jint start_locked(JNIEnv *env, jshortArray samples, jint frames, jint rat
 
 /* Starts the loop. Returns 0, or the negative AAudio error. */
 JNIEXPORT jint JNICALL Java_dev_dmgaudio_fix_TuneNative_start(JNIEnv *env, jclass type, jshortArray samples,
-                                                               jint frames, jint rate) {
+                                                               jint frames, jint rate, jboolean muted) {
     (void) type;
     if (samples == NULL || frames <= 0 || frames > (1 << 24) || rate <= 0
             || (*env)->GetArrayLength(env, samples) != frames * CHANNELS) return AAUDIO_ERROR_ILLEGAL_ARGUMENT;
     pthread_mutex_lock(&lock);
-    jint result = start_locked(env, samples, frames, rate);
+    jint result = start_locked(env, samples, frames, rate, muted);
     pthread_mutex_unlock(&lock);
     return result;
 }

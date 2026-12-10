@@ -229,19 +229,24 @@ class UpdateScriptTests(unittest.TestCase):
         self.base = Path(self.temp.name)
         self.cache = self.base / 'data/user/0/dev.dmgaudio.fix/cache/update'
         self.cache.mkdir(parents=True)
-        self.tmp = self.base / 'local'
-        self.tmp.mkdir()
         self.bin = self.base / 'bin'
         self.bin.mkdir()
         self.log = self.base / 'calls'
         script = (PAYLOAD / 'update.sh').read_text()
-        script = script.replace('/data/local/tmp', str(self.tmp))
+        # The root-only staging folder, and the old shell-writable one it cleans up.
+        self.legacy = self.base / 'legacy'
+        self.legacy.mkdir()
+        # No app state folder: an update can come before the first Apply.
+        (self.base / 'adb').mkdir()
+        script = script.replace('/data/adb', str(self.base / 'adb'))
+        script = script.replace('/data/local/tmp', str(self.legacy))
+        self.tmp = self.base / 'adb/dmg_audio_fix_update'
         script = script.replace('/data/user/[0-9]*/', str(self.base) + '/data/user/[0-9]*/')
         script = script.replace('/data/data/', str(self.base) + '/data/data/')
         self.script = self.base / 'update.sh'
         self.script.write_text(script)
         for name, body in {
-            'pm': 'echo "pm $*" >> "$LOG"; cat "$PM_OUT"; exit "$PM_CODE"',
+            'pm': 'echo "pm $*" >> "$LOG"; cat > "$LOG.stdin"; cat "$PM_OUT"; exit "$PM_CODE"',
             'am': 'echo "am $*" >> "$LOG"',
             'chcon': 'exit 0',
             'setsid': '"$@"',
@@ -261,7 +266,7 @@ class UpdateScriptTests(unittest.TestCase):
         result = subprocess.run(['sh', str(self.script), *args], capture_output=True, text=True, env=env, timeout=30)
         # The detached part runs in the background; give it a moment to finish writing.
         for _ in range(50):
-            if not any(self.tmp.iterdir()):
+            if not self.tmp.exists() or not any(self.tmp.iterdir()):
                 break
             time.sleep(0.05)
         return result
@@ -282,9 +287,12 @@ class UpdateScriptTests(unittest.TestCase):
                 break
             time.sleep(0.05)
         calls = self.log.read_text()
-        self.assertIn(f'pm install -r {self.tmp}/dmgaudio-update.apk', calls)
+        # Streamed through stdin, with its size; pm never opens the root-only file.
+        self.assertIn('pm install -r -S 9', calls)
+        self.assertEqual((self.base / 'calls.stdin').read_bytes(), b'apk bytes')
+        self.assertEqual(self.tmp.stat().st_mode & 0o777, 0o700)
         self.assertIn('am start -n dev.dmgaudio.fix/.MainActivity', calls)
-        self.assertEqual(list(self.tmp.iterdir()), [])
+        self.assertFalse(self.tmp.exists() and list(self.tmp.iterdir()))
 
     def test_failed_install_is_reported_and_cleaned_up(self):
         path, sha = self.apk()
@@ -293,7 +301,7 @@ class UpdateScriptTests(unittest.TestCase):
         self.assertIn('install=failed', result.stdout)
         self.assertIn('error=Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]', result.stdout)
         self.assertNotIn('am start', self.log.read_text())
-        self.assertEqual(list(self.tmp.iterdir()), [])
+        self.assertFalse(self.tmp.exists() and list(self.tmp.iterdir()))
 
     def test_bad_files_and_checksums_are_refused_before_pm(self):
         path, sha = self.apk()
@@ -309,7 +317,22 @@ class UpdateScriptTests(unittest.TestCase):
                 self.assertEqual(result.returncode, code, result.stdout + result.stderr)
                 self.assertIn('error=', result.stdout)
         self.assertFalse(self.log.exists())
-        self.assertEqual(list(self.tmp.iterdir()), [])
+        self.assertFalse(self.tmp.exists() and list(self.tmp.iterdir()))
+
+    def test_update_before_the_first_apply_leaves_no_state_folder(self):
+        # prepare_state refuses a state folder without its owner file, so the update must never create it.
+        path, sha = self.apk()
+        self.assertEqual(self.run_script('install', str(path), sha).returncode, 0)
+        self.assertFalse((self.base / 'adb/dmg_audio_fix').exists())
+        self.assertTrue(self.tmp.is_dir())
+
+    def test_old_shell_writable_staging_is_removed(self):
+        (self.legacy / 'dmgaudio-update.apk').write_bytes(b'old')
+        (self.legacy / 'dmgaudio-update.result').write_text('ok')
+        path, sha = self.apk()
+        self.assertEqual(self.run_script('install', str(path), sha).returncode, 0)
+        self.assertEqual(list(self.legacy.iterdir()), [])
+        self.assertNotIn('/data/local/tmp', (PAYLOAD / 'update.sh').read_text().split('# Old builds staged here', 1)[0])
 
 
 if __name__ == '__main__':

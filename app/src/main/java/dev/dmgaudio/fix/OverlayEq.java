@@ -1,0 +1,508 @@
+package dev.dmgaudio.fix;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The Speaker EQ over a game, opened from the route tile: ten faders for one speaker path or for all, the
+ * on/off choice and the presets. Touch only: its window never takes the focus, so the game keeps
+ * the controller. It writes through the same backend commands, checks and journal as the
+ * Equalizer page, and stores its changes where that page reads them.
+ */
+final class OverlayEq {
+    interface Host { void close(); }
+
+    static final String LAST_PATH = "overlay_eq_path";
+    /** How solid the panel is, and how much the see-through cover behind it dims the game. One value each, so a setting can drive them later. */
+    static final float PANEL_OPACITY = 0.9f;
+    static final float COVER_DIM = 0.35f;
+    private static final int BANK_DP = 170;
+    private static final long BUSY_RETRY_MS = 700;
+    private static final int BUSY_LIMIT = 8;
+
+    private final Context context;
+    private final RootClient root;
+    private final Host host;
+    private final SharedPreferences preferences;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final EqSpec[] specs = {new EqSpec(), new EqSpec(), new EqSpec()};
+    /** Paths changed here and not yet written. A read of the backend keeps these as they are. */
+    private final boolean[] dirty = new boolean[3];
+    private final BandSlider[] faders = new BandSlider[EqSpec.BANDS];
+    private final TextView[] values = new TextView[EqSpec.BANDS];
+    /** All paths, then Primary, ULL and Media, as on the Equalizer page. */
+    private final Button[] pathChips = new Button[4];
+    private static final int ALL = -1;
+    private final java.util.List<Button> presetChips = new java.util.ArrayList<>();
+    private Button power;
+    private TextView state;
+    private TextView allWarning;
+    /** The path edited (0 Primary, 1 ULL, 2 Media), or ALL: one setting for every path. */
+    private int path;
+    private boolean enabled;
+    private boolean powerDirty;
+    private boolean usable;
+    private boolean loaded;
+    private boolean busy;
+    /** The same mark as beside Speaker EQ on the Equalizer page: it moves while the EQ is read or written. */
+    private final Ui.Mark mark = new Ui.Mark();
+
+    private void setBusy(boolean value) {
+        busy = value;
+        mark.setWorking(value);
+    }
+    private boolean pending;
+    private boolean tracking;
+    private boolean disposed;
+    private boolean closing;
+    private boolean syncing;
+    private int busyStreak;
+    /** The write count this panel has seen; -1 until its first read, so it always reads first. */
+    private long seenWrites = -1;
+    private final Runnable submit = this::write;
+
+    OverlayEq(Context context, RootClient root, Host host) {
+        this.context = context;
+        this.root = root;
+        this.host = host;
+        preferences = context.getSharedPreferences(EqPrefs.FILE, 0);
+    }
+
+    /** The panel, for a route on path (0 Primary, 1 ULL, 2 Media), or -1 for the choice used last. */
+    View build(int routePath) {
+        path = routePath >= 0 && routePath <= 2 ? routePath : Math.max(ALL, Math.min(2, preferences.getInt(LAST_PATH, 1)));
+        LinearLayout panel = Ui.column(context);
+        panel.setBackground(new Ui.PixelBox(context, Palette.alpha(Ui.SURFACE, Math.round(PANEL_OPACITY * 255)),
+                Ui.STROKE, 2, 3, false));
+        panel.setPadding(dp(12), dp(8), dp(12), dp(10));
+        panel.setClickable(true); // A touch on the panel never reaches the cover behind it.
+
+        LinearLayout header = Ui.row(context);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = Ui.title(context, "Speaker EQ", 17);
+        header.addView(title, new LinearLayout.LayoutParams(-2, -2));
+        ImageView markView = new ImageView(context);
+        markView.setImageDrawable(mark);
+        markView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(29), dp(23));
+        markParams.setMarginStart(dp(8));
+        header.addView(markView, markParams);
+        header.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1));
+        power = quiet(Ui.chip(context, "Off"));
+        power.setOnClickListener(view -> {
+            enabled = !enabled;
+            powerDirty = true;
+            showPower();
+            queue(0);
+        });
+        header.addView(power, new LinearLayout.LayoutParams(-2, -2));
+        TextView close = Ui.title(context, "×", 24);
+        close.setGravity(Gravity.CENTER);
+        close.setContentDescription("Close the EQ panel");
+        close.setOnClickListener(view -> host.close());
+        header.addView(close, new LinearLayout.LayoutParams(dp(44), dp(40)));
+        panel.addView(header, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout paths = Ui.row(context);
+        for (int index = 0; index < pathChips.length; index++) {
+            final int chosen = index;
+            pathChips[index] = quiet(Ui.chip(context, index == 0 ? "All paths" : SystemEqPanel.PATH_NAMES[index - 1]));
+            pathChips[index].setOnClickListener(view -> {
+                path = chosen - 1;
+                preferences.edit().putInt(LAST_PATH, path).apply();
+                show();
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+            if (index > 0) params.setMarginStart(dp(6));
+            paths.addView(pathChips[index], params);
+        }
+        // Save sits with the path it saves, in reach without scrolling. No keyboard over a game:
+        // the curve gets a "Custom N" name, renamed on the Equalizer page.
+        Button save = quiet(Ui.chip(context, "Save"));
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-2, -2);
+        saveParams.setMarginStart(dp(16));
+        paths.addView(save, saveParams);
+        presetChips.add(save);
+        Ui.add(panel, paths, 4);
+        // As on the Equalizer page: with separate curves, All paths replaces them.
+        allWarning = Ui.label(context, "The paths have separate curves. A change made here sets all three paths.", 12, Ui.ACCENT);
+        allWarning.setVisibility(View.GONE);
+        Ui.add(panel, allWarning, 4);
+
+        LinearLayout bank = Ui.row(context);
+        for (int index = 0; index < faders.length; index++) {
+            final int band = index;
+            LinearLayout column = Ui.column(context);
+            column.setGravity(Gravity.CENTER_HORIZONTAL);
+            values[index] = Ui.label(context, "0", 11, Ui.ACCENT);
+            values[index].setGravity(Gravity.CENTER);
+            column.addView(values[index], new LinearLayout.LayoutParams(-1, -2));
+            BandSlider fader = new BandSlider(context);
+            fader.setMax(24);
+            fader.setFocusable(false); // Touch only: the game keeps the controller.
+            fader.setFocusableInTouchMode(false);
+            faders[index] = fader;
+            column.addView(fader, new LinearLayout.LayoutParams(-1, 0, 1));
+            TextView name = Ui.label(context, SystemEqPanel.SHORT_BANDS[index], 11, Ui.MUTED);
+            name.setGravity(Gravity.CENTER);
+            column.addView(name, new LinearLayout.LayoutParams(-1, -2));
+            fader.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                    if (!fromUser || syncing) return;
+                    shown().gains[band] = progress - 12;
+                    edited();
+                    showValues();
+                    if (!tracking) queue(EqPrefs.DEFAULT_WRITE_DELAY_MS);
+                }
+                @Override public void onStartTrackingTouch(SeekBar view) {
+                    tracking = true;
+                    handler.removeCallbacks(submit);
+                }
+                @Override public void onStopTrackingTouch(SeekBar view) {
+                    tracking = false;
+                    // Written when the fader is let go, as on the Equalizer page.
+                    if (anyDirty()) queue(EqPrefs.DEFAULT_WRITE_DELAY_MS);
+                }
+            });
+            bank.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
+        }
+        Ui.add(panel, bank, 6);
+        bank.getLayoutParams().height = dp(BANK_DP);
+
+        HorizontalScrollView scroller = new HorizontalScrollView(context);
+        scroller.setHorizontalScrollBarEnabled(false);
+        LinearLayout presets = Ui.row(context);
+        // The user's own curves first, then the built-in ones.
+        Library library = SystemEqPanel.parsePresets(preferences.getString(SystemEqPanel.CUSTOM_PRESETS, ""));
+        for (int index = 0; index < library.size(); index++) addCustom(presets, library.name(index), library.value(index));
+        for (int index = 0; index < SystemEqPanel.PRESET_NAMES.length; index++) {
+            final int[] gains = SystemEqPanel.PRESETS[index];
+            addPreset(presets, -1, SystemEqPanel.PRESET_NAMES[index], () -> {
+                // The preamp choice of the path is kept, as on the Equalizer page.
+                System.arraycopy(gains, 0, shown().gains, 0, EqSpec.BANDS);
+                return true;
+            });
+        }
+        final LinearLayout presetRow = presets;
+        save.setOnClickListener(view -> {
+            if (!usable) return;
+            String said = SystemEqPanel.saveFromOverlay(preferences, shown());
+            state.setText(said);
+            if (said.startsWith("Saved as ")) {
+                Library now = SystemEqPanel.parsePresets(preferences.getString(SystemEqPanel.CUSTOM_PRESETS, ""));
+                int added = now.find(shown().encode());
+                if (added >= 0) addCustom(presetRow, now.name(added), now.value(added));
+            }
+        });
+        scroller.addView(presets);
+        Ui.add(panel, scroller, 6);
+
+        state = Ui.label(context, "Reading the Speaker EQ…", 13, Ui.MUTED);
+        state.setMaxLines(2);
+        state.setEllipsize(TextUtils.TruncateAt.END);
+        Ui.add(panel, state, 6);
+        show();
+        read();
+        return panel;
+    }
+
+    private interface Preset { boolean apply(); }
+
+    /** Custom chips shown so far: they come before the built-in ones, a new one after the last. */
+    private int customChips;
+
+    private void addCustom(LinearLayout row, String name, String value) {
+        addPreset(row, customChips++, name, () -> {
+            EqSpec saved = EqSpec.decode(value);
+            if (saved == null) return false;
+            shown().set(saved);
+            return true;
+        });
+    }
+
+    private void addPreset(LinearLayout row, int at, String name, Preset preset) {
+        Button chip = quiet(Ui.chip(context, name));
+        chip.setOnClickListener(view -> {
+            if (!usable || !preset.apply()) return;
+            edited();
+            show();
+            queue(0);
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.setMarginEnd(dp(6));
+        row.addView(chip, at, params);
+        presetChips.add(chip);
+    }
+
+    /** No click sounds over a game. */
+    private static Button quiet(Button button) {
+        Ui.sound(button, Sfx.NONE);
+        button.setFocusable(false);
+        return button;
+    }
+
+    /**
+     * The panel was closed. A change not yet written (the fader was let go a moment ago) is still
+     * sent; the panel lets go of its worker once that is done.
+     */
+    void close() {
+        if (closing || disposed) return;
+        closing = true;
+        tracking = false;
+        handler.removeCallbacks(submit);
+        if (usable && (pending || anyDirty() || powerDirty)) {
+            pending = true;
+            if (!busy) write(); // Otherwise the answer under way sends it.
+        } else if (!busy) {
+            dispose();
+        }
+    }
+
+    /** After an answer while closing: done once nothing is left to send. */
+    private boolean finishedClosing() {
+        if (!closing || pending && usable) return false;
+        dispose();
+        return true;
+    }
+
+    void dispose() {
+        disposed = true;
+        handler.removeCallbacksAndMessages(null);
+        worker.shutdown();
+    }
+
+    // ------------------------------------------------------------------ backend
+
+    /** Reads what the backend holds. Paths changed here and not yet written are kept. */
+    private void read() {
+        if (disposed || busy) return;
+        setBusy(true);
+        final long before = SystemEqPanel.WRITES.get();
+        worker.execute(() -> {
+            RootClient.Result result = root.inspectSystemEq();
+            handler.post(() -> {
+                setBusy(false);
+                if (disposed) return;
+                Map<String, String> data = MainActivity.parseStatus(result.output);
+                if (busyAnswer(result, data)) {
+                    retry(this::read);
+                    return;
+                }
+                busyStreak = 0;
+                if (!result.timedOut && result.exitCode == 0 && !"0".equals(data.get("success"))) seenWrites = before;
+                take(result, data, true);
+                if (finishedClosing()) return;
+                if (pending) queue(0);
+            });
+        });
+    }
+
+    private void queue(long delay) {
+        pending = true;
+        handler.removeCallbacks(submit);
+        if (!tracking) handler.postDelayed(submit, delay);
+    }
+
+    private void write() {
+        if (disposed || tracking) return;
+        if (busy) return; // The answer that is coming sends what is pending.
+        if (!usable) { pending = false; finishedClosing(); return; }
+        pending = false;
+        setBusy(true);
+        final boolean stale = seenWrites != SystemEqPanel.WRITES.get();
+        final EqSpec[] mine = {specs[0].copy(), specs[1].copy(), specs[2].copy()};
+        final boolean[] edited = dirty.clone();
+        final boolean wantedPower = enabled;
+        final boolean powerEdited = powerDirty;
+        state.setText("Writing…");
+        SystemEqPanel.OVERLAY_WRITING.incrementAndGet();
+        worker.execute(() -> {
+            EqSpec[] send = mine;
+            boolean on = wantedPower;
+            if (stale) {
+                // The Equalizer page wrote since this panel read: start from what the backend holds now.
+                RootClient.Result current = root.inspectSystemEq();
+                Map<String, String> data = MainActivity.parseStatus(current.output);
+                EqSpec[] stored = current.exitCode == 0 && !current.timedOut ? SystemEqPanel.backendSpecs(data) : null;
+                if (stored == null || blocked(data) != null || !"1".equals(data.get("eq_supported"))) {
+                    handler.post(() -> {
+                        SystemEqPanel.OVERLAY_WRITING.decrementAndGet();
+                        setBusy(false);
+                        if (disposed) return;
+                        if (busyAnswer(current, data)) { pending = true; retry(this::write); return; }
+                        take(current, data, true);
+                        finishedClosing();
+                    });
+                    return;
+                }
+                send = new EqSpec[3];
+                for (int index = 0; index < 3; index++) send[index] = edited[index] ? mine[index] : stored[index];
+                if (!powerEdited) on = "1".equals(data.get("eq_enabled"));
+            }
+            final EqSpec[] sent = send;
+            final boolean sentOn = on;
+            final long before = SystemEqPanel.WRITES.get();
+            boolean together = sent[0].sameSound(sent[1]) && sent[0].sameSound(sent[2]);
+            RootClient.Result result = together
+                    ? root.setSystemEqV2(sentOn, sent[0].mode(), sent[0].level(), sent[0].gains)
+                    : root.setSystemEqV3(sentOn, new String[]{sent[0].mode(), sent[1].mode(), sent[2].mode()},
+                            new int[]{sent[0].level(), sent[1].level(), sent[2].level()},
+                            new int[][]{sent[0].gains, sent[1].gains, sent[2].gains});
+            handler.post(() -> {
+                SystemEqPanel.OVERLAY_WRITING.decrementAndGet();
+                setBusy(false);
+                Map<String, String> data = MainActivity.parseStatus(result.output);
+                if (busyAnswer(result, data)) {
+                    // Nothing was changed: the lock was never taken. Send the same again shortly.
+                    if (!disposed) { pending = true; retry(this::write); }
+                    return;
+                }
+                busyStreak = 0;
+                // A write counts once it was attempted: a failed one may still have changed the DSP.
+                seenWrites = SystemEqPanel.countWrite(before);
+                boolean failed = result.timedOut || result.exitCode != 0 || "0".equals(data.get("success"));
+                if (!failed) {
+                    SystemEqPanel.storeSpecs(preferences, sent);
+                    if (powerEdited) preferences.edit().putBoolean(EqPrefs.ON_INTENT, sentOn).apply();
+                    for (int index = 0; index < 3; index++) {
+                        if (!edited[index] || mine[index].equals(specs[index])) dirty[index] = false;
+                        if (!dirty[index]) specs[index].set(sent[index]);
+                    }
+                    if (powerEdited && wantedPower == enabled) powerDirty = false;
+                } else {
+                    seenWrites = -1; // Read again before the next try.
+                }
+                SystemEqPanel.overlayWrote();
+                if (disposed) return;
+                take(result, data, false);
+                if (failed && closing) pending = false; // A failed write is not repeated by itself.
+                if (pending || anyDirty() && !failed && !tracking) queue(0);
+                finishedClosing();
+            });
+        });
+    }
+
+    /** The setting the faders show: the chosen path, or the first one while all are edited together. */
+    private EqSpec shown() { return specs[path == ALL ? 0 : path]; }
+
+    /**
+     * The shown setting was changed. With All paths, every path takes it whole, preamp choice
+     * included, as the Equalizer page does, so one setting is left everywhere.
+     */
+    private void edited() {
+        if (path == ALL) {
+            for (int index = 1; index < specs.length; index++) specs[index].set(specs[0]);
+            dirty[0] = dirty[1] = dirty[2] = true;
+        } else {
+            dirty[path] = true;
+        }
+    }
+
+    private boolean anyDirty() { return dirty[0] || dirty[1] || dirty[2]; }
+
+    private static boolean busyAnswer(RootClient.Result result, Map<String, String> data) {
+        return !result.timedOut && "0".equals(data.get("success")) && "1".equals(data.get("operation_busy"));
+    }
+
+    private void retry(Runnable again) {
+        if (++busyStreak > BUSY_LIMIT) {
+            busyStreak = 0;
+            pending = false;
+            state.setText("Another audio operation kept running. Your change is kept; move a fader to try again.");
+            finishedClosing();
+            return;
+        }
+        state.setText("Another audio operation is running; trying again…");
+        handler.postDelayed(again, BUSY_RETRY_MS);
+    }
+
+    /** Why this panel must leave the EQ to the Equalizer page, or null. */
+    static String blocked(Map<String, String> data) {
+        if ("1".equals(data.get("eq_restore_required"))) {
+            return "Some EQ settings still need restoring. Open the Equalizer page in the app.";
+        }
+        if (SystemEqPanel.positive(data.get("eq_pilot_active"))) {
+            return "An earlier bass test is active. Open the Equalizer page in the app.";
+        }
+        if ("legacy5".equals(data.get("eq_layout")) && "1".equals(data.get("eq_enabled"))) {
+            return "Earlier five-band settings are active. Open the Equalizer page in the app once.";
+        }
+        return null;
+    }
+
+    /** Shows one backend answer. */
+    private void take(RootClient.Result result, Map<String, String> data, boolean inspect) {
+        boolean failed = result.timedOut || result.exitCode != 0 || "0".equals(data.get("success"));
+        boolean supported = "1".equals(data.get("eq_supported"));
+        String why = blocked(data);
+        EqSpec[] stored = SystemEqPanel.backendSpecs(data);
+        if (!failed && stored != null) {
+            for (int index = 0; index < 3; index++) if (!dirty[index]) specs[index].set(stored[index]);
+        }
+        if (!failed && data.containsKey("eq_enabled") && !powerDirty) enabled = "1".equals(data.get("eq_enabled"));
+        if (inspect && !failed) loaded = stored != null;
+        usable = loaded && supported && why == null && !(inspect && failed);
+        String text;
+        if (result.timedOut) text = "The EQ did not answer in time. Close and open the panel to read it again.";
+        else if (failed) text = SystemEqPanel.friendlyError(data.get("error"));
+        else if (!supported) text = data.getOrDefault("error", "Speaker EQ is not available on this device.");
+        else if (why != null) text = why;
+        else if (!loaded) text = "The EQ settings could not be read. Open the Equalizer page in the app.";
+        else if (!enabled) text = "Off · original speaker filters";
+        else if ("waiting".equals(data.getOrDefault("eq_status", ""))) text = "On · waiting for supported speaker playback";
+        else text = "On · " + (path == ALL ? "all paths" : SystemEqPanel.PATH_NAMES[path] + " curve") + " shown";
+        state.setText(text);
+        state.setTextColor(failed || why != null ? Ui.ACCENT : Ui.MUTED);
+        show();
+    }
+
+    // ------------------------------------------------------------------- view
+
+    private void show() {
+        if (power == null) return;
+        syncing = true;
+        for (int band = 0; band < faders.length; band++) {
+            faders[band].setProgress(shown().gains[band] + 12);
+            faders[band].setEnabled(usable);
+        }
+        syncing = false;
+        for (int index = 0; index < pathChips.length; index++) pathChips[index].setSelected(index - 1 == path);
+        for (Button chip : presetChips) chip.setEnabled(usable);
+        boolean linked = specs[0].sameSound(specs[1]) && specs[0].sameSound(specs[2]);
+        allWarning.setVisibility(path == ALL && !linked ? View.VISIBLE : View.GONE);
+        showPower();
+        showValues();
+    }
+
+    private void showPower() {
+        power.setText(enabled ? "On" : "Off");
+        power.setSelected(enabled);
+        power.setEnabled(usable);
+    }
+
+    private void showValues() {
+        for (int band = 0; band < values.length; band++) {
+            int half = shown().gains[band];
+            values[band].setText(half == 0 ? "0" : (half > 0 ? "+" : "−") + (Math.abs(half) / 2)
+                    + (Math.abs(half) % 2 == 1 ? ".5" : ""));
+        }
+    }
+
+    private int dp(int value) { return Math.round(value * context.getResources().getDisplayMetrics().density); }
+}

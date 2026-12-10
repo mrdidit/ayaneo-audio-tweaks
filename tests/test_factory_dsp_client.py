@@ -239,7 +239,7 @@ class FactoryDspClientTests(unittest.TestCase):
 
     def test_exact_volume_overview_tiles(self):
         key = 'exact_volume_music_state'
-        for state, text in (('original', 'Original'), ('configured', 'On in loaded file'),
+        for state, text in (('original', 'Original'), ('configured', 'On · set successfully'),
                             ('pending', 'Waiting for restart'), ('unsupported', 'Not available here'),
                             ('unknown', 'Not verified')):
             self.assertEqual(self.invoke('exacttile', key, 'exact_volume_supported=1', f'{key}={state}'), text)
@@ -278,29 +278,30 @@ class FactoryDspClientTests(unittest.TestCase):
         self.assertNotIn('EVO only', self.invoke('mediatext', 'evo'))
 
     def test_status_distinguishes_saved_choice_loaded_file_and_restart(self):
-        # Without a readback of the DSP nothing is called active.
+        # Without a readback of the DSP nothing is called read; the saved choice shows when it is not loaded.
         for changed in ['bypass', '0 dB']:
-            for enabled in ['0', '1']:
-                prefix = 'Saved: ' + (changed if enabled == '1' else 'factory')
-                for state, suffix, level in [('original', 'Not active · factory file', '0'),
-                                             ('configured', 'Loaded, not verified live', '1'),
-                                             ('pending', 'Restart required', '2'),
-                                             ('unknown', 'Loaded file: unknown', '0')]:
-                    self.assertEqual(self.invoke('description', state, enabled, changed),
-                                     prefix + ' · ' + suffix + '|' + level)
+            cap = changed[0].upper() + changed[1:]
+            cases = [('original', '0', 'Factory|0'), ('original', '1', f'Factory · {changed} saved, not loaded|0'),
+                     ('configured', '1', f'{cap} · set successfully|1'),
+                     ('configured', '0', f'{cap} · set successfully · factory saved, not loaded|1'),
+                     ('pending', '1', f'{cap} · Restart required|2'), ('pending', '0', 'Factory · Restart required|2'),
+                     ('unknown', '1', 'Not verified|0'), ('unknown', '0', 'Not verified|0')]
+            for state, enabled, expected in cases:
+                with self.subTest(changed=changed, state=state, enabled=enabled):
+                    self.assertEqual(self.invoke('description', state, enabled, changed), expected)
 
     def test_active_needs_a_readback_that_agrees_with_the_loaded_file(self):
         cases = [
-            ('configured', 'ACTIVE', '', 'Saved: bypass · Active, read from DSP|1'),
-            ('configured', 'ACTIVE', 'partial', 'Saved: bypass · Active, part read from DSP|1'),
-            ('original', 'FACTORY', '', 'Saved: bypass · Not active, read from DSP|0'),
-            ('original', 'FACTORY', 'partial', 'Saved: bypass · Not active, part read from DSP|0'),
-            # A readback that contradicts the loaded file is never shown as active and asks for attention.
-            ('configured', 'FACTORY', '', 'Saved: bypass · Loaded file and DSP differ|2'),
-            ('original', 'ACTIVE', '', 'Saved: bypass · Loaded file and DSP differ|2'),
+            ('configured', 'ACTIVE', '', 'Bypass · read from DSP|1'),
+            ('configured', 'ACTIVE', 'partial', 'Bypass · part read from DSP|1'),
+            ('original', 'FACTORY', '', 'Factory · read from DSP · bypass saved, not loaded|0'),
+            ('original', 'FACTORY', 'partial', 'Factory · part read from DSP · bypass saved, not loaded|0'),
+            # A readback that contradicts the loaded file is never shown as read and asks for attention.
+            ('configured', 'FACTORY', '', 'Bypass · set, but the DSP disagrees|2'),
+            ('original', 'ACTIVE', '', 'Factory · set, but the DSP disagrees|2'),
             # A restart pending or an unknown file outranks any earlier readback.
-            ('pending', 'ACTIVE', '', 'Saved: bypass · Restart required|2'),
-            ('unknown', 'ACTIVE', '', 'Saved: bypass · Loaded file: unknown|0'),
+            ('pending', 'ACTIVE', '', 'Bypass · Restart required|2'),
+            ('unknown', 'ACTIVE', '', 'Not verified|0'),
         ]
         for state, reading, partial, expected in cases:
             with self.subTest(state=state, reading=reading, partial=partial):
@@ -360,9 +361,11 @@ class FactoryDspClientTests(unittest.TestCase):
 
     def test_readonly_and_recovery_operations_extract_no_calibration_assets(self):
         minimal = ['dmgaudio.sh', 'factory_dsp_profiles.sh', 'config/audio_policy_volumes.original.xml']
-        for action in ['inspect', 'restore', 'reboot']:
-            self.assertEqual(self.invoke('assets', 'dmgaudio.sh', action).splitlines(), minimal)
-        self.assertEqual(self.invoke('assets', 'dmgaudio.sh', 'verify').splitlines(), minimal + ['probe.dex'])
+        # The two start-up scripts let the report say whether the applied module is from an older build.
+        scripts = ['module/post-fs-data.sh', 'module/service.sh']
+        for action in ['inspect', 'restore', 'reboot', 'remove-all']:
+            self.assertEqual(self.invoke('assets', 'dmgaudio.sh', action).splitlines(), minimal + scripts)
+        self.assertEqual(self.invoke('assets', 'dmgaudio.sh', 'verify').splitlines(), minimal + ['probe.dex'] + scripts)
 
     def test_live_eq_extraction_keeps_manifest_and_new_profile_dependency(self):
         for action in ['inspect', 'set-v2 1 auto 0 0 0 0 0 0 0 0 0 0 0', 'stop', 'boot-restore']:

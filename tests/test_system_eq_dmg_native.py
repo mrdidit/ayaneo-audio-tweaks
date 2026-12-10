@@ -38,7 +38,7 @@ static FILE *test_popen(const char *command,const char *mode){
 
 DMG_MAIN = r'''
 int main(void){
- CHECK(EQ_DMG_PROFILE_BASE==6 && EQ_SMINI_PROFILE_BASE==10 && EQ_PROFILE_COUNT==14);
+ CHECK(EQ_DMG_PROFILE_BASE==6 && EQ_SMINI_PROFILE_BASE==10 && EQ_FITELITE_PROFILE_BASE==14 && EQ_PROFILE_COUNT==18);
  CHECK(sizeof(struct eq_journal)==118288 && sizeof(struct eq_journal_v1)==114704);
  test_hashes[0]="211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb";
  test_hashes[1]="e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374";

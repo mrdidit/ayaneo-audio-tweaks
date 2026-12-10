@@ -13,11 +13,16 @@ public final class RouteOverlayStatus {
     public final State state;
     public final String title;
     public final String detail;
+    /** The Speaker EQ path (0 Primary, 1 ULL, 2 Media) when every supported route is on one; else -1. */
+    public final int eqPath;
 
-    private RouteOverlayStatus(State state, String title, String detail) {
+    private RouteOverlayStatus(State state, String title, String detail) { this(state, title, detail, -1); }
+
+    private RouteOverlayStatus(State state, String title, String detail, int eqPath) {
         this.state = state;
         this.title = title;
         this.detail = detail;
+        this.eqPath = eqPath;
     }
 
     public static RouteOverlayStatus checking() {
@@ -142,10 +147,22 @@ public final class RouteOverlayStatus {
                 summary = "Some routes unsupported";
             } else return unavailable();
             return new RouteOverlayStatus(state, join(paths, " + ") + " · " + summary,
-                    join(details, "\n"));
+                    join(details, "\n"), state == State.SUPPORTED ? eqPath(paths) : -1);
         } catch (IllegalArgumentException malformed) {
             return unavailable();
         }
+    }
+
+    /** One path index for the route families, or -1 when they are on more than one Speaker EQ path. */
+    static int eqPath(Set<String> families) {
+        int found = -1;
+        for (String family : families) {
+            int path = "Primary".equals(family) ? 0 : "ULL1".equals(family) || "ULL2".equals(family) ? 1
+                    : "Media".equals(family) ? 2 : -1;
+            if (path < 0 || (found >= 0 && found != path)) return -1;
+            found = path;
+        }
+        return found;
     }
 
     private static boolean relevant(String key) {

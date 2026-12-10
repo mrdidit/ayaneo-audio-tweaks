@@ -6,6 +6,7 @@ collector has no environment switch for exporting arbitrary/private paths.
 import hashlib
 import json
 import os
+import shutil
 import re
 from pathlib import Path
 import shlex
@@ -104,7 +105,7 @@ if name in ('cp', 'chmod'):
     if target != dest and dest not in target.parents: fail()
     os.execv('/usr/bin/' + name, [name, *args])
 if name == 'getprop':
-    props = {'ro.product.model': 'Pocket DMG', 'ro.product.device.type': 'AR02',
+    props = {'ro.product.model': os.environ.get('MOCK_MODEL', 'Pocket DMG'), 'ro.product.device.type': 'AR02',
              'ro.build.display.id': '01.00_20260303_private_user',
              'ro.build.fingerprint': 'AYANEO/AR02/0303:user/release-keys'}
     if not args or 'serial' in args[0]: fail()
@@ -222,6 +223,24 @@ fail()
         self.assertIn('  version=0.5.2', report)
         self.assertIn(hashlib.sha256(b'own overlay').hexdigest() + ' system/vendor/etc/audio_policy_volumes.xml', report)
         self.assertNotIn('Private Person', report)
+
+    def test_fit_elite_files_are_collected_on_that_model_only(self):
+        sun = {'etc/audio/audio_module_config_primary.xml': 'audio_module_config_primary.xml',
+               'etc/audio/sku_sun/mixer_paths_sun_qrd_sku2.xml': 'mixer_paths_sun_qrd_sku2.xml',
+               'etc/audio/sku_sun/resourcemanager_sun_qrd_sku2.xml': 'resourcemanager_sun_qrd_sku2.xml',
+               'etc/acdbdata/sun_qrd_sku2/QRD_sun_sku2_acdb_cal.acdb': 'QRD_sun_sku2_acdb_cal.acdb'}
+        self.assert_success()
+        report = (self.dest / 'report.txt').read_text()
+        self.assertNotIn('sun_qrd_sku2', report)
+        self.assertNotIn('audio_module_config_primary', report)
+        for relative, name in sun.items():
+            self.write(self.root / 'vendor' / relative, 'fit ' + name)
+        for entry in list(self.dest.iterdir()):
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+        self.env['MOCK_MODEL'] = 'Pocket FIT Elite'
+        self.assert_success()
+        for relative, name in sun.items():
+            self.assertEqual((self.dest / 'vendor' / name).read_text(), 'fit ' + name)
 
     def test_missing_eq_library_is_partial(self):
         (self.root / 'vendor/lib64' / EQ_LIBRARIES[1]).unlink()

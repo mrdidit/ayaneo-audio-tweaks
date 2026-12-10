@@ -133,6 +133,8 @@ public final class MainActivity extends Activity implements Help.Shower {
     private Switch volumeSwitch;
     private Switch gateSwitch;
     private Switch precisionSwitch;
+    /** The Output card: hidden on a device whose backend offers neither of its options. */
+    private LinearLayout outputCard;
     private Switch eqPeriodicSwitch;
     private Switch expanderLlSwitch;
     private Switch expanderUllSwitch;
@@ -155,9 +157,14 @@ public final class MainActivity extends Activity implements Help.Shower {
     private VolumeCurveView curvePreview;
     private Button editCurveButton;
     private Button inspectButton;
+    private static final String HELP_REFRESH = "Reads the device again: firmware, root, the Magisk module and the state of "
+            + "every tweak. It changes nothing.";
+    private static final String HELP_APPLY_RESTART = "The app was updated, but your tweaks still run with the previous "
+            + "version. This applies your saved choices again with the new version, then offers the restart.";
     private Button verifyButton;
     private Button applyButton;
     private Button restoreButton;
+    private Button removeAllButton;
     private Button rebootButton;
     private Ui.Mark railMark;
     private Ui.Mark editorMark;
@@ -175,6 +182,7 @@ public final class MainActivity extends Activity implements Help.Shower {
     private LinearLayout facts;
     private final View[] tileDots = new View[TILE_NAMES.length];
     private final TextView[] tileValues = new TextView[TILE_NAMES.length];
+    private final TextView[] tileLabels = new TextView[TILE_NAMES.length];
     private final View[] tileViews = new View[TILE_NAMES.length];
     private final View[] pages = new View[PAGE_NAMES.length];
     private final ScrollView[] scrolls = new ScrollView[PAGE_NAMES.length];
@@ -262,7 +270,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         status.putAll(saved);
         headline.setText(state.getString("headline", ""));
         headline.setTextColor(state.getBoolean("headlineAttention", false) ? Ui.ACCENT : Ui.TEXT);
-        explanation.setText(state.getString("explanation", ""));
+        setExplanation(state.getString("explanation", ""));
         deviceLine.setText(state.getString("deviceLine", ""));
         statusLevel = state.getInt("statusLevel", LEVEL_NEUTRAL);
         verifySummary = state.getString("verifySummary", "");
@@ -444,6 +452,11 @@ public final class MainActivity extends Activity implements Help.Shower {
         for (int index = 0; index < pages.length; index++) {
             pages[index].setVisibility(index == target ? View.VISIBLE : View.GONE);
             navigation[index].setSelected(index == target);
+        }
+        if (target != PAGE_EQUALIZER && systemEqPanel != null
+                && (systemEqPanel.samplePlaying() || sampleWaiting || sampleRestart)) {
+            // The sample belongs to the Equalizer page: it stops when another page is opened.
+            stopSample("");
         }
         if (target == PAGE_DIAGNOSTICS) renderFacts();
         if (target == PAGE_EQUALIZER && systemEqPanel != null) systemEqPanel.updateBootResult();
@@ -630,10 +643,10 @@ public final class MainActivity extends Activity implements Help.Shower {
         explanation = Ui.label(this, "Allow root access in Magisk when prompted.", 14, Ui.MUTED);
         Ui.add(stateCard, explanation, 8);
         inspectButton = Ui.button(this, "Refresh", Ui.BUTTON_TONAL);
-        inspectButton.setOnClickListener(v -> perform("inspect"));
+        // After an app update the same button applies again, which then offers the restart.
+        inspectButton.setOnClickListener(v -> perform(moduleOutdated(status) && !savedNotLoaded(status) ? "apply" : "inspect"));
         Ui.add(stateCard, inspectButton, 14);
-        Help.set(inspectButton, "Refresh", "Reads the device again: firmware, root, the Magisk module and the state of "
-                + "every tweak. It changes nothing.");
+        Help.set(inspectButton, "Refresh", HELP_REFRESH);
 
         pendingCard = Ui.card(this);
         pendingCard.setBackground(Ui.box(this, Palette.mix(Ui.BACKGROUND, Ui.ACCENT, 0.14f),
@@ -776,7 +789,8 @@ public final class MainActivity extends Activity implements Help.Shower {
         tileDots[index] = Ui.dot(this, Ui.IDLE);
         tile.addView(tileDots[index], new LinearLayout.LayoutParams(dp(9), dp(9)));
         LinearLayout text = Ui.column(this);
-        text.addView(Ui.label(this, TILE_NAMES[index], 12, Ui.MUTED));
+        tileLabels[index] = Ui.label(this, TILE_NAMES[index], 12, Ui.MUTED);
+        text.addView(tileLabels[index]);
         tileValues[index] = Ui.label(this, "Not checked", 14, Ui.TEXT);
         text.addView(tileValues[index]);
         LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, -2, 1);
@@ -906,8 +920,8 @@ public final class MainActivity extends Activity implements Help.Shower {
         buttons.addView(hideOverlayButton, hideParams);
         Ui.add(overlay, buttons, 12);
         Help.set(showOverlayButton, "Show overlay", "Puts a small tile over games and players that names the speaker "
-                + "path in use and says whether Speaker EQ can reach it. Android asks once for permission to draw "
-                + "over other apps. Drag the tile to move it; its corner button closes it.");
+                + "path in use and says whether Speaker EQ can reach it. The app allows itself to draw over other "
+                + "apps and to show the tile's notification through root; if that fails, Android asks as usual. Drag the tile to move it; its corner button closes it.");
         Help.set(hideOverlayButton, "Hide overlay", "Removes the floating tile and stops its checks.");
         return scrolling(body, PAGE_EQUALIZER);
     }
@@ -1037,6 +1051,7 @@ public final class MainActivity extends Activity implements Help.Shower {
                 + "belong to one audio path.");
 
         LinearLayout output = Ui.card(this);
+        outputCard = output;
         Ui.add(body, output, 12);
         output.addView(Ui.caption(this, "Output"));
         precisionSwitch = option(output, "24-bit output",
@@ -1087,6 +1102,16 @@ public final class MainActivity extends Activity implements Help.Shower {
         Help.set(restoreButton, "Restore original settings", "Switches the app's Magisk module off, puts back the "
                 + "Ayaneo Equalizer values saved before the first change and turns Speaker EQ off. After a restart "
                 + "the audio is as the firmware shipped it.");
+        removeAllButton = Ui.button(this, "Remove everything", Ui.BUTTON_DANGER);
+        removeAllButton.setOnClickListener(v -> confirmRemoveAll());
+        Ui.add(recovery, removeAllButton, 10);
+        Help.set(removeAllButton, "Remove everything", "Restore keeps the app's own files so you "
+                + "can apply again later: your saved choices, the backup of the original values, the Speaker EQ "
+                + "helper with its journal, and the switched-off Magisk module. Uninstalling the app does not remove "
+                + "them either: they are in root folders Android does not link to the app, so a new install finds "
+                + "your curve and EQ again. This button restores first, then removes all of them and offers to "
+                + "uninstall the app; if you keep it, it clears its own data (presets, volume curves, choices). Only "
+                + "this app's folders are touched. Restart Android afterwards.");
 
         // The Apply action stays in reach however far the options are scrolled.
         LinearLayout holder = Ui.column(this);
@@ -1138,10 +1163,7 @@ public final class MainActivity extends Activity implements Help.Shower {
                 + "path it uses (Primary, ULL or Media), the stream's format and whether Speaker EQ can reach it. "
                 + "Use it to learn which path a game uses. It reads only, and waits a few seconds for the app's "
                 + "own sounds to end so it does not find those.");
-        Help.set(verifyButton, "Verify tweaks", "Plays the app's sample, muted, on the Primary, ULL and Media speaker "
-                + "paths in turn, and checks during each that the tweaks from the Tweaks page are really in effect: "
-                + "the expanders, the ULL bass and Media volume changes, 24-bit output, the idle detector and the "
-                + "volume curve. It reads only. The results also appear on the Overview page.");
+        Help.set(verifyButton, "Verify tweaks", verifyHelp(""));
         Ui.addDivider(route, 12);
         route.addView(Ui.caption(this, "Route"));
         routeTitle = Ui.title(this, "Not checked", 17);
@@ -1381,6 +1403,15 @@ public final class MainActivity extends Activity implements Help.Shower {
         return "ull".equals(factory) || "primary".equals(factory) ? factory : null;
     }
 
+    static String gamePathSummary(String factory, String device) {
+        if ("fitelite".equals(device)) {
+            return "ull".equals(factory)
+                    ? "Native Android games, GameNative, RetroArch · This firmware: Ultra low latency."
+                    : "Native Android games, GameNative, RetroArch · This firmware: Low latency (Primary).";
+        }
+        return gamePathSummary(factory);
+    }
+
     static String gamePathSummary(String factory) {
         return "ull".equals(factory)
                 ? "GameNative and other MMAP games · This firmware: Ultra low latency."
@@ -1471,7 +1502,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         }
         tileValues[index].setText(text);
         Ui.tintDot(tileDots[index], level == LEVEL_ATTENTION ? Ui.WARNING : level == LEVEL_ACTIVE ? Ui.ACCENT : Ui.IDLE);
-        tileViews[index].setContentDescription(TILE_NAMES[index] + ": " + text);
+        tileViews[index].setContentDescription(tileLabels[index].getText() + ": " + text);
     }
 
     private void renderTiles() {
@@ -1481,7 +1512,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         tileGrid.setVisibility(known ? View.VISIBLE : View.GONE);
         if (systemEqPanel != null) {
             int eqLevel = systemEqPanel.stateLevel();
-            setTile(TILE_SPEAKER_EQ, systemEqPanel.stateText(), eqLevel == SystemEqPanel.LEVEL_ATTENTION
+            setTile(TILE_SPEAKER_EQ, systemEqPanel.tileText(), eqLevel == SystemEqPanel.LEVEL_ATTENTION
                     ? LEVEL_ATTENTION : eqLevel == SystemEqPanel.LEVEL_ON ? LEVEL_ACTIVE : LEVEL_NEUTRAL);
         }
         if (!known) return;
@@ -1562,9 +1593,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         fact("Live DSP read", liveDsp.summary(), Ui.TEXT);
         fact("Exact volume", exactVolumeFact(status), Ui.TEXT);
         if (gamePathFactory(status) != null) {
-            fact("Game audio path", ("ull".equals(status.get("game_path_mounted")) ? "Ultra low latency"
-                    : "primary".equals(status.get("game_path_mounted")) ? "Low latency (Primary)" : "Unknown")
-                    + " · " + readable(value("game_path_state", "unknown")), Ui.TEXT);
+            fact("Game audio path", gamePathFact(status), Ui.TEXT);
         }
         if (systemEqPanel != null) {
             fact("Speaker EQ", systemEqPanel.stateText(),
@@ -1616,6 +1645,8 @@ public final class MainActivity extends Activity implements Help.Shower {
         final int[] paths = {TunePlayer.PRIMARY, TunePlayer.ULL, TunePlayer.MEDIA};
         StringBuilder found = new StringBuilder();
         RootClient.Result tweaks = null;
+        // The ULL check plays the real tune muted: make it now, so that no step waits for it.
+        TunePlayer.prepare();
         for (int step = 0; step < paths.length; step++) {
             final int path = paths[step];
             final String name = SAMPLE_PATHS[path];
@@ -1641,7 +1672,7 @@ public final class MainActivity extends Activity implements Help.Shower {
                     eq = root.inspectSystemEq();
                 }
                 if (path == TunePlayer.PRIMARY) tweaks = root.run("verify");
-                line = LiveDsp.guidedLine(path, eq.timedOut, eq.output);
+                line = LiveDsp.guidedLine(path, eq.timedOut, eq.output, status.get("device_profile"));
                 final RootClient.Result read = eq;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
@@ -1743,12 +1774,42 @@ public final class MainActivity extends Activity implements Help.Shower {
             return "The check did not complete. " + parsed.getOrDefault("error", "Show the log for the details.");
         }
         String gate = value("gate_state", "unknown");
-        return "24-bit output: " + precisionDescription(value("precision_state", "unknown"))
-                + "\nIdle detector: " + gateDescription(gate)
-                + "\nVolume curve: " + volumeDescription(value("volume_state", "unknown"))
+        return verifyTweakLines(status, systemEqPanel == null ? null : systemEqPanel.stateText(), liveDsp.summary())
                 + (guidedPaths.isEmpty() ? "" : "\n" + guidedPaths)
                 + "\nChecked at " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date()) + "."
                 + ("idle".equals(gate) ? "\nNo speaker playback was found. Unplug headphones and verify again." : "");
+    }
+
+    /**
+     * The tweak lines of the Verify tweaks result. Options a device does not have (24-bit output and
+     * the idle detector on the FIT Elite) are left out rather than listed as not applicable.
+     */
+    static String verifyTweakLines(Map<String, String> status, String speakerEq, String live) {
+        StringBuilder lines = new StringBuilder();
+        if (speakerEq != null) lines.append("Speaker EQ: ").append(speakerEq).append('\n');
+        if (precisionSupported(status)) {
+            lines.append("24-bit output: ").append(precisionDescription(valueOf(status, "precision_state"))).append('\n');
+        }
+        if (gateSupported(status)) {
+            lines.append("Idle detector: ").append(gateDescription(valueOf(status, "gate_state"))).append('\n');
+        }
+        lines.append("Volume curve: ").append(volumeDescription(valueOf(status, "volume_state"))).append('\n');
+        lines.append("Exact volume: ").append(exactVolumeFact(status)).append('\n');
+        if (gamePathFactory(status) != null) lines.append("Game audio path: ").append(gamePathFact(status)).append('\n');
+        // The live DSP read, one tweak per line.
+        lines.append(String.join("\n", live.split(" · ")));
+        return lines.toString();
+    }
+
+    private static String valueOf(Map<String, String> status, String key) {
+        String value = status.get(key);
+        return value == null || value.isEmpty() ? "unknown" : value;
+    }
+
+    static String gamePathFact(Map<String, String> status) {
+        return ("ull".equals(status.get("game_path_mounted")) ? "Ultra low latency"
+                : "primary".equals(status.get("game_path_mounted")) ? "Low latency (Primary)" : "Unknown")
+                + " · " + readable(valueOf(status, "game_path_state"));
     }
 
     private void copyReport() {
@@ -1770,12 +1831,14 @@ public final class MainActivity extends Activity implements Help.Shower {
         return recommendedVolumeCurve(status.get("device_profile"));
     }
 
-    /** The S mini's is the curve its firmware already ships; the app does not replace it. */
+    /** The S mini's and FIT Elite's are the curves their firmware already ships; the app does not replace them. */
     static String recommendedVolumeCurve(String device) {
         return "evo".equals(device)
                 ? "-56,-52,-48,-44,-40,-36,-32,-28,-24,-20,-16,-12,-8,-4,0"
                 : "smini".equals(device)
                 ? "-44,-40,-34,-28,-24,-20,-16,-12,-8,-6,-4.8,-3.6,-1.8,-0.8,0"
+                : "fitelite".equals(device)
+                ? "-46,-32,-25.14,-20,-15.92,-12.29,-9.83,-7.93,-6.01,-4.53,-3.47,-2.34,-1.2,-0.5,0"
                 : "-53.26,-46.63,-40,-36.55,-32.53,-28.5,-25.05,-21.03,-17,-14.45,-11.48,-8.5,-5.95,-2.98,0";
     }
 
@@ -2139,6 +2202,21 @@ public final class MainActivity extends Activity implements Help.Shower {
         present(dialog, 440);
     }
 
+    /** A result to read at leisure: centred, in the theme's text colour, closed with OK. */
+    private void showResult(String title, String text) {
+        LinearLayout body = dialogBody(title, null);
+        Ui.add(body, Ui.label(this, text, 15, Ui.TEXT), 10);
+        Button ok = Ui.sound(Ui.button(this, "OK", Ui.BUTTON_PRIMARY), Sfx.BACK);
+        LinearLayout actions = Ui.row(this);
+        actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        actions.addView(ok, new LinearLayout.LayoutParams(-2, -2));
+        Ui.add(body, actions, 14);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        ok.setOnClickListener(v -> dialog.dismiss());
+        present(dialog, 440);
+        ok.post(ok::requestFocus);
+    }
+
     /** Asked before the app is left with B or Back from the menu. */
     private void confirmExit() {
         if (exitDialog != null && exitDialog.isShowing()) return;
@@ -2392,6 +2470,71 @@ public final class MainActivity extends Activity implements Help.Shower {
         present(dialog, 420);
     }
 
+    /** Asked before Remove everything: what goes, what stays, and that a restart follows. */
+    private void confirmRemoveAll() {
+        if (busy) return;
+        LinearLayout body = dialogBody("Remove everything?",
+                "First the original settings are restored, as with Restore. Then the app removes everything it "
+                + "placed on this device: its Magisk module, your saved choices, the backups, the Speaker EQ helper "
+                + "and its journal. Last it offers to uninstall the app; if you keep it, it clears its own data, including your presets and volume curves, and closes.");
+        Ui.add(body, Ui.label(this, "Export your presets first if you want to keep them. This cannot be undone. "
+                + "Restart Android afterwards.", 13, Ui.ACCENT), 8);
+        Button remove = Ui.button(this, "Remove everything", Ui.BUTTON_DANGER);
+        Button cancel = Ui.cancel(this, "Cancel");
+        Ui.add(body, dialogActions(remove, cancel), 16);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        remove.setOnClickListener(v -> {
+            dialog.dismiss();
+            stopSample("Stopped to remove everything.");
+            stopService(new Intent(this, RouteOverlayService.class));
+            perform("remove-all");
+        });
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        present(dialog, 460);
+        cancel.post(cancel::requestFocus);
+    }
+
+    /** The root side is gone; the app's own data goes last, which also closes the app. */
+    private void finishRemoveAll() {
+        LinearLayout body = dialogBody("Everything removed",
+                "The module is switched off and Magisk deletes it at the next start. Settings, backups and the "
+                + "Speaker EQ helper are gone. Uninstall the app now, or keep it: then it clears its own data "
+                + "and closes. Restart Android afterwards to unload the audio files.");
+        Button uninstall = Ui.button(this, "Uninstall app", Ui.BUTTON_PRIMARY);
+        Button keep = Ui.cancel(this, "Keep app");
+        Ui.add(body, dialogActions(uninstall, keep), 16);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).setCancelable(false).create();
+        uninstall.setOnClickListener(v -> {
+            dialog.dismiss();
+            // Android asks to confirm. Uninstalling takes the app's data with it; if it is cancelled,
+            // the data is cleared when the app is back on screen.
+            clearDataOnReturn = true;
+            // Kept on disk too: Android may recreate this screen while its confirmation is open.
+            getSharedPreferences(EqPrefs.FILE, 0).edit().putBoolean(CLEAR_ON_RETURN, true).commit();
+            try {
+                startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + getPackageName())));
+            } catch (RuntimeException unavailable) {
+                clearOwnData();
+            }
+        });
+        keep.setOnClickListener(v -> {
+            dialog.dismiss();
+            clearOwnData();
+        });
+        present(dialog, 460);
+    }
+
+    /** Set when the uninstall was offered after Remove everything; see {@link #finishRemoveAll}. */
+    private boolean clearDataOnReturn;
+    private static final String CLEAR_ON_RETURN = "clear_data_on_return";
+
+    private void clearOwnData() {
+        android.app.ActivityManager manager = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (manager == null || !manager.clearApplicationUserData()) {
+            notice("The app's own data could not be cleared. Clear it in Android's app settings.");
+        }
+    }
+
     /** The main action on the left and the way out on the right, both inside the dialog. */
     private LinearLayout dialogActions(Button main, Button last) {
         LinearLayout row = Ui.row(this);
@@ -2531,9 +2674,10 @@ public final class MainActivity extends Activity implements Help.Shower {
         busy = true;
         headline.setText("apply".equals(action) ? "Saving your audio settings…"
                 : "restore".equals(action) ? "Restoring original settings…"
+                : "remove-all".equals(action) ? "Restoring, then removing everything…"
                 : "reboot".equals(action) ? "Restarting device…" : "Checking this device…");
         headline.setTextColor(Ui.TEXT);
-        explanation.setText("reboot".equals(action) ? "The device will restart now."
+        setExplanation("reboot".equals(action) ? "The device will restart now."
                 : "Waiting for the root check. Allow access in Magisk if prompted.");
         updateControls();
         final boolean verifying = "verify".equals(action);
@@ -2561,6 +2705,8 @@ public final class MainActivity extends Activity implements Help.Shower {
                 attempt = root.run(action);
             }
             final RootClient.Result result = attempt;
+            // RootClient refuses every later command once the folders are gone.
+            final boolean removedAll = "remove-all".equals(action) && RootClient.removedEverything();
             runOnUiThread(() -> {
                 if (verifying) Sfx.mute(false);
                 if (isFinishing() || isDestroyed()) return;
@@ -2581,10 +2727,11 @@ public final class MainActivity extends Activity implements Help.Shower {
                 }
                 appendReport(action, result);
                 boolean succeeded = result.exitCode == 0 && "1".equals(parsed.get("success"));
-                if (succeeded && (!configurationLoaded || "apply".equals(action) || "restore".equals(action))) {
+                boolean restoring = "restore".equals(action) || "remove-all".equals(action);
+                if (succeeded && (!configurationLoaded || "apply".equals(action) || restoring)) {
                     readRequestedSelections(action);
                 }
-                if (succeeded && "restore".equals(action)) {
+                if (succeeded && restoring) {
                     // Original settings include no speaker EQ after the next restart.
                     getSharedPreferences(EqPrefs.FILE, 0).edit().putBoolean(EqPrefs.ON_INTENT, false).apply();
                 }
@@ -2594,8 +2741,12 @@ public final class MainActivity extends Activity implements Help.Shower {
                     verifyDetail.setText(verifySummary);
                 }
                 updateControls();
-                if (systemEqPanel != null && !"1".equals(parsed.get("operation_busy"))) systemEqPanel.refresh();
-                if ("apply".equals(action) || "restore".equals(action)) {
+                if (systemEqPanel != null && !removedAll && !"1".equals(parsed.get("operation_busy"))) systemEqPanel.refresh();
+                if ("remove-all".equals(action)) {
+                    if (!succeeded) notice(headline.getText() + ". " + explanation.getText());
+                    else if ("1".equals(parsed.get("removed"))) finishRemoveAll();
+                    else offerRestart(true);
+                } else if ("apply".equals(action) || "restore".equals(action)) {
                     // The result is shown on the Overview page; say it here too, where the button is.
                     if (!succeeded) notice(headline.getText() + ". " + explanation.getText());
                     else if ("1".equals(status.get("reboot_required"))) offerRestart("restore".equals(action));
@@ -2659,7 +2810,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         }
         // A first inspection describes the untouched device, not the recommended selections.
         if ("absent".equals(value("module", "absent"))
-                && !"apply".equals(action) && !"restore".equals(action)) {
+                && !"apply".equals(action) && !"restore".equals(action) && !"remove-all".equals(action)) {
             if ("1".equals(status.get("root"))) configurationLoaded = true;
             return;
         }
@@ -2698,6 +2849,12 @@ public final class MainActivity extends Activity implements Help.Shower {
             message = "Root access is needed";
             detail = "Grant " + APP_NAME + " root access in Magisk, then tap Refresh."
                     + (status.containsKey("error") ? "\n" + status.get("error") : "");
+        } else if ("remove-all".equals(action) && !failed) {
+            boolean removed = "1".equals(status.get("removed"));
+            message = removed ? "Everything removed. Restart required." : "Original settings saved. Restart required.";
+            detail = removed ? "Everything this app placed on the device was removed. Restart Android to unload "
+                    + "the audio files; Magisk deletes the module then."
+                    : "The quiet speaker profile is still loaded. Restart Android, then use Remove everything again.";
         } else if ("restore".equals(action) && !failed) {
             message = "1".equals(status.get("reboot_required"))
                     ? "Original settings saved. Restart required." : "Original settings restored";
@@ -2720,6 +2877,9 @@ public final class MainActivity extends Activity implements Help.Shower {
         } else if (savedNotLoaded(status)) {
             message = "Saved tweaks are not loaded";
             detail = notLoadedReason(status);
+        } else if ("0".equals(status.get("module_current"))) {
+            message = "The app was updated. Apply and restart.";
+            detail = PENDING_UPDATE;
         } else if ("1".equals(status.get("reboot_required"))) {
             message = "Settings saved. Restart required.";
             detail = "The saved configuration will take effect after a restart.";
@@ -2734,10 +2894,11 @@ public final class MainActivity extends Activity implements Help.Shower {
             detail = "Open Diagnostics for details, then tap Refresh.";
         } else {
             message = "apply".equals(action) ? "Audio settings applied" : "Audio configuration checked";
-            detail = "Listen at low volume to check the result.";
+            // Nothing more to say when the check found everything as expected.
+            detail = "";
         }
         boolean attention = failed || "0".equals(status.get("supported"))
-                || "0".equals(status.get("magisk")) || precisionMismatch;
+                || "0".equals(status.get("magisk")) || precisionMismatch || "0".equals(status.get("module_current"));
         headline.setText(message);
         headline.setTextColor(attention ? Ui.ACCENT : Ui.TEXT);
         statusLevel = attention || "1".equals(status.get("reboot_required")) ? LEVEL_ATTENTION
@@ -2745,7 +2906,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         if ("1".equals(status.get("media_muted_for_gain_return"))) {
             detail += " Media was muted to avoid a sudden increase when normal speaker gain returns.";
         }
-        explanation.setText(detail);
+        setExplanation(detail.trim());
         renderTiles();
         renderFacts();
     }
@@ -2768,8 +2929,9 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     private static String gateDescription(String state) {
         switch (state) {
+            case "unsupported": return "Not applicable to this device";
             case "original": return "Original";
-            case "configured_off": return "Disabled in loaded file";
+            case "configured_off": return "Off · set successfully";
             case "off_clock_verified": return "Off · verified";
             case "clock_on": return "Detector clock is on";
             case "idle": return "Idle · check during playback";
@@ -2779,6 +2941,7 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     private static String precisionDescription(String state) {
         switch (state) {
+            case "unsupported": return "Not applicable to this device";
             case "original": return "Original";
             case "configured": return "24-bit set";
             case "pending": return "Waiting for restart";
@@ -2792,11 +2955,11 @@ public final class MainActivity extends Activity implements Help.Shower {
     static String expanderDescription(String state, LiveDsp.Reading live) {
         switch (state) {
             case "original":
-                if (live == LiveDsp.Reading.ACTIVE) return "Loaded file and DSP differ";
+                if (live == LiveDsp.Reading.ACTIVE) return "Set, but the DSP disagrees";
                 return live == LiveDsp.Reading.FACTORY ? "Original · read from DSP" : "Original";
             case "configured":
-                if (live == LiveDsp.Reading.FACTORY) return "Loaded file and DSP differ";
-                return live == LiveDsp.Reading.ACTIVE ? "Off · read from DSP" : "Off in loaded file · not verified live";
+                if (live == LiveDsp.Reading.FACTORY) return "Set, but the DSP disagrees";
+                return live == LiveDsp.Reading.ACTIVE ? "Off · read from DSP" : "Off · set successfully";
             case "pending": return "Waiting for restart";
             default: return "Not verified";
         }
@@ -2811,7 +2974,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         if (state == null) return "Not verified";
         switch (state) {
             case "original": return "Original";
-            case "configured": return "On in loaded file";
+            case "configured": return "On · set successfully";
             case "pending": return "Waiting for restart";
             case "unsupported": return "Not available here";
             default: return "Not verified";
@@ -2824,26 +2987,68 @@ public final class MainActivity extends Activity implements Help.Shower {
         return "Not verified";
     }
 
-    /** The device has a Media level option and its backend offers it: the EVO, the DMG and the S mini. */
+    /** The device has a Media level option and its backend offers it: every known device. */
     static boolean mediaGainUnitySupported(Map<String, String> values) {
-        String device = values.get("device_profile");
-        return ("evo".equals(device) || "dmg".equals(device) || "smini".equals(device))
+        return knownDevice(values.get("device_profile"))
                 && "1".equals(values.get("media_gain_unity_supported"));
+    }
+
+    /** Only the FIT Elite's backend reports the speaker mixer options (idle detector) as absent. */
+    static boolean gateSupported(Map<String, String> values) {
+        return !("fitelite".equals(values.get("device_profile")) && "0".equals(values.get("mixer_supported")));
+    }
+
+    /** Only the FIT Elite's backend reports the 24-bit option as absent. */
+    static boolean precisionSupported(Map<String, String> values) {
+        return !("fitelite".equals(values.get("device_profile")) && "0".equals(values.get("precision_supported")));
     }
 
     /** The devices the app has calibration files for. */
     static boolean knownDevice(String device) {
-        return "evo".equals(device) || "dmg".equals(device) || "smini".equals(device);
+        return "evo".equals(device) || "dmg".equals(device) || "smini".equals(device) || "fitelite".equals(device);
     }
 
     /** On the S mini the bass switch also takes the factory bass cut off the game (Primary) path. */
     static String ullBassSummary(String device) {
+        if ("fitelite".equals(device)) return "Removes the factory bass cut of the low latency (Primary) path.";
         return "smini".equals(device)
                 ? "Removes the factory bass cut on ultra-low-latency audio and on the game path."
                 : "Removes the factory bass cut on both speakers for ultra-low-latency audio.";
     }
 
+    /** On the FIT Elite the switch removes the Primary high-pass: ULL has no filter there. */
+    static String ullBassTitle(String device) {
+        return "fitelite".equals(device) ? "Disable Primary bass cut" : "Disable ULL bass cut";
+    }
+
+    /** The FIT Elite has no ULL bass cut, no 24-bit output and no idle detector: those are not named there. */
+    static String verifyHelp(String device) {
+        String checks = "fitelite".equals(device)
+                ? "the expanders, the Primary bass and Media volume changes and the volume curve"
+                : "the expanders, the ULL bass and Media volume changes, 24-bit output, the idle detector and the "
+                        + "volume curve";
+        return "Plays the app's sample, muted, on the Primary, ULL and Media speaker paths in turn, and checks "
+                + "during each that the tweaks from the Tweaks page are really in effect: " + checks
+                + ". It reads only. The results also appear on the Overview page.";
+    }
+
+    static String ullBassTileName(String device) {
+        return "fitelite".equals(device) ? "Primary bass cut" : TILE_NAMES[TILE_ULL_BASS];
+    }
+
+    static String ullBassTileHelp(String device) {
+        return "fitelite".equals(device) ? "The factory bass cut on the low latency (Primary) path."
+                : TILE_HELP[TILE_ULL_BASS];
+    }
+
     static String ullBassHelp(String device) {
+        if ("fitelite".equals(device)) {
+            return "On this device ultra-low-latency audio, which games use, has no bass cut. The low latency "
+                    + "(Primary) path, used by system sounds, some apps, and games when the game path is set to "
+                    + "Primary, has a factory high-pass filter: about −12 dB at 200 Hz and −35 dB at 30 Hz. On takes "
+                    + "it away. Experimental: start at a low volume. Needs Apply and a restart, also to switch it "
+                    + "off again.";
+        }
         return "smini".equals(device)
                 ? "The factory tuning removes bass on ultra-low-latency audio, and on the game path (native "
                         + "Android games, RetroArch) it cuts about 10 dB below 300 Hz. On takes both cuts away, so "
@@ -2855,12 +3060,22 @@ public final class MainActivity extends Activity implements Help.Shower {
     }
 
     static String mediaGainSummary(String device) {
+        if ("fitelite".equals(device)) {
+            return "Removes the factory −3.5 dB reduction of the Media path and −6 dB of the low latency path.";
+        }
         return "smini".equals(device)
                 ? "Removes the factory −3 dB reduction of the Media path and −6 dB of the game path."
                 : mediaGainSummary("dmg".equals(device));
     }
 
     static String mediaGainHelp(String device) {
+        if ("fitelite".equals(device)) {
+            return "The factory tuning plays the Media path, which music and video players use, through a −3.5 dB "
+                    + "gain block, and the low latency (Primary) path through a −6 dB filter pregain. On sets both "
+                    + "to 0 dB, so they are louder at the same volume step. Games on ultra-low latency are not "
+                    + "changed. Experimental: it is there to be listened to, at high volume as well. Needs Apply "
+                    + "and a restart, also to switch it off again.";
+        }
         return "smini".equals(device)
                 ? "The factory tuning plays the Media path, which music and video players use, through a −3 dB "
                         + "gain block, and the game path (native Android games, RetroArch) through a −6 dB filter "
@@ -2890,6 +3105,14 @@ public final class MainActivity extends Activity implements Help.Shower {
     private static final String PENDING_RESTART =
             "Your settings are saved. Restart when you are ready to use the new configuration.";
     // The reason is in the card above; this one only says what the button does.
+    private static final String PENDING_UPDATE = "Your tweaks still run with the previous version. Apply and "
+            + "restart writes your saved choices again with this version, then offers to restart.";
+
+    /** The applied module still carries the backend or start-up scripts of an older build. */
+    private static boolean moduleOutdated(Map<String, String> status) {
+        return "0".equals(status.get("module_current"));
+    }
+
     private static final String PENDING_APPLY =
             "Apply selections writes the saved tweaks into the app's Magisk module again. A restart then loads them.";
 
@@ -2921,17 +3144,20 @@ public final class MainActivity extends Activity implements Help.Shower {
      */
     static String factoryDspDescription(String state, boolean requested, String changedLabel,
                                         LiveDsp.Reading live, boolean partial) {
-        String saved = "Saved: " + (requested ? changedLabel : "factory");
+        // What is loaded first, in plain words; the saved choice only when it is not the loaded one.
+        String changed = Character.toUpperCase(changedLabel.charAt(0)) + changedLabel.substring(1);
         String read = partial ? "part read from DSP" : "read from DSP";
         switch (state) {
             case "original":
-                if (live == LiveDsp.Reading.ACTIVE) return saved + " · Loaded file and DSP differ";
-                return saved + " · Not active" + (live == LiveDsp.Reading.FACTORY ? ", " + read : " · factory file");
+                if (live == LiveDsp.Reading.ACTIVE) return "Factory · set, but the DSP disagrees";
+                return "Factory" + (live == LiveDsp.Reading.FACTORY ? " · " + read : "")
+                        + (requested ? " · " + changedLabel + " saved, not loaded" : "");
             case "configured":
-                if (live == LiveDsp.Reading.FACTORY) return saved + " · Loaded file and DSP differ";
-                return saved + (live == LiveDsp.Reading.ACTIVE ? " · Active, " + read : " · Loaded, not verified live");
-            case "pending": return saved + " · Restart required";
-            default: return saved + " · Loaded file: unknown";
+                if (live == LiveDsp.Reading.FACTORY) return changed + " · set, but the DSP disagrees";
+                return changed + (live == LiveDsp.Reading.ACTIVE ? " · " + read : " · set successfully")
+                        + (requested ? "" : " · factory saved, not loaded");
+            case "pending": return (requested ? changed : "Factory") + " · Restart required";
+            default: return "Not verified";
         }
     }
 
@@ -2971,10 +3197,12 @@ public final class MainActivity extends Activity implements Help.Shower {
         applyButton.setEnabled(!busy && eligible);
         restoreButton.setEnabled(!busy && "1".equals(status.get("root"))
                 && "1".equals(status.get("can_restore")));
+        removeAllButton.setEnabled(!busy && "1".equals(status.get("root")));
         boolean firmwareVolumeCurve = "1".equals(status.get("volume_builtin"));
         boolean customCurve = "custom".equals(volumeMode);
         boolean evo = "evo".equals(status.get("device_profile"));
         boolean smini = "smini".equals(status.get("device_profile"));
+        boolean fit = "fitelite".equals(status.get("device_profile"));
         if (customCurve && customVolumeCurve.isEmpty() && knownDevice(status.get("device_profile"))) {
             customVolumeCurve = recommendedVolumeCurve();
         }
@@ -2997,18 +3225,27 @@ public final class MainActivity extends Activity implements Help.Shower {
                         + curveLevels[14].replace('-', '−') + " dB"
                         + (firmwareVolumeCurve && !customCurve ? " · built into this firmware" : "")
                 : "Choose Edit custom curve to set your levels.");
-        expanderLlDescription.setText(evo || smini
+        expanderLlDescription.setText(fit
+                ? "System sounds and apps using low latency output."
+                : evo || smini
                 ? "Native Android games, RetroArch. Covers fallback processing; volume profiles already disable it."
                 : "Recommended · Native Android games, RetroArch.");
-        expanderUllDescription.setText("0303".equals(status.get("firmware_profile")) || smini
+        expanderUllDescription.setText(fit
+                ? "Recommended · Native Android games, GameNative, RetroArch."
+                : "0303".equals(status.get("firmware_profile")) || smini
                 ? "For apps using ultra-low-latency output."
                 : evo ? "GameNative. Paths depend on app audio settings."
                 : "Recommended · GameNative.");
         expanderMediaDescription.setText(evo
                 ? "Google Music, Poweramp. Covers all three media paths."
                 : "Google Music, Poweramp. Paths depend on app audio settings.");
-        gateSwitch.setEnabled(!busy);
-        precisionSwitch.setEnabled(!busy);
+        boolean gateSupported = gateSupported(status);
+        boolean precisionSupported = precisionSupported(status);
+        if (!gateSupported) gateSwitch.setChecked(false);
+        if (!precisionSupported) precisionSwitch.setChecked(false);
+        gateSwitch.setEnabled(!busy && gateSupported);
+        precisionSwitch.setEnabled(!busy && precisionSupported);
+        outputCard.setVisibility(gateSupported || precisionSupported ? View.VISIBLE : View.GONE);
         eqPeriodicSwitch.setEnabled(!busy);
         expanderLlSwitch.setEnabled(!busy);
         expanderUllSwitch.setEnabled(!busy);
@@ -3018,7 +3255,14 @@ public final class MainActivity extends Activity implements Help.Shower {
         String mediaDevice = status.get("device_profile");
         mediaGainDescription.setText(mediaGainSummary(mediaDevice));
         ullBassDescription.setText(ullBassSummary(mediaDevice));
-        Help.set(ullBassBypassSwitch, "Disable ULL bass cut", ullBassHelp(mediaDevice));
+        ullBassBypassSwitch.setText(ullBassTitle(mediaDevice));
+        Help.set(ullBassBypassSwitch, ullBassTitle(mediaDevice), ullBassHelp(mediaDevice));
+        if (verifyButton != null) Help.set(verifyButton, "Verify tweaks", verifyHelp(mediaDevice));
+        if (tileLabels[TILE_ULL_BASS] != null) {
+            tileLabels[TILE_ULL_BASS].setText(ullBassTileName(mediaDevice));
+            Help.set(tileViews[TILE_ULL_BASS], ullBassTileName(mediaDevice), ullBassTileHelp(mediaDevice)
+                    + " A opens the page where it is set.");
+        }
         Help.set(mediaGainUnitySwitch, "Remove Media volume reduction", mediaGainHelp(mediaDevice));
         mediaGainOption.setVisibility(mediaGainSupported ? View.VISIBLE : View.GONE);
         mediaGainUnitySwitch.setEnabled(!busy && eligible && mediaGainSupported);
@@ -3036,7 +3280,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         exactVolumeNote.setVisibility(exactNote.isEmpty() ? View.GONE : View.VISIBLE);
         String gameFactory = gamePathFactory(status);
         gamePathCard.setVisibility(gameFactory != null ? View.VISIBLE : View.GONE);
-        if (gameFactory != null) gamePathDescription.setText(gamePathSummary(gameFactory));
+        if (gameFactory != null) gamePathDescription.setText(gamePathSummary(gameFactory, status.get("device_profile")));
         gamePathControl.setEnabled(!busy && eligible && gameFactory != null);
         String gameNote = gamePathNote(status, selectedGamePath());
         gamePathNote.setText(gameNote);
@@ -3046,11 +3290,18 @@ public final class MainActivity extends Activity implements Help.Shower {
         copyButton.setEnabled(!report.isEmpty());
         compatibilityButton.setEnabled(!busy);
         boolean notLoaded = savedNotLoaded(status);
+        // After an app update: Apply first, which then offers the restart, so one press starts both.
+        boolean outdated = !notLoaded && moduleOutdated(status);
+        // The owner asked for it in the status block itself, in place of Refresh, not in a card of its own.
+        inspectButton.setText(outdated ? "Apply and restart" : "Refresh");
+        if (outdated) inspectButton.setEnabled(!busy && eligible);
+        Help.set(inspectButton, outdated ? "Apply and restart" : "Refresh", outdated ? HELP_APPLY_RESTART : HELP_REFRESH);
         pendingTitle.setText(notLoaded ? "Saved tweaks are not loaded" : "Restart required");
         pendingText.setText(notLoaded ? PENDING_APPLY : PENDING_RESTART);
         rebootButton.setText(notLoaded ? "Apply selections" : "Restart device now");
         rebootButton.setEnabled(!busy && (notLoaded ? eligible : "1".equals(status.get("root"))));
-        pendingCard.setVisibility("1".equals(status.get("reboot_required")) ? View.VISIBLE : View.GONE);
+        // After an update a restart alone would load the previous version: only Apply and restart is offered then.
+        pendingCard.setVisibility("1".equals(status.get("reboot_required")) && !outdated ? View.VISIBLE : View.GONE);
     }
 
     private void appendReport(String action, RootClient.Result result) {
@@ -3087,12 +3338,14 @@ public final class MainActivity extends Activity implements Help.Shower {
         stopSample("Stopped for the report.");
         headline.setText("Collecting compatibility report…");
         headline.setTextColor(Ui.TEXT);
-        explanation.setText("Preparing firmware and audio files for export.");
+        setExplanation("Preparing firmware and audio files for export.");
+        // The button is pressed on Diagnostics, where the Overview headline cannot be seen.
+        compatibilityButton.setText("Collecting… about a minute");
         updateControls();
         // The app's own side of the report. Settings and presets are read here, on the main thread.
         final Map<String, String> extras = new LinkedHashMap<>();
         extras.put("settings.txt", describeSettings());
-        extras.put("presets.txt", PresetFile.write(systemEqPanel.presetLibrary(), volumeCurves()));
+        extras.put("presets.txt", PresetFile.write(systemEqPanel.presetLibrary(), volumeCurves(), Build.MODEL, Build.DISPLAY));
         final String sessionLog = report;
         worker.execute(() -> {
             // The same read-only checks the buttons run, so the report shows the state it was made in.
@@ -3111,7 +3364,8 @@ public final class MainActivity extends Activity implements Help.Shower {
                 busy = false;
                 headline.setText(previousHeadline);
                 headline.setTextColor(previousColor);
-                explanation.setText(previousExplanation);
+                setExplanation(previousExplanation);
+                compatibilityButton.setText("Export compatibility report");
                 appendReport("compatibility", collection.result);
                 updateControls();
                 if (collection.archive == null) {
@@ -3268,7 +3522,7 @@ public final class MainActivity extends Activity implements Help.Shower {
             // One chosen entry gives the file its name.
             String only = chosenEq.size() + chosenCurves.size() != 1 ? ""
                     : chosenEq.size() == 1 ? chosenEq.name(0) : chosenCurves.name(0);
-            savePresetFile(PresetFile.write(chosenEq, chosenCurves), only);
+            savePresetFile(PresetFile.write(chosenEq, chosenCurves, Build.MODEL, Build.DISPLAY), only);
         });
         present(dialog, 460);
         final View start = first;
@@ -3336,10 +3590,11 @@ public final class MainActivity extends Activity implements Help.Shower {
                 text = null;
             }
             final String[] sections = PresetFile.read(text);
+            final String[] origin = PresetFile.source(text);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (sections == null) {
-                    notice("That file is not a preset file from this app.");
+                    showResult("Import presets", "That file is not a preset file from this app.");
                     return;
                 }
                 int[] eq = systemEqPanel.mergeCustom(SystemEqPanel.parsePresets(sections[0]));
@@ -3350,11 +3605,12 @@ public final class MainActivity extends Activity implements Help.Shower {
                 }
                 int added = eq[0] + volume[0], present = eq[1] + volume[1], refused = eq[2] + volume[2];
                 if (added + present + refused == 0) {
-                    notice("The file holds no presets this app can use.");
+                    showResult("Import presets", "The file holds no presets this app can use.");
                     return;
                 }
-                notice("Imported " + count(eq[0], "EQ preset", "EQ presets") + " and "
-                        + count(volume[0], "volume curve", "volume curves") + "."
+                showResult("Presets imported", "Imported " + count(eq[0], "EQ preset", "EQ presets") + " and "
+                        + count(volume[0], "volume curve", "volume curves")
+                        + PresetFile.importSource(origin, Build.MODEL, Build.DISPLAY)
                         + (present > 0 ? " " + present + " already there." : "")
                         + (refused > 0 ? " " + refused + " left out: the list is full (24)." : ""));
             });
@@ -3517,7 +3773,8 @@ public final class MainActivity extends Activity implements Help.Shower {
     private void closeSample() {
         sampleHandler.removeCallbacks(closeSample);
         if (!sampleClosing) return;
-        boolean writing = systemEqPanel != null && systemEqPanel.working();
+        boolean writing = (systemEqPanel != null && systemEqPanel.working())
+                || SystemEqPanel.OVERLAY_WRITING.get() > 0;
         long early = sampleStartedAt + SAMPLE_SETTLE_MS - android.os.SystemClock.uptimeMillis();
         if (!isDestroyed() && (writing || early > 0)) {
             sampleHandler.postDelayed(closeSample, writing ? 250 : Math.min(early, SAMPLE_SETTLE_MS));
@@ -3561,6 +3818,7 @@ public final class MainActivity extends Activity implements Help.Shower {
                     notice("Sample stopped: it played on a speaker path the Speaker EQ does not work with.");
                 } else if (found.state == RouteOverlayStatus.State.SUPPORTED) {
                     systemEqPanel.setSample(true, samplePathNote(path, found.title));
+                    readSampleDsp(run);
                 } else if ((found.state == RouteOverlayStatus.State.BUSY || found.state == RouteOverlayStatus.State.CHECKING
                         || found.state == RouteOverlayStatus.State.IDLE) && attempt < 2) {
                     // Busy, the route still changing, or the stream not yet seen: look again.
@@ -3568,6 +3826,26 @@ public final class MainActivity extends Activity implements Help.Shower {
                 } else {
                     systemEqPanel.setSample(true, "Playing. The path could not be read.");
                 }
+            });
+        });
+    }
+
+    /**
+     * While the sample plays on a supported path, reads the DSP once, read-only, as Verify tweaks
+     * does: the Overview tiles of that path's tweaks then show what is really in effect.
+     */
+    private void readSampleDsp(final int run) {
+        worker.execute(() -> {
+            if (run != sampleRun || !TunePlayer.playing()) return;
+            final RootClient.Result read = root.inspectSystemEq();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                appendReport("sample_dsp_read", read);
+                // Only a read taken while the sample still played counts.
+                if (run != sampleRun || !TunePlayer.playing()) return;
+                liveDsp = liveDsp.merge(LiveDsp.parse(read.exitCode, read.output, read.timedOut));
+                renderTiles();
+                renderFacts();
             });
         });
     }
@@ -3968,6 +4246,12 @@ public final class MainActivity extends Activity implements Help.Shower {
         super.onSaveInstanceState(state);
     }
 
+    /** The line under the Overview headline; hidden when there is nothing to say. */
+    private void setExplanation(CharSequence text) {
+        explanation.setText(text);
+        explanation.setVisibility(text == null || text.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
     /** What the last check found, for a rebuild that only changes the look. Read back by {@link #restoreStatus}. */
     private void saveStatus(Bundle state) {
         StringBuilder known = new StringBuilder();
@@ -3984,10 +4268,37 @@ public final class MainActivity extends Activity implements Help.Shower {
     }
 
     private void requestRouteOverlay() {
+        boolean notifications = Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        if (Settings.canDrawOverlays(this) && notifications) {
+            startRouteOverlay();
+            return;
+        }
+        // On a supported device the app allows its own overlay and notifications through root first
+        // (the FIT Elite blocks the overlay setting for apps installed from a file); Android's own
+        // settings page and question stay the fallback.
+        if ("1".equals(status.get("supported"))) {
+            new Thread(() -> {
+                RootClient.Result granted = root.grantOverlay();
+                boolean ok = granted.exitCode == 0 && "1".equals(parseStatus(granted.output).get("overlay_granted"));
+                // Android applies the change to this process a moment later.
+                for (int tries = 0; ok && tries < 20 && !Settings.canDrawOverlays(this); tries++) pause(100);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (Settings.canDrawOverlays(this)) startRouteOverlay();
+                    else openOverlaySettings();
+                });
+            }, "overlay-grant").start();
+            return;
+        }
         if (Settings.canDrawOverlays(this)) {
             startRouteOverlay();
             return;
         }
+        openOverlaySettings();
+    }
+
+    private void openOverlaySettings() {
         overlayPermissionPending = true;
         try {
             startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -4044,7 +4355,19 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     @Override protected void onResume() {
         super.onResume();
+        if (clearDataOnReturn || getSharedPreferences(EqPrefs.FILE, 0).getBoolean(CLEAR_ON_RETURN, false)) {
+            // The uninstall was cancelled: everything else is gone already, so the app's data goes too.
+            clearDataOnReturn = false;
+            getSharedPreferences(EqPrefs.FILE, 0).edit().remove(CLEAR_ON_RETURN).commit();
+            clearOwnData();
+            return;
+        }
         Sfx.onScreen(true);
+        // The overlay EQ panel may have changed the EQ while the app was away.
+        if (systemEqPanel != null) {
+            systemEqPanel.reloadLibraryIfChanged();
+            systemEqPanel.resyncIfChanged();
+        }
         // Some Settings implementations omit an activity result. Always verify the grant.
         if (overlayPermissionPending && Settings.canDrawOverlays(this)) finishOverlayPermission();
     }

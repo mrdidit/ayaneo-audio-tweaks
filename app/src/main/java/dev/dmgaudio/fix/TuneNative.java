@@ -25,8 +25,12 @@ final class TuneNative {
         return loaded;
     }
 
-    /** Starts the loop of 16-bit stereo samples. Returns 0, or a negative AAudio error. */
-    static native int start(short[] samples, int frames, int rate);
+    /**
+     * Starts the loop of 16-bit stereo samples, silent from the first frame when muted is true.
+     * Always the tune itself: the library keeps the first tune it is given. Returns 0, or a
+     * negative AAudio error.
+     */
+    static native int start(short[] samples, int frames, int rate, boolean muted);
 
     static native void stop();
 

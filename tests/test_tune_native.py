@@ -62,6 +62,29 @@ class TuneNativeTests(unittest.TestCase):
         # The tune is never freed while a callback could still read it.
         self.assertNotIn('free(tune)', source)
 
+    def test_a_silent_check_never_replaces_the_kept_tune(self):
+        # The library keeps the first tune for the life of the process. A silent check on ULL
+        # once passed a buffer of silence there, and the sample stayed silent afterwards.
+        source = SOURCE.read_text()
+        self.assertIn('atomic_store(&silent, muted ? 1 : 0);', source)
+        self.assertNotIn('atomic_store(&silent, 0);', source)
+        self.assertLess(source.index('atomic_store(&silent, muted ? 1 : 0);'), source.index('AAudioStream_requestStart(opened)'))
+        player = (JAVA.parent / 'TunePlayer.java').read_text()
+        self.assertIn('muted = silent && path == ULL;', player)
+        self.assertIn('final boolean silence = silent && path != ULL;', player)
+        # The stream always starts silent: a muted check stays muted after the lead-in.
+        self.assertIn('TuneNative.start(tune, Tune.FRAMES, Tune.RATE, true)', player)
+        self.assertIn('if (nativeRunning) TuneNative.mute(muted);', player)
+
+    def test_the_ull_sample_starts_with_a_silent_lead_in(self):
+        player = (JAVA.parent / 'TunePlayer.java').read_text()
+        self.assertIn('static final long ULL_LEAD_IN_MS = 1000;', player)
+        self.assertIn('TuneNative.mute(value || leadIn);', player)
+        self.assertIn('if (request != mine || !leadIn) return;', player)
+        # The tune is made before the checks, so the ULL step does not wait for it.
+        activity = (JAVA.parent / 'MainActivity.java').read_text()
+        self.assertLess(activity.index('TunePlayer.prepare();'), activity.index('TunePlayer.startSilent(path'))
+
     @unittest.skipUnless(APK.is_file(), 'Build the APK first')
     def test_the_built_apk_carries_the_library(self):
         with zipfile.ZipFile(APK) as apk:

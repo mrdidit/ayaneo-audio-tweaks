@@ -16,13 +16,78 @@ final class PresetFile {
 
     private PresetFile() { }
 
+    /** The line that names the device a file was made on: "From TAB model TAB firmware build". */
+    private static final String FROM = "From";
+    static final int MAX_SOURCE = 64;
+
     static String write(Library eq, Library volume) {
-        return HEADER + "\n" + EQ + "\n" + section(eq) + VOLUME + "\n" + section(volume);
+        return write(eq, volume, null, null);
+    }
+
+    /**
+     * The file, with the device and firmware build it was made on when both are known. That
+     * line stands before the first section, where older versions of the app ignore it. No
+     * name or serial number is written.
+     */
+    static String write(Library eq, Library volume, String model, String firmware) {
+        String cleanModel = cleanSource(model), cleanFirmware = cleanSource(firmware);
+        String from = cleanModel == null || cleanFirmware == null ? ""
+                : FROM + "\t" + cleanModel + "\t" + cleanFirmware + "\n";
+        return HEADER + "\n" + from + EQ + "\n" + section(eq) + VOLUME + "\n" + section(volume);
+    }
+
+    /** Printable text without tabs, at most {@link #MAX_SOURCE} characters, or null when nothing is left. */
+    static String cleanSource(String value) {
+        if (value == null) return null;
+        StringBuilder clean = new StringBuilder();
+        for (int index = 0; index < value.length() && clean.length() < MAX_SOURCE; index++) {
+            char c = value.charAt(index);
+            clean.append(c >= 0x20 && c < 0x7f ? c : ' ');
+        }
+        String result = clean.toString().replaceAll(" +", " ").trim();
+        return result.isEmpty() ? null : result;
+    }
+
+    /**
+     * The device and firmware build a preset file names, {model, firmware}, or null when the
+     * file names none (older versions of the app) or is not a preset file. Read only before
+     * the first section; the text is shown to the user, never acted on.
+     */
+    static String[] source(String text) {
+        if (text == null || text.length() > MAX_LENGTH) return null;
+        if (text.startsWith("\ufeff")) text = text.substring(1);
+        String[] lines = text.split("\r?\n", -1);
+        if (lines.length == 0 || !HEADER.equals(lines[0].trim())) return null;
+        for (int index = 1; index < lines.length; index++) {
+            String line = lines[index];
+            if (EQ.equals(line.trim()) || VOLUME.equals(line.trim())) return null;
+            String[] parts = line.split("\t", -1);
+            if (parts.length != 3 || !FROM.equals(parts[0])) continue;
+            String model = cleanSource(parts[1]), firmware = cleanSource(parts[2]);
+            return model == null || firmware == null ? null : new String[]{model, firmware};
+        }
+        return null;
     }
 
     private static String section(Library library) {
         String lines = library.encode();
         return lines.isEmpty() ? "" : lines + "\n";
+    }
+
+    /**
+     * The end of the import message's first sentence: the device and firmware build the file
+     * names, and a note when they differ from this device. A file from an older version names
+     * none. Nothing is stored per preset.
+     */
+    static String importSource(String[] source, String model, String firmware) {
+        if (source == null) return ".";
+        String from = " from a " + source[0] + " (firmware " + source[1] + ").";
+        String thisModel = cleanSource(model), thisFirmware = cleanSource(firmware);
+        if (!source[0].equals(thisModel)) {
+            return from + " It was made on another device: the same curve can sound different here.";
+        }
+        if (!source[1].equals(thisFirmware)) return from + " It was made on other firmware.";
+        return from;
     }
 
     /** The EQ lines and the volume lines of a preset file, or null when the text is not one. */

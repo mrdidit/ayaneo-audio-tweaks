@@ -38,6 +38,13 @@ final class SystemEqPanel extends LinearLayout {
     /** The speaker paths that can each carry their own curve, in backend order. */
     static final String[] PATH_NAMES = {"Primary", "ULL", "Media"};
     private static final String[] PATH_KEYS = {"", "_ull", "_media"};
+    /**
+     * Counts Speaker EQ writes made in this process, by this page or by the overlay panel. A writer
+     * that has not seen the latest count reads the backend again first, so neither puts back an
+     * older curve over the other's change.
+     */
+    static final java.util.concurrent.atomic.AtomicLong WRITES = new java.util.concurrent.atomic.AtomicLong();
+    private long seenWrites = WRITES.get();
     private static final String[] SCOPE_NAMES = {"All paths", "Primary", "ULL", "Media"};
     static final String CUSTOM_PRESETS = "custom_presets";
     static final int LEVEL_IDLE = 0;
@@ -46,11 +53,11 @@ final class SystemEqPanel extends LinearLayout {
     private static final String[] BANDS = {"31.5 Hz · Sub bass", "63 Hz · Bass", "125 Hz · Bass",
             "250 Hz · Warmth", "500 Hz · Low mids", "1 kHz · Midrange", "2 kHz · Upper mids",
             "4 kHz · Presence", "8 kHz · Treble", "16 kHz · Air"};
-    private static final String[] SHORT_BANDS = {"31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"};
+    static final String[] SHORT_BANDS = {"31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"};
     // Starting points, in half decibels. Each shapes the sound by cutting only, so
     // the automatic preamp (sum of boosts plus a 0.05 dB margin) keeps the level.
-    private static final String[] PRESET_NAMES = {"Flat", "Bass", "Warm", "Vocal", "Bright", "V-shape", "Smooth"};
-    private static final int[][] PRESETS = {
+    static final String[] PRESET_NAMES = {"Flat", "Bass", "Warm", "Vocal", "Bright", "V-shape", "Smooth"};
+    static final int[][] PRESETS = {
             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
             {0, 0, 0, -2, -5, -6, -6, -6, -6, -6},
             {0, 0, 0, -1, -2, -4, -6, -7, -7, -6},
@@ -133,6 +140,7 @@ final class SystemEqPanel extends LinearLayout {
         this.root = root;
         this.reporter = reporter;
         preferences = activity.getSharedPreferences(EqPrefs.FILE, 0);
+        open = new java.lang.ref.WeakReference<>(this);
         setOrientation(VERTICAL);
 
         // Card 1: power, state, response curve, presets and the ten faders.
@@ -453,6 +461,17 @@ final class SystemEqPanel extends LinearLayout {
     /** True while a request to the Speaker EQ backend is running. */
     boolean working() { return busy; }
 
+    /** Writes of the overlay panel under way: the app's sample stream stays open through them too. */
+    static final java.util.concurrent.atomic.AtomicInteger OVERLAY_WRITING = new java.util.concurrent.atomic.AtomicInteger();
+    /** The Equalizer page that is open, so a panel write can make it read the device again. */
+    private static java.lang.ref.WeakReference<SystemEqPanel> open = new java.lang.ref.WeakReference<>(null);
+
+    /** Called on the main thread after a panel write: the open page shows what the device now holds. */
+    static void overlayWrote() {
+        SystemEqPanel page = open.get();
+        if (page != null) page.resyncIfChanged();
+    }
+
     /**
      * How long, in milliseconds, a change must still wait (zero or less: none). The host knows
      * when a stream of the app's own was closed; Android keeps such a speaker path open for a few
@@ -631,6 +650,46 @@ final class SystemEqPanel extends LinearLayout {
         storeLibrary();
     }
 
+    /** Changes to the saved presets made outside this page (the overlay's Save chip). */
+    static final java.util.concurrent.atomic.AtomicLong LIBRARY_CHANGES = new java.util.concurrent.atomic.AtomicLong();
+    private long seenLibrary = LIBRARY_CHANGES.get();
+
+    /**
+     * Saves a curve from the overlay panel, which cannot type a name over a game: it gets the
+     * first free "Custom N", to be renamed on this page. The same curve is never saved twice.
+     *
+     * @return the line to show: the name it was saved under, or why it was not
+     */
+    static String saveFromOverlay(android.content.SharedPreferences preferences, EqSpec spec) {
+        Library saved = parsePresets(preferences.getString(CUSTOM_PRESETS, ""));
+        String value = spec.encode();
+        int match = saved.find(value);
+        if (match >= 0) return "Already saved as " + saved.name(match) + ".";
+        String name = null;
+        for (int number = 1; number <= Library.MAX_ENTRIES + 1 && name == null; number++) {
+            if (saved.indexOf("Custom " + number) < 0) name = "Custom " + number;
+        }
+        if (name == null || !saved.put(name, value)) return "Not saved: the list is full (24).";
+        preferences.edit().putString(CUSTOM_PRESETS, saved.encode()).apply();
+        LIBRARY_CHANGES.incrementAndGet();
+        // The panel can be open over this app's own Equalizer page: that page takes the new preset
+        // in now, or its next save, rename, delete or import would write its older list over it.
+        SystemEqPanel page = open.get();
+        if (page != null) page.reloadLibraryIfChanged();
+        return "Saved as " + name + ". Rename it on the Equalizer page.";
+    }
+
+    /** Takes in presets saved on the overlay since this page last looked. */
+    void reloadLibraryIfChanged() {
+        long now = LIBRARY_CHANGES.get();
+        if (disposed || now == seenLibrary) return;
+        seenLibrary = now;
+        library = Library.parse(preferences.getString(CUSTOM_PRESETS, ""), SystemEqPanel::canonicalPreset);
+        rebuildCustomChips();
+        updateValues();
+        updateControls();
+    }
+
     private void storeLibrary() {
         preferences.edit().putString(CUSTOM_PRESETS, library.encode()).apply();
         rebuildCustomChips();
@@ -737,7 +796,10 @@ final class SystemEqPanel extends LinearLayout {
         }
     }
 
-    private void saveSpecs() {
+    private void saveSpecs() { storeSpecs(preferences, specs); }
+
+    /** Keeps the three path settings as the app's draft; the overlay panel stores its changes the same way. */
+    static void storeSpecs(SharedPreferences preferences, EqSpec[] specs) {
         SharedPreferences.Editor edit = preferences.edit();
         for (int path = 0; path < specs.length; path++) {
             String key = PATH_KEYS[path];
@@ -746,6 +808,23 @@ final class SystemEqPanel extends LinearLayout {
             edit.putInt("preamp_half_db" + key, specs[path].preamp);
         }
         edit.apply();
+    }
+
+    /**
+     * Counts a write that started when the count was before. The count it returns is the one the
+     * writer has seen: if another write came in between, -1, so the writer reads again first.
+     */
+    static long countWrite(long before) {
+        if (WRITES.compareAndSet(before, before + 1)) return before + 1;
+        WRITES.incrementAndGet();
+        return -1;
+    }
+
+    /** The overlay panel changed the EQ while this page was away: show what the backend now holds. */
+    void resyncIfChanged() {
+        if (disposed || busy || pending || dragging || seenWrites == WRITES.get()) return;
+        initialRead = true;
+        dispatch(true);
     }
 
     private void rememberIntent(boolean on) {
@@ -762,6 +841,47 @@ final class SystemEqPanel extends LinearLayout {
 
     /** The current state line, for the overview page. */
     String stateText() { return String.valueOf(state.getText()); }
+
+    static final String NOT_BACK_ON = "Off · could not be switched back on";
+
+    /** The Overview tile's text: the short form when the EQ could not be switched back on. */
+    String tileText() {
+        String text = stateText();
+        return text.startsWith(NOT_BACK_ON) ? NOT_BACK_ON : text;
+    }
+
+    /**
+     * The EQ was left on and should be on again, but is off: the device became unsupported, or the
+     * restore after a restart did not succeed. Null when that is not the case, including when the
+     * user switched it off, or switched off its restore at boot. Shortly after a restart, before
+     * the restore has had its time, it is not called a failure yet.
+     */
+    private String notSwitchedBackOn(Map<String, String> data, boolean failed, boolean timeout) {
+        if (timeout || !preferences.getBoolean(EqPrefs.ON_INTENT, false)) return null;
+        if ("1".equals(data.get("eq_enabled")) || positive(data.get("eq_pilot_active"))) return null;
+        if (!supported) {
+            String error = data.getOrDefault("error", "");
+            return NOT_BACK_ON + ". Speaker EQ was on, but this device is not supported right now: "
+                    + (error.contains("GameWindow")
+                    ? "Ayaneo updated GameWindow to a version this app does not know yet. Check for an app update."
+                    : error.isEmpty() ? "check Diagnostics." : error);
+        }
+        if (failed || !data.containsKey("eq_enabled")) return null;
+        if (!preferences.getBoolean(EqPrefs.RESTORE_ON_BOOT, true)) return null;
+        String boot = EqPrefs.bootId();
+        // Recorded by an older build (no boot id yet): fall back to the time.
+        boolean thisBoot = !boot.isEmpty() && preferences.contains(EqPrefs.LAST_BOOT)
+                ? boot.equals(preferences.getString(EqPrefs.LAST_BOOT, ""))
+                : preferences.getLong(EqPrefs.LAST_TIME, 0) >= System.currentTimeMillis() - SystemClock.elapsedRealtime();
+        if (!thisBoot) {
+            // The restore of this boot has not reported yet; it has about a minute.
+            if (SystemClock.elapsedRealtime() < 120_000) return null;
+            return NOT_BACK_ON + ". Speaker EQ was on, but no restore ran after the restart. Switch it on here.";
+        }
+        String outcome = preferences.getString(EqPrefs.LAST_OUTCOME, "");
+        if (!EqPrefs.bootRestoreNeedsAttention(outcome)) return null;
+        return NOT_BACK_ON + " after the restart. " + EqPrefs.describeBootRestore(outcome) + ".";
+    }
     int stateLevel() { return stateLevel; }
 
     /** Shows the result of the most recent restart restore, recorded by the boot receiver. */
@@ -827,6 +947,14 @@ final class SystemEqPanel extends LinearLayout {
             updateControls();
             return;
         }
+        if (!inspect && seenWrites != WRITES.get()) {
+            // The overlay panel wrote since this page last read: never send an older curve over it.
+            pending = false;
+            handler.removeCallbacks(submit);
+            initialRead = true;
+            dispatch(true);
+            return;
+        }
         long wait = inspect || settleWait == null ? 0 : settleWait.getAsLong();
         if (wait > 0) {
             // Kept as the pending change and sent when the path has closed.
@@ -846,6 +974,7 @@ final class SystemEqPanel extends LinearLayout {
         final boolean together = linked();
         state.setText(inspect ? "Checking speaker EQ…" : "Updating speaker EQ…");
         updateControls();
+        final long writesBefore = WRITES.get();
         worker.execute(() -> {
             RootClient.Result result = inspect ? root.inspectSystemEq()
                     : together ? root.setSystemEqV2(requestedEnabled, requested[0].mode(), requested[0].level(),
@@ -857,6 +986,8 @@ final class SystemEqPanel extends LinearLayout {
             activity.runOnUiThread(() -> {
                 if (disposed || activity.isFinishing() || activity.isDestroyed()) return;
                 busy = false;
+                // A write counts once it was attempted: a failed one may still have changed the DSP.
+                seenWrites = inspect ? writesBefore : countWrite(writesBefore);
                 try {
                     reflect(inspect, result, requestedRevision, requestedEnabled);
                 } finally {
@@ -928,7 +1059,9 @@ final class SystemEqPanel extends LinearLayout {
             if (initialRead && !failure && !pilot) reflectStoredSettings(data);
             if (!failure && (!inspect || draftMatches(data))) unappliedDraft = false;
             reflecting = false;
-            setState(describe(data, failure, result.timedOut), failure ? LEVEL_ATTENTION
+            String off = notSwitchedBackOn(data, failure, result.timedOut);
+            if (off != null) setState(off, LEVEL_ATTENTION);
+            else setState(describe(data, failure, result.timedOut), failure ? LEVEL_ATTENTION
                     : enabled.isChecked() && supported ? LEVEL_ON : LEVEL_IDLE);
             updateValues();
         }
@@ -941,7 +1074,7 @@ final class SystemEqPanel extends LinearLayout {
     }
 
     /** The three path settings the backend holds, or null if its answer is not a ten-band layout or is malformed. */
-    private static EqSpec[] backendSpecs(Map<String, String> data) {
+    static EqSpec[] backendSpecs(Map<String, String> data) {
         String layout = data.get("eq_layout");
         String[] suffixes;
         if ("ten".equals(layout)) suffixes = new String[]{"", "", ""};
@@ -1016,12 +1149,12 @@ final class SystemEqPanel extends LinearLayout {
         return "On · " + (paths.isEmpty() ? "Speaker settings verified" : paths);
     }
 
-    private static boolean positive(String value) {
+    static boolean positive(String value) {
         try { return value != null && Integer.parseInt(value) > 0; }
         catch (NumberFormatException ignored) { return false; }
     }
 
-    private static String friendlyError(String error) {
+    static String friendlyError(String error) {
         if (error == null || error.isEmpty() || "none".equals(error)) {
             return "EQ could not be updated. Refresh to check its state.";
         }
@@ -1139,6 +1272,7 @@ final class SystemEqPanel extends LinearLayout {
     }
 
     void dispose() {
+        if (open.get() == this) open.clear();
         disposed = true;
         handler.removeCallbacksAndMessages(null);
         worker.shutdown();

@@ -23,12 +23,29 @@ struct eq_reader {int fd;u32 maps_n,saved_n,read_calls,read_bytes;struct eq_map 
 static struct eq_reader eq_memory;
 static const char *eq_discovery_error;
 static int fail_discovery(const char *s){eq_discovery_error=s;return 0;}
+/* The audio HAL that hosts libagm. Pocket FIT Elite 0409: the AIDL HAL, whose libagm
+ * (pinned by support_guard) keeps the same session, graph, AIF and device layout as
+ * the kalama one, with its session pool at 0x34368 (dynamic symbol sess_pool; read on
+ * the device 2026-12-09, diagnostics/pocket-fit-elite-support-20261209.md). */
+static int key_equals(const struct eq_keys *k,u32 key,u32 value);
+static int eq_fit(void){return eq_device==EQ_DEVICE_FITELITE0409;}
+static const char *eq_hal_pid_property(void){return eq_fit()?"init.svc_debug_pid.vendor.audio-hal-aidl":"init.svc_debug_pid.vendor.audio-hal";}
+static const char *eq_hal_state_property(void){return eq_fit()?"init.svc.vendor.audio-hal-aidl":"init.svc.vendor.audio-hal";}
+static const char *eq_hal_command(void){return eq_fit()?"/vendor/bin/hw/audiohalservice.qti":"/vendor/bin/hw/android.hardware.audio.service_64";}
+static u64 eq_session_pool_offset(void){return eq_fit()?0x34368:0x2ac88;}
+/* The speaker backend: kalama WSA codec DMA (AIF 7, one device calibration key), FIT
+ * Elite secondary MI2S to its smart amplifiers (AIF 16, no device calibration key). */
+static int eq_speaker_device(const char *name,u32 aif,const struct eq_keys *dg,const struct eq_keys *dc){
+ if(dg->n!=1 || !key_equals(dg,0xa2000000,0xa2000001))return 0;
+ if(eq_fit())return !strcmp(name,"MI2S-LPAIF-RX-SECONDARY") && aif==16 && dc->n==0;
+ return !strcmp(name,"CODEC_DMA-LPAIF_WSA-RX-0") && aif==7 && dc->n==1 && key_equals(dc,0xa9000000,2);
+}
 static int identity_read(struct eq_identity *id){
  char pid[128]={0},path[80],cmd[256]={0},stat[2048]={0};u64 number;memset(id,0,sizeof(*id));
- if(__system_property_get("init.svc_debug_pid.vendor.audio-hal",pid)<=0 || !decimal(pid,&number) || number<2 || number>999999 || !property_is("init.svc.vendor.audio-hal","running"))return 0;id->pid=(u32)number;
+ if(__system_property_get(eq_hal_pid_property(),pid)<=0 || !decimal(pid,&number) || number<2 || number>999999 || !property_is(eq_hal_state_property(),"running"))return 0;id->pid=(u32)number;
  int n=read_file("/proc/sys/kernel/random/boot_id",id->boot,39);if(n!=37 || id->boot[36]!='\n')return 0;id->boot[36]=0;
  for(int i=0;i<36;i++)if(!((id->boot[i]>='0'&&id->boot[i]<='9')||(id->boot[i]>='a'&&id->boot[i]<='f')||id->boot[i]=='-'))return 0;
- snprintf(path,sizeof(path),"/proc/%u/cmdline",id->pid);n=read_file(path,cmd,sizeof(cmd)-1);if(n<1 || strcmp(cmd,"/vendor/bin/hw/android.hardware.audio.service_64"))return 0;
+ snprintf(path,sizeof(path),"/proc/%u/cmdline",id->pid);n=read_file(path,cmd,sizeof(cmd)-1);if(n<1 || strcmp(cmd,eq_hal_command()))return 0;
  snprintf(path,sizeof(path),"/proc/%u/stat",id->pid);n=read_file(path,stat,sizeof(stat)-1);if(n<=0 || n>=(int)sizeof(stat)-1)return 0;stat[n]=0;char *p=strrchr(stat,')');if(!p || p[1]!=' ')return 0;p+=2;
  for(int i=0;i<19;i++){p=strchr(p,' ');if(!p)return 0;while(*p==' ')p++;}char *end=strchr(p,' ');if(!end)return 0;*end=0;return decimal(p,&id->ticks);
 }
@@ -110,7 +127,7 @@ static int discover(struct eq_snapshot *out){
  struct eq_reader *m=&eq_memory;memset(m,0,sizeof(*m));m->fd=-1;memset(out,0,sizeof(*out));eq_discovery_error="discovery_failed";
  if(!identity_read(&out->id) || !maps_read(m,&out->id))return fail_discovery("identity_or_maps");char path[80];snprintf(path,sizeof(path),"/proc/%u/mem",out->id.pid);m->fd=open(path,O_RDONLY|O_CLOEXEC);if(m->fd<0)return fail_discovery("process_memory_unavailable");
  unsigned char raw[288],head[16];u64 seen[64]={0};u32 ids[64]={0},count=0;int ok=0;
- if(!memory_read(m,out->id.bias+0x2ac88,raw,8,1))goto done;out->id.pool=pointer64(raw);if(!out->id.pool || out->id.pool%8 || !memory_read(m,out->id.pool,head,16,1))goto done;
+ if(!memory_read(m,out->id.bias+eq_session_pool_offset(),raw,8,1))goto done;out->id.pool=pointer64(raw);if(!out->id.pool || out->id.pool%8 || !memory_read(m,out->id.pool,head,16,1))goto done;
  u64 at=pointer64(head),tail=pointer64(head+8),previous=out->id.pool;
  while(at!=out->id.pool){
   if(!at || at%8 || count>=63)goto done;for(u32 i=0;i<count;i++)if(seen[i]==at)goto done;
@@ -128,7 +145,7 @@ static int discover(struct eq_snapshot *out){
      for(int i=0;i<4;i++)r.device_media[i]=get32(dm+i*4);if(!keys_read(m,aif,0x28,&r.agkv) || !keys_read(m,aif,0x38,&r.ackv) || !keys_read(m,dm,0x10,&r.dgkv) || !keys_read(m,dm,0x20,&r.dckv))goto done;
      struct eq_keys merged=r.sgkv;if(!merge_keys(&merged,&r.agkv) || !merge_keys(&merged,&r.dgkv))goto done;if(key_equals(&merged,0xa2000000,0xa2000001)){speaker=1;int profile=route_profile(&merged);if(profile<0)reasons|=EQ_REJECT_GRAPH;else {r.profile=(u32)profile;profile_known=1;}}
      else reasons|=EQ_REJECT_DEVICE;
-     if(strcmp(name,"CODEC_DMA-LPAIF_WSA-RX-0") || r.aif_id!=7 || r.dgkv.n!=1 || !key_equals(&r.dgkv,0xa2000000,0xa2000001) || r.dckv.n!=1 || !key_equals(&r.dckv,0xa9000000,2))reasons|=EQ_REJECT_DEVICE;
+     if(!eq_speaker_device(name,r.aif_id,&r.dgkv,&r.dckv))reasons|=EQ_REJECT_DEVICE;
     }ap=aa;aa=pointer64(aif);
    }if(ap!=atail)goto done;
    if(speaker){if(!stream_calibration_supported(&r.sckv,stream_key(&r.sgkv)) || (r.ackv.n && (r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000)))reasons|=EQ_REJECT_CALIBRATION;

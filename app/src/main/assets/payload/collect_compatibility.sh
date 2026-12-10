@@ -140,6 +140,13 @@ copy_evidence /vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb vendor/Q
 # Which speaker path a stream takes, and the graph keys Speaker EQ looks up.
 copy_optional /vendor/etc/audio/sku_kalama/resourcemanager_kalama_qrd.xml vendor/resourcemanager_kalama_qrd.xml 16777216 || :
 copy_optional /vendor/etc/usecaseKvManager.xml vendor/usecaseKvManager.xml 16777216 || :
+# Pocket FIT Elite (sun platform, AIDL audio HAL): its own file paths, on that model only.
+if [ "$(getprop ro.product.model 2>/dev/null)" = 'Pocket FIT Elite' ]; then
+    copy_optional /vendor/etc/audio/audio_module_config_primary.xml vendor/audio_module_config_primary.xml 16777216 || :
+    copy_optional /vendor/etc/audio/sku_sun/mixer_paths_sun_qrd_sku2.xml vendor/mixer_paths_sun_qrd_sku2.xml 16777216 || :
+    copy_optional /vendor/etc/audio/sku_sun/resourcemanager_sun_qrd_sku2.xml vendor/resourcemanager_sun_qrd_sku2.xml 16777216 || :
+    copy_optional /vendor/etc/acdbdata/sun_qrd_sku2/QRD_sun_sku2_acdb_cal.acdb vendor/QRD_sun_sku2_acdb_cal.acdb 16777216 || :
+fi
 
 note ''
 note '=== Audio libraries Speaker EQ depends on ==='

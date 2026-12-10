@@ -101,6 +101,24 @@ final class LiveDsp {
      * One line of the guided Verify tweaks: whether the DSP of the path the muted sample was sent
      * to (an expander group) was read while it played.
      */
+    /**
+     * On the Pocket FIT Elite a helper that answers eq_supported=0 (an older build) or stopped
+     * before it looked at the routes (eq_status=blocked) read nothing; say so instead of
+     * suggesting headphones. Every other device keeps {@link #guidedLine(int, boolean, String)}
+     * unchanged.
+     */
+    static String guidedLine(int group, boolean timedOut, String output, String device) {
+        if ("fitelite".equals(device) && !timedOut && output != null
+                && output.matches("(?s)(.*\\n)?eq_supported=0\\r?(\\n.*)?")) {
+            return GROUP_NAMES[group] + ": the DSP cannot be read on this device yet.";
+        }
+        if ("fitelite".equals(device) && !timedOut && output != null
+                && output.matches("(?s)(.*\\n)?eq_status=blocked\\r?(\\n.*)?")) {
+            return GROUP_NAMES[group] + ": the DSP read could not start; verify again.";
+        }
+        return guidedLine(group, timedOut, output);
+    }
+
     static String guidedLine(int group, boolean timedOut, String output) {
         String name = GROUP_NAMES[group];
         if (timedOut) return name + ": the DSP read took too long.";
@@ -163,7 +181,7 @@ final class LiveDsp {
         String device = fields.get("eq_device_profile");
         if (!"1".equals(fields.get("eq_supported")) || device == null
                 || !("evo0708".equals(device) || "dmg0708".equals(device) || "dmg0303".equals(device)
-                || "smini0123".equals(device))) {
+                || "smini0123".equals(device) || "fitelite0409".equals(device))) {
             return failed("0".equals(fields.get("eq_supported")) ? Why.UNSUPPORTED : Why.FAILED);
         }
         int flags;
@@ -178,11 +196,15 @@ final class LiveDsp {
         if (flags > 31 || error != null && (error.startsWith("memory_canary")
                 || "profile_or_libraries_changed".equals(error))) return failed(Why.FAILED);
         boolean dmg = device.startsWith("dmg");
-        boolean smini = "smini0123".equals(device);
+        // The FIT Elite reads like the S mini: both switches are on the Primary filter stage.
+        boolean smini = "smini0123".equals(device) || "fitelite0409".equals(device);
         // On the S mini the game (Primary) stage carries both switches: the ULL bass flag replaces its
         // bass cut with one flat stage, and the Media gain flag sets its pregain to 0 dB.
-        boolean ull = known.contains("ull1") || known.contains("ull2") || smini && known.contains("primary");
-        Why ullWhy = read.contains("ull1") || read.contains("ull2") || smini && read.contains("primary")
+        // The FIT Elite has no bass cut on ULL: its ULL stage is the one the module adds, so only
+        // a Primary read shows the bass switch there.
+        boolean fit = "fitelite0409".equals(device);
+        boolean ull = !fit && (known.contains("ull1") || known.contains("ull2")) || smini && known.contains("primary");
+        Why ullWhy = !fit && (read.contains("ull1") || read.contains("ull2")) || smini && read.contains("primary")
                 ? Why.FAILED : Why.NO_PLAYBACK;
         String pregainPath = smini ? "primary" : "media_shared";
         boolean pregain = (dmg || smini) && known.contains(pregainPath);
@@ -214,9 +236,22 @@ final class LiveDsp {
         boolean pregain = newer.pregainRead || pregainRead;
         int mergedGain = newer.gain >= 0 ? newer.gain : gain;
         int[] mergedExpander = new int[3];
-        for (int group = 0; group < 3; group++) mergedExpander[group] = newer.expander[group] >= 0 ? newer.expander[group] : expander[group];
-        return new LiveDsp(newer.device, newer.flags, ull, newer.ullWhy, pregain, mergedGain, newer.mediaWhy,
-                mergedExpander, newer.expanderWhy);
+        Why[] mergedWhy = new Why[3];
+        for (int group = 0; group < 3; group++) {
+            mergedExpander[group] = newer.expander[group] >= 0 ? newer.expander[group] : expander[group];
+            mergedWhy[group] = keptWhy(newer.expanderWhy[group], expanderWhy[group]);
+        }
+        return new LiveDsp(newer.device, newer.flags, ull, keptWhy(newer.ullWhy, ullWhy), pregain, mergedGain,
+                keptWhy(newer.mediaWhy, mediaWhy), mergedExpander, mergedWhy);
+    }
+
+    /**
+     * A later check that had no playback on a path says nothing new about it: the reason
+     * from the check that did reach the path (or its read) stays, so a later Verify step on
+     * another path cannot turn "the last check failed" into "no playback".
+     */
+    private static Why keptWhy(Why newer, Why older) {
+        return newer == Why.NO_PLAYBACK && older != null && older != Why.NONE ? older : newer;
     }
 
     Reading ullBass() { return reading(ullRead, ULL_BASS_BYPASS); }
@@ -231,7 +266,7 @@ final class LiveDsp {
 
     /** True when only one part of the Media gain switch was read. */
     boolean mediaGainPartial() {
-        boolean hasPregain = device.startsWith("dmg") || "smini0123".equals(device);
+        boolean hasPregain = device.startsWith("dmg") || "smini0123".equals(device) || "fitelite0409".equals(device);
         return gain < 0 || hasPregain && !pregainRead;
     }
 
@@ -250,9 +285,9 @@ final class LiveDsp {
 
     /** One line for the Diagnostics summary. */
     String summary() {
-        boolean smini = "smini0123".equals(device);
-        StringBuilder line = new StringBuilder("ULL bass cut: ")
-                .append(describe(ullBass(), ullWhy, smini ? "ULL or game" : "ULL", "bypass"))
+        boolean smini = "smini0123".equals(device) || "fitelite0409".equals(device);
+        StringBuilder line = new StringBuilder("fitelite0409".equals(device) ? "Primary bass cut: " : "ULL bass cut: ")
+                .append(describe(ullBass(), ullWhy, "fitelite0409".equals(device) ? "Primary" : smini ? "ULL or game" : "ULL", "bypass"))
                 .append(" · Media gain: ").append(describe(mediaGain(), mediaWhy, smini ? "Media or game" : "Media",
                         "0 dB" + (mediaGainPartial() && mediaGain() != Reading.NOT_READ ? " (part read)" : "")));
         for (int group = 0; group < 3; group++) {

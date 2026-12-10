@@ -76,10 +76,43 @@ public final class BootReceiver extends BroadcastReceiver {
         prefs.edit().putLong(EqPrefs.LAST_TIME, System.currentTimeMillis())
                 .putString(EqPrefs.LAST_OUTCOME, outcome)
                 .putInt(EqPrefs.LAST_ATTEMPTS, attempts)
+                .putString(EqPrefs.LAST_BOOT, EqPrefs.bootId())
                 .putString(EqPrefs.LAST_DETAIL, detail).apply();
         if ("applied".equals(outcome)) {
             new Handler(Looper.getMainLooper()).post(() ->
                     Toast.makeText(app, "Speaker EQ restored", Toast.LENGTH_SHORT).show());
+        } else if (EqPrefs.bootRestoreNeedsAttention(outcome)) {
+            announceOff(app);
+        }
+    }
+
+    private static final String CHANNEL = "speaker-eq";
+    private static final int NOTIFICATION_ID = 3;
+
+    /** One notification: the EQ was on before the restart and could not be switched back on. */
+    private static void announceOff(Context context) {
+        android.app.NotificationManager manager = context.getSystemService(android.app.NotificationManager.class);
+        if (manager == null) return;
+        manager.createNotificationChannel(new android.app.NotificationChannel(CHANNEL, "Speaker EQ",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(context, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        android.app.PendingIntent tap = android.app.PendingIntent.getActivity(context, 1, open,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+        android.app.Notification notification = new android.app.Notification.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle("Speaker EQ is off")
+                .setContentText("It could not be switched back on after the restart. Open "
+                        + MainActivity.APP_NAME + " for details.")
+                .setStyle(new android.app.Notification.BigTextStyle().bigText("It could not be switched back on "
+                        + "after the restart. Open " + MainActivity.APP_NAME + " for details."))
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .build();
+        try {
+            manager.notify(NOTIFICATION_ID, notification);
+        } catch (SecurityException notAllowed) {
+            // Notifications were switched off for the app: the Equalizer page still says it.
         }
     }
 

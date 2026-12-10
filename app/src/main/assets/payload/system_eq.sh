@@ -129,6 +129,15 @@ eq_monitor_source() {
     [ -x "$EQ_SOURCE/system-eq-native" ] || fail 'Route monitor executable permission is missing'
 }
 
+# The FIT Elite (Android 16) has no VNDK: with /vendor/lib64 first, the system
+# libbinder_ndk.so binds to the vendor libbinder.so and libagmclient.so cannot load.
+# The profile comes from the model, type and build properties, not the caller.
+eq_library_path() {
+    if [ "$(getprop ro.build.display.id):$(getprop ro.product.model):$(getprop ro.product.device.type)" = '01.00_20260409_private_user:Pocket FIT Elite:' ]; then
+        printf '%s' /system/lib64:/vendor/lib64
+    else printf '%s' /vendor/lib64:/apex/com.android.vndk.v33/lib64:/system/lib64; fi
+}
+
 eq_monitor() {
     # Existing operations have priority. A first-use monitor creates no BASE.
     if [ -d "$BASE" ]; then
@@ -141,7 +150,7 @@ eq_monitor() {
     eq_monitor_source
     # The native guard verifies exact model, firmware, vendor library and ACDB
     # hashes. --routes only reads bounded HAL metadata and has an 8-second alarm.
-    LD_LIBRARY_PATH=/vendor/lib64:/apex/com.android.vndk.v33/lib64:/system/lib64 "$EQ_SOURCE/system-eq-native" --routes
+    LD_LIBRARY_PATH=$(eq_library_path) "$EQ_SOURCE/system-eq-native" --routes
 }
 
 eq_validate_runtime_assets() {
@@ -266,6 +275,8 @@ eq_supported() {
         0708|0303|evo0708) return 0;;
         # Testing: Media, ULL and Primary (game) stages, like the DMG.
         smini0123) return 0;;
+        # Testing: the ULL stages every installed FIT calibration adds, Media and Primary.
+        fitelite0409) return 0;;
         *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303, Pocket EVO 0708 and Pocket S mini 0123'; return 1;;
     esac
 }
@@ -295,7 +306,7 @@ eq_native() {
     eq_report_state
     # The root executable lives under /data, so explicitly locate the inspected
     # vendor HIDL client and its Android 13 VNDK dependencies before exec.
-    EQ_NATIVE_OUTPUT=$(LD_LIBRARY_PATH=/vendor/lib64:/apex/com.android.vndk.v33/lib64:/system/lib64 "$EQ_RUNTIME/system-eq-native" "$@" 2>&1)
+    EQ_NATIVE_OUTPUT=$(LD_LIBRARY_PATH=$(eq_library_path) "$EQ_RUNTIME/system-eq-native" "$@" 2>&1)
     eq_native_rc=$?
     EQ_NATIVE_PENDING_COUNT=$(printf '%s\n' "$EQ_NATIVE_OUTPUT" | sed -n 's/^eq_restore_pending_count=//p')
     # Missing, duplicate, signed or malformed pending counts can never certify

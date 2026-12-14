@@ -6,6 +6,8 @@ import shutil
 import sys
 import unittest
 
+import refusals
+
 import test_firmware_backend as existing
 
 
@@ -101,7 +103,7 @@ media_gain_unity_supported && echo media_gain_supported
         for model, device_type, firmware in identities:
             with self.subTest(model=model, device_type=device_type, firmware=firmware):
                 body = self.support_mocks(model=model, device_type=device_type, firmware=firmware)
-                self.assertNotEqual(self.run_backend(body + '\nsupport_check\n').returncode, 0)
+                refusals.assert_refused(self, body + '\nsupport_check\n', refusals.IDENTITY)
 
     def test_unsupported_message_lists_the_new_profile(self):
         # Later checks overwrite the reason on a mocked device, so read the script's own text.
@@ -134,8 +136,8 @@ file_sha256() { printf '%s' "$TEST_APK"; }
                       for profile in ['0708', '0303'] for mask in range(1, 8)]
         for override in overrides:
             with self.subTest(override=override):
-                result = self.run_backend(self.support_mocks(overrides=override) + '\nsupport_check\n')
-                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                refusals.assert_refused(self, self.support_mocks(overrides=override) + '\nsupport_check\n',
+                                        refusals.TABLE, refusals.CALIBRATION, refusals.MIXER)
 
     def test_smini_files_rejected_on_the_dmg(self):
         self.own_module()
@@ -143,7 +145,7 @@ file_sha256() { printf '%s' "$TEST_APK"; }
             with self.subTest(mixer=name):
                 override = {'mixer': digest(CONFIG / f'mixer_paths_kalama_qrd_dvt.{name}.xml')}
                 body = existing.FirmwareBackendTests.support_mocks(self, '0708', overrides=override)
-                self.assertNotEqual(self.run_backend(body + '\nsupport_check\n').returncode, 0)
+                refusals.assert_refused(self, body + '\nsupport_check\n', refusals.MIXER)
 
     def test_all_known_smini_patches_require_owned_module(self):
         patches = [{'acdb': digest(CONFIG / f'QRD_DVT_acdb_cal.expander_{mask}.acdb')} for mask in (1, 7, 8, 16, 31)]
@@ -155,7 +157,7 @@ file_sha256() { printf '%s' "$TEST_APK"; }
         for override in patches:
             with self.subTest(override=override):
                 body = self.support_mocks(overrides=override) + '\nsupport_check\n'
-                self.assertNotEqual(self.run_backend(body).returncode, 0)
+                refusals.assert_refused(self, body, refusals.UNOWNED)
                 module = self.own_module()
                 result = self.run_backend(body)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -174,7 +176,7 @@ file_sha256() { printf '%s' "$TEST_APK"; }
                   'expander_media=1\null_bass_bypass=1\nmedia_gain_unity=1\n')
         body = self.support_mocks(overrides={'acdb': old[31]}) + '\nsupport_check\n'
         # Without the app's own module it is an unknown patched file, as before.
-        self.assertNotEqual(self.run_backend(body).returncode, 0)
+        refusals.assert_refused(self, body, refusals.UNOWNED)
         self.own_module()
         result = self.run_backend(body)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -196,7 +198,7 @@ file_sha256() { printf '%s' "$TEST_APK"; }
         self.assertIn('ull_bass_bypass_state=configured', fields_now)
         # Superseded hashes belong to the S mini only.
         dmg = existing.FirmwareBackendTests.support_mocks(self, '0708', overrides={'acdb': old[31]})
-        self.assertNotEqual(self.run_backend(dmg + '\nsupport_check\n').returncode, 0)
+        refusals.assert_refused(self, dmg + '\nsupport_check\n', refusals.CALIBRATION)
 
     def test_every_option_stages_the_smini_files(self):
         for mask in (0, 1, 2, 4, 7, 8, 16, 24, 31):
@@ -265,8 +267,12 @@ APPLY_PENDING=0
                         self.assertFalse(target.exists())
                     else:
                         self.assertEqual(target.read_bytes(), source.read_bytes())
+        # A fresh transaction: the loop above left one open, which alone would refuse the next.
+        shutil.rmtree(self.base / 'apply-rollback', ignore_errors=True)
+        shutil.rmtree(self.directory / 'module', ignore_errors=True)
         result = self.run_backend(self.select() + 'validate_payload\nbegin_apply_transaction\nstage_module 0 0 0 0 0 0 0 0 0 0 0 fast\n')
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn('error=Invalid primary output options', result.stdout)
 
     def test_game_path_status_and_config(self):
         self.own_module()
@@ -312,6 +318,8 @@ APPLY_PENDING=0
             self.assertEqual(lines, [expected] if expected else [])
         result = self.run_backend(self.select() + 'prepare_state\nwrite_config 0 0 aya 1 0 0 0 0 0 0 recommended "" 0 0 0 0 1\n')
         self.assertNotEqual(result.returncode, 0)
+        # Refused before anything is written: the last valid choice stays.
+        self.assertEqual([l for l in (self.state / 'config').read_text().splitlines() if l.startswith('game_path')], ['game_path=ull'])
 
     def test_boot_worker_profile_hashes_need_no_config_assets(self):
         self.own_module()

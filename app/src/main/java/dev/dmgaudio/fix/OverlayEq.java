@@ -50,12 +50,17 @@ final class OverlayEq {
     private final Button[] pathChips = new Button[4];
     private static final int ALL = -1;
     private final java.util.List<Button> presetChips = new java.util.ArrayList<>();
+    /** The user's preset chips with their curves, and the built-in ones, for marking the one in use. */
+    private final java.util.List<Button> customChipList = new java.util.ArrayList<>();
+    private final java.util.List<String> customValues = new java.util.ArrayList<>();
+    private final Button[] builtInChips = new Button[SystemEqPanel.PRESET_NAMES.length];
     private Button power;
     private TextView state;
     private TextView allWarning;
     /** The path edited (0 Primary, 1 ULL, 2 Media), or ALL: one setting for every path. */
     private int path;
     private boolean enabled;
+    private SpectrumView spectrum;
     private boolean powerDirty;
     private boolean usable;
     private boolean loaded;
@@ -92,6 +97,7 @@ final class OverlayEq {
                 Ui.STROKE, 2, 3, false));
         panel.setPadding(dp(12), dp(8), dp(12), dp(10));
         panel.setClickable(true); // A touch on the panel never reaches the cover behind it.
+        panel.setFocusable(false); // Clickable, but not something the controller selects.
 
         LinearLayout header = Ui.row(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -155,7 +161,7 @@ final class OverlayEq {
             column.addView(values[index], new LinearLayout.LayoutParams(-1, -2));
             BandSlider fader = new BandSlider(context);
             fader.setMax(24);
-            fader.setFocusable(false); // Touch only: the game keeps the controller.
+            fader.setFocusable(padOn()); // Touch only unless the controller is on: the game keeps it.
             fader.setFocusableInTouchMode(false);
             faders[index] = fader;
             column.addView(fader, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -168,7 +174,7 @@ final class OverlayEq {
                     shown().gains[band] = progress - 12;
                     edited();
                     showValues();
-                    if (!tracking) queue(EqPrefs.DEFAULT_WRITE_DELAY_MS);
+                    if (!tracking) queue(writeDelay());
                 }
                 @Override public void onStartTrackingTouch(SeekBar view) {
                     tracking = true;
@@ -177,12 +183,15 @@ final class OverlayEq {
                 @Override public void onStopTrackingTouch(SeekBar view) {
                     tracking = false;
                     // Written when the fader is let go, as on the Equalizer page.
-                    if (anyDirty()) queue(EqPrefs.DEFAULT_WRITE_DELAY_MS);
+                    if (anyDirty()) queue(writeDelay());
                 }
             });
             bank.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
         }
-        Ui.add(panel, bank, 6);
+        // Spectrum bars behind the faders, as on the Equalizer page: a removable module.
+        spectrum = SpectrumView.FEATURE ? new SpectrumView(context) : null;
+        // A fixed height: a bar view that fills a wrapping frame would take the whole screen.
+        Ui.add(panel, SpectrumView.behind(context, spectrum, bank, dp(BANK_DP - 32), dp(16), 0, false), 6);
         bank.getLayoutParams().height = dp(BANK_DP);
 
         HorizontalScrollView scroller = new HorizontalScrollView(context);
@@ -193,7 +202,7 @@ final class OverlayEq {
         for (int index = 0; index < library.size(); index++) addCustom(presets, library.name(index), library.value(index));
         for (int index = 0; index < SystemEqPanel.PRESET_NAMES.length; index++) {
             final int[] gains = SystemEqPanel.PRESETS[index];
-            addPreset(presets, -1, SystemEqPanel.PRESET_NAMES[index], () -> {
+            builtInChips[index] = addPreset(presets, -1, SystemEqPanel.PRESET_NAMES[index], () -> {
                 // The preamp choice of the path is kept, as on the Equalizer page.
                 System.arraycopy(gains, 0, shown().gains, 0, EqSpec.BANDS);
                 return true;
@@ -208,6 +217,7 @@ final class OverlayEq {
                 Library now = SystemEqPanel.parsePresets(preferences.getString(SystemEqPanel.CUSTOM_PRESETS, ""));
                 int added = now.find(shown().encode());
                 if (added >= 0) addCustom(presetRow, now.name(added), now.value(added));
+                markPreset();
             }
         });
         scroller.addView(presets);
@@ -228,15 +238,35 @@ final class OverlayEq {
     private int customChips;
 
     private void addCustom(LinearLayout row, String name, String value) {
-        addPreset(row, customChips++, name, () -> {
+        customChipList.add(addPreset(row, customChips++, name, () -> {
             EqSpec saved = EqSpec.decode(value);
             if (saved == null) return false;
             shown().set(saved);
             return true;
-        });
+        }));
+        customValues.add(value);
     }
 
-    private void addPreset(LinearLayout row, int at, String name, Preset preset) {
+    /** The preset the faders match, as on the Equalizer page: one of the user's first, else a built-in one. */
+    static int[] matching(EqSpec spec, java.util.List<String> custom) {
+        for (int index = 0; index < custom.size(); index++) {
+            if (spec.sameSound(EqSpec.decode(custom.get(index)))) return new int[] {index, -1};
+        }
+        for (int index = 0; index < SystemEqPanel.PRESETS.length; index++) {
+            if (java.util.Arrays.equals(SystemEqPanel.PRESETS[index], spec.gains)) return new int[] {-1, index};
+        }
+        return new int[] {-1, -1};
+    }
+
+    private void markPreset() {
+        int[] match = matching(shown(), customValues);
+        for (int index = 0; index < customChipList.size(); index++) customChipList.get(index).setSelected(index == match[0]);
+        for (int index = 0; index < builtInChips.length; index++) {
+            if (builtInChips[index] != null) builtInChips[index].setSelected(index == match[1]);
+        }
+    }
+
+    private Button addPreset(LinearLayout row, int at, String name, Preset preset) {
         Button chip = quiet(Ui.chip(context, name));
         chip.setOnClickListener(view -> {
             if (!usable || !preset.apply()) return;
@@ -248,12 +278,32 @@ final class OverlayEq {
         params.setMarginEnd(dp(6));
         row.addView(chip, at, params);
         presetChips.add(chip);
+        return chip;
+    }
+
+    /**
+     * With Controller in the EQ panel on, the chips and faders take the D-pad focus; the first
+     * fader starts with it. Off, everything stays touch only.
+     */
+    void useController() {
+        if (!padOn() || faders.length == 0) return;
+        View first = faders[0];
+        first.post(first::requestFocus);
+    }
+
+    /** The first controller press: leave touch mode and start on the first fader. */
+    void focusFirst() {
+        if (faders.length > 0 && faders[0] != null) faders[0].requestFocusFromTouch();
+    }
+
+    private boolean padOn() {
+        return preferences.getBoolean(EqPrefs.OVERLAY_CONTROLLER, false);
     }
 
     /** No click sounds over a game. */
-    private static Button quiet(Button button) {
+    private Button quiet(Button button) {
         Ui.sound(button, Sfx.NONE);
-        button.setFocusable(false);
+        button.setFocusable(padOn()); // Touch only unless the controller is on: the game keeps it.
         return button;
     }
 
@@ -311,6 +361,11 @@ final class OverlayEq {
                 if (pending) queue(0);
             });
         });
+    }
+
+    /** Delay EQ writes from the Equalizer page applies here too (owner, 2026-12-11). */
+    private long writeDelay() {
+        return EqPrefs.writeDelayMs(EqPrefs.writeDelaySeconds(preferences));
     }
 
     private void queue(long delay) {
@@ -502,6 +557,7 @@ final class OverlayEq {
             values[band].setText(half == 0 ? "0" : (half > 0 ? "+" : "−") + (Math.abs(half) / 2)
                     + (Math.abs(half) % 2 == 1 ? ".5" : ""));
         }
+        markPreset();
     }
 
     private int dp(int value) { return Math.round(value * context.getResources().getDisplayMetrics().density); }

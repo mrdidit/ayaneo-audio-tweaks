@@ -350,14 +350,45 @@ public final class RouteOverlayService extends Service {
      */
     private void openEqPanel() {
         if (stopped || cover != null) return;
-        cover = new FrameLayout(overlayContext);
+        boolean pad = overlayContext.getSharedPreferences(EqPrefs.FILE, 0).getBoolean(EqPrefs.OVERLAY_CONTROLLER, false);
+        cover = new FrameLayout(overlayContext) {
+            // With the controller on: B (or Back) closes the panel once nothing inside used it,
+            // so a held fader is put down first.
+            /** The panel closes with the screen: nothing of it stays open, or awake, behind a dark screen. */
+            @Override public void onScreenStateChanged(int screenState) {
+                super.onScreenStateChanged(screenState);
+                if (screenState == SCREEN_STATE_OFF) post(RouteOverlayService.this::closeEqPanel);
+            }
+
+            @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+                int code = event.getKeyCode();
+                // The panel was opened by touch, so the window is in touch mode and no control has the
+                // focus: the first D-pad or A press leaves touch mode and puts it on the first fader.
+                // The focus on the cover itself counts as none: A there would be a tap that closes the panel.
+                View focused = findFocus();
+                if ((focused == null || focused == this) && eqPanel != null && pressesIntoPanel(code)) {
+                    if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) eqPanel.focusFirst();
+                    return true;
+                }
+                if (super.dispatchKeyEvent(event)) return true;
+                if (code != android.view.KeyEvent.KEYCODE_BUTTON_B && code != android.view.KeyEvent.KEYCODE_BACK
+                        && code != android.view.KeyEvent.KEYCODE_ESCAPE) return false;
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP) closeEqPanel();
+                return true;
+            }
+        };
         cover.setBackgroundColor(Palette.alpha(Ui.SHADOW, Math.round(OverlayEq.COVER_DIM * 255)));
         cover.setOnClickListener(view -> closeEqPanel());
+        // A tap closes the panel, but the controller never selects the cover: a clickable view is
+        // focusable by default, and the first D-pad press gave it the focus, so A closed the panel.
+        cover.setFocusable(false);
+        cover.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
         eqPanel = new OverlayEq(overlayContext, root, this::closeEqPanel);
         View panel = eqPanel.build(lastEqPath);
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(dp(560), -2, Gravity.CENTER);
         panelParams.setMargins(dp(12), dp(12), dp(12), dp(12));
         cover.addView(panel, panelParams);
+        if (pad) eqPanel.useController();
         cover.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             int width = Math.min(dp(560), Math.max(1, right - left - dp(24)));
             if (panel.getLayoutParams().width != width) {
@@ -368,7 +399,8 @@ public final class RouteOverlayService extends Service {
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                // Touch only by default: not focusable, so the game keeps the controller.
+                (pad ? 0 : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.LEFT;
         // The app's own blips stay quiet while a game plays under the panel.
@@ -378,6 +410,17 @@ public final class RouteOverlayService extends Service {
         } catch (RuntimeException error) {
             android.util.Log.w("AudioTweaks", "Could not show the EQ panel", error);
             closeEqPanel();
+        }
+    }
+
+    private static boolean pressesIntoPanel(int code) {
+        switch (code) {
+            case android.view.KeyEvent.KEYCODE_DPAD_UP: case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT: case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
+            case android.view.KeyEvent.KEYCODE_DPAD_CENTER: case android.view.KeyEvent.KEYCODE_BUTTON_A:
+                return true;
+            default:
+                return false;
         }
     }
 

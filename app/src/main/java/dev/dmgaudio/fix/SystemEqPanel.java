@@ -87,6 +87,7 @@ final class SystemEqPanel extends LinearLayout {
     /** 0 edits every path together; 1..3 edit one path. */
     private int scope;
     private final Switch enabled;
+    private final SpectrumView spectrum;
     private final View stateDot;
     private final TextView state;
     private final EqCurveView curve;
@@ -105,6 +106,9 @@ final class SystemEqPanel extends LinearLayout {
     private final Switch restoreOnBoot;
     private final TextView bootResult;
     private final Button reset;
+    /** Shown only while the original filters need putting back: the notice and its one action. */
+    private final LinearLayout restoreRow;
+    private final Button restore;
     private final Button refresh;
     private final Button fullScreen;
     private static final String SAMPLE_IDLE = "A short tune with bass, to hear the EQ without a game. ";
@@ -163,6 +167,21 @@ final class SystemEqPanel extends LinearLayout {
         stateParams.setMarginStart(dp(8));
         stateRow.addView(state, stateParams);
         Ui.add(main, stateRow, 2);
+        // Right under the switch, and only while it is needed: it does the restore and nothing else.
+        restoreRow = Ui.row(activity);
+        restoreRow.setGravity(Gravity.CENTER_VERTICAL);
+        restoreRow.setBackground(new Ui.PixelBox(activity, Ui.SURFACE_HIGH, Ui.WARNING, 2, 0, false));
+        restoreRow.setPadding(dp(12), dp(8), dp(8), dp(8));
+        TextView restoreSaid = Ui.label(activity, RESTORE_NOTE, 14, Ui.TEXT);
+        restoreRow.addView(restoreSaid, new LayoutParams(0, -2, 1));
+        restore = Ui.button(activity, "Restore filters", Ui.BUTTON_PRIMARY);
+        LayoutParams restoreParams = new LayoutParams(-2, -2);
+        restoreParams.setMarginStart(dp(12));
+        restoreRow.addView(restore, restoreParams);
+        restoreRow.setVisibility(GONE);
+        Ui.add(main, restoreRow, 8);
+        Help.set(restore, "Restore filters", "Puts the original speaker filters back after a change that did not "
+                + "finish, and leaves Speaker EQ off. It appears only while that is needed.");
         library = Library.parse(preferences.getString(CUSTOM_PRESETS, ""), SystemEqPanel::canonicalPreset);
         loadSpecs();
         RadioGroup scopeModes = Ui.segments(activity);
@@ -238,7 +257,9 @@ final class SystemEqPanel extends LinearLayout {
             column.addView(name, new LayoutParams(-1, -2));
             bank.addView(column, new LayoutParams(0, -2, 1));
         }
-        Ui.add(main, bank, 12);
+        // Spectrum bars behind the faders, between the value and name labels: a removable module.
+        spectrum = SpectrumView.FEATURE ? new SpectrumView(activity) : null;
+        Ui.add(main, SpectrumView.behind(activity, spectrum, bank, dp(160), dp(16), 0, false), 12);
         Ui.add(main, Ui.label(activity, "Drag a cap · 0.5 dB steps · applied when you let go · gamepad: A, then ↑ ↓",
                 12, Ui.FAINT), 8);
         LinearLayout actions = Ui.row(activity);
@@ -273,8 +294,7 @@ final class SystemEqPanel extends LinearLayout {
         listen.addView(sampleNote, sampleNoteParams);
         Ui.add(main, listen, 8);
         Help.set(reset, "Reset flat", "Sets every band of the path being edited back to 0 dB. The Auto, Curve peak or Manual preamp "
-                + "choice is kept. After a failed change this button reads Restore filters and puts the original "
-                + "speaker filters back.");
+                + "choice is kept; a Manual preamp goes back to 0 dB.");
         Help.set(refresh, "Refresh EQ", "Reads the equaliser's state from the device again. It changes nothing.");
         Help.set(fullScreen, "Full screen", "Opens the faders, the curve and the presets on the whole screen, "
                 + "with longer faders. Changes apply the same way as here.");
@@ -292,10 +312,11 @@ final class SystemEqPanel extends LinearLayout {
         writeDelay.setProgress(EqPrefs.writeDelaySeconds(preferences));
         Ui.add(pacing, writeDelay, 0);
         Help.set(writeDelay, "Delay EQ writes", "How long the EQ waits after your last fader change before it writes "
-                + "to the speakers, from 0 to 10 seconds. At 0 it writes shortly after you let go of a fader. A longer "
+                + "to the speakers, from 0 to 10 seconds, here and in the overlay EQ panel. At 0 it writes shortly after you let go of a fader. A longer "
                 + "delay lets you move several bands first and hear them together. Gamepad: A picks the slider up, then "
                 + "left and right change it.");
         Ui.add(pacing, Ui.label(activity, "Faders are written once you let go, never while you hold one.", 12, Ui.MUTED), 2);
+        if (spectrum != null) SpectrumView.addSetting(activity, pacing, preferences, spectrum);
         writeDelay.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
                 if (fromUser) preferences.edit().putInt(EqPrefs.WRITE_DELAY, progress).apply();
@@ -413,15 +434,16 @@ final class SystemEqPanel extends LinearLayout {
         });
         restoreOnBoot.setOnCheckedChangeListener((view, checked) ->
                 preferences.edit().putBoolean(EqPrefs.RESTORE_ON_BOOT, checked).apply());
+        restore.setOnClickListener(view -> {
+            if (!needsRestore()) return;
+            reflecting = true;
+            enabled.setChecked(false);
+            reflecting = false;
+            rememberIntent(false);
+            changed();
+        });
         reset.setOnClickListener(view -> {
-            if (restoreRequired && !restoreWaiting) {
-                reflecting = true;
-                enabled.setChecked(false);
-                reflecting = false;
-                rememberIntent(false);
-                changed();
-                return;
-            }
+            if (restoreRequired) return;
             // Flat for the paths being edited; the preamp choice is kept.
             for (int path = 0; path < specs.length; path++) {
                 if (!inScope(path)) continue;
@@ -460,6 +482,12 @@ final class SystemEqPanel extends LinearLayout {
 
     /** True while a request to the Speaker EQ backend is running. */
     boolean working() { return busy; }
+
+    /** Writes of any Equalizer page under way, also of a page that was closed meanwhile. */
+    static final java.util.concurrent.atomic.AtomicInteger WRITING = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** A Speaker EQ write from this app is running: the sample's path must stay open. */
+    static boolean writing() { return WRITING.get() > 0 || OVERLAY_WRITING.get() > 0; }
 
     /** Writes of the overlay panel under way: the app's sample stream stays open through them too. */
     static final java.util.concurrent.atomic.AtomicInteger OVERLAY_WRITING = new java.util.concurrent.atomic.AtomicInteger();
@@ -843,6 +871,16 @@ final class SystemEqPanel extends LinearLayout {
     String stateText() { return String.valueOf(state.getText()); }
 
     static final String NOT_BACK_ON = "Off · could not be switched back on";
+    static final String RESTORE_NOTE = "A change did not finish. The original speaker filters need putting back.";
+
+    /** The original filters are waiting for the user's Restore filters, not for playback to resume. */
+    boolean needsRestore() { return restoreRequired && !restoreWaiting; }
+
+    /** What the Overview page and the menu say when the EQ needs the user, or null. */
+    String attention() {
+        if (needsRestore()) return "Speaker EQ needs restoring";
+        return stateText().startsWith(NOT_BACK_ON) ? "Speaker EQ is off: it could not be switched back on" : null;
+    }
 
     /** The Overview tile's text: the short form when the EQ could not be switched back on. */
     String tileText() {
@@ -932,6 +970,23 @@ final class SystemEqPanel extends LinearLayout {
         dispatch(true);
     }
 
+    /** The last successful read, kept for a rebuilt screen (a theme change); with the write count then. */
+    private static volatile RootClient.Result lastInspect;
+    private static volatile long lastInspectWrites = -1;
+
+    /**
+     * Shows the last read again without asking the device, after a theme change. False when there is
+     * none, or the EQ was written since: then the caller reads it.
+     */
+    boolean restoreLast() {
+        RootClient.Result last = lastInspect;
+        if (disposed || busy || pending || last == null || lastInspectWrites != WRITES.get()) return false;
+        seenWrites = lastInspectWrites;
+        reflect(true, last, revision, enabled.isChecked());
+        reporter.report("speaker_eq_inspect", last);
+        return true;
+    }
+
     private int[] gains() {
         int[] result = new int[sliders.length];
         for (int i = 0; i < sliders.length; i++) result[i] = sliders[i].getProgress() - 12;
@@ -975,19 +1030,40 @@ final class SystemEqPanel extends LinearLayout {
         state.setText(inspect ? "Checking speaker EQ…" : "Updating speaker EQ…");
         updateControls();
         final long writesBefore = WRITES.get();
+        if (!inspect) WRITING.incrementAndGet();
         worker.execute(() -> {
-            RootClient.Result result = inspect ? root.inspectSystemEq()
-                    : together ? root.setSystemEqV2(requestedEnabled, requested[0].mode(), requested[0].level(),
-                            requested[0].gains)
-                    : root.setSystemEqV3(requestedEnabled,
-                            new String[]{requested[0].mode(), requested[1].mode(), requested[2].mode()},
-                            new int[]{requested[0].level(), requested[1].level(), requested[2].level()},
-                            new int[][]{requested[0].gains, requested[1].gains, requested[2].gains});
+            RootClient.Result result;
+            try {
+                result = inspect ? root.inspectSystemEq()
+                        : together ? root.setSystemEqV2(requestedEnabled, requested[0].mode(), requested[0].level(),
+                                requested[0].gains)
+                        : root.setSystemEqV3(requestedEnabled,
+                                new String[]{requested[0].mode(), requested[1].mode(), requested[2].mode()},
+                                new int[]{requested[0].level(), requested[1].level(), requested[2].level()},
+                                new int[][]{requested[0].gains, requested[1].gains, requested[2].gains});
+            } finally {
+                if (!inspect) WRITING.decrementAndGet();
+            }
             activity.runOnUiThread(() -> {
-                if (disposed || activity.isFinishing() || activity.isDestroyed()) return;
+                if (disposed || activity.isFinishing() || activity.isDestroyed()) {
+                    // The page is gone, the write was still made: the next page reads the device again.
+                    if (!inspect) {
+                        countWrite(writesBefore);
+                        lastInspect = null;
+                        overlayWrote();
+                    }
+                    return;
+                }
                 busy = false;
                 // A write counts once it was attempted: a failed one may still have changed the DSP.
                 seenWrites = inspect ? writesBefore : countWrite(writesBefore);
+                if (inspect && !result.timedOut && result.exitCode == 0) {
+                    lastInspect = result;
+                    lastInspectWrites = writesBefore;
+                } else {
+                    // A write, or a read that failed: the kept answer no longer stands.
+                    lastInspect = null;
+                }
                 try {
                     reflect(inspect, result, requestedRevision, requestedEnabled);
                 } finally {
@@ -1049,12 +1125,15 @@ final class SystemEqPanel extends LinearLayout {
             legacyFive = "legacy5".equals(data.get("eq_layout")) && "1".equals(data.get("eq_enabled"));
             restoreRequired = data.containsKey("eq_restore_required")
                     ? "1".equals(data.get("eq_restore_required"))
-                    : failure && (requestedEnabled || restoreRequired || result.timedOut);
+                    // A read that was refused changes nothing and leaves this as it was. One that timed
+                    // out is unknown, and stays on the careful side like a failed write.
+                    : failure && (inspect && !result.timedOut ? restoreRequired
+                            : requestedEnabled || restoreRequired || result.timedOut);
             restoreWaiting = "1".equals(data.get("eq_restore_waiting"));
             if (data.containsKey("eq_enabled")) {
                 enabled.setChecked("1".equals(data.get("eq_enabled")) || (pilot && !restoreRequired));
             } else if (failure) {
-                enabled.setChecked(false);
+                enabled.setChecked(inspect && !result.timedOut && !restoreRequired && observedEnabled);
             }
             if (initialRead && !failure && !pilot) reflectStoredSettings(data);
             if (!failure && (!inspect || draftMatches(data))) unappliedDraft = false;
@@ -1109,7 +1188,7 @@ final class SystemEqPanel extends LinearLayout {
     private String describe(Map<String, String> data, boolean failed, boolean timeout) {
         if (timeout) return "The update timed out. Refresh EQ before trying again.";
         if (failed) return friendlyError(data.get("error"));
-        if (!supported) return data.getOrDefault("error", "This EQ test supports Pocket DMG 0708/0303 and Pocket EVO 0708 only.");
+        if (!supported) return data.getOrDefault("error", "Speaker EQ is not available on this device or firmware.");
         if ("1".equals(data.get("eq_restore_required"))) {
             return "1".equals(data.get("eq_restore_waiting"))
                     ? "Off requested · Original filters will return when paused playback resumes."
@@ -1160,7 +1239,7 @@ final class SystemEqPanel extends LinearLayout {
         }
         switch (error) {
             case "unsupported_profile_or_libraries":
-                return "This EQ test requires Pocket DMG 0708/0303 or Pocket EVO 0708 with supported audio files.";
+                return "Speaker EQ needs a supported device and firmware with its original audio files.";
             case "unsupported_active_speaker_route":
                 return "An active speaker route is not supported by this EQ test. See Diagnostics for coverage.";
             case "parameter_read_or_route_changed":
@@ -1262,8 +1341,9 @@ final class SystemEqPanel extends LinearLayout {
         savePreset.setEnabled(supported && !restoreRequired && presetHost != null);
         editPresets.setEnabled(presetHost != null && library.size() > 0);
         preampLabel.setTextColor(manualHeadroom.isChecked() ? Ui.TEXT : Ui.FAINT);
-        reset.setEnabled(supported && !busy);
-        reset.setText(restoreRequired && !restoreWaiting ? "Restore filters" : "Reset flat");
+        reset.setEnabled(supported && !busy && !restoreRequired);
+        restoreRow.setVisibility(needsRestore() ? VISIBLE : GONE);
+        restore.setEnabled(supported && !busy);
         refresh.setEnabled(!busy && !pending);
         fullScreen.setEnabled(presetHost != null);
         sample.setEnabled(presetHost != null);
@@ -1273,6 +1353,12 @@ final class SystemEqPanel extends LinearLayout {
 
     void dispose() {
         if (open.get() == this) open.clear();
+        // A fader change still waiting out its "Delay EQ writes" time is sent now, so the speakers
+        // get what the screen showed. Not while a speaker path is closing: that one is left out.
+        if (pending && !busy && !dragging && !disposed) {
+            handler.removeCallbacks(submit);
+            dispatch(false);
+        }
         disposed = true;
         handler.removeCallbacksAndMessages(null);
         worker.shutdown();

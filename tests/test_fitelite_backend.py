@@ -5,6 +5,8 @@ import shlex
 import shutil
 import unittest
 
+import refusals
+
 import test_firmware_backend as existing
 
 
@@ -119,7 +121,7 @@ media_gain_unity_supported && echo media_gain_supported
                 (MODEL, '', FIRMWARE + '_modified')]:
             with self.subTest(model=model, device_type=device_type, firmware=firmware):
                 body = self.support_mocks(model=model, device_type=device_type, firmware=firmware)
-                self.assertNotEqual(self.run_backend(body + '\nsupport_check\n').returncode, 0)
+                refusals.assert_refused(self, body + '\nsupport_check\n', refusals.IDENTITY)
 
     def test_other_devices_files_are_rejected(self):
         self.own_module()
@@ -128,7 +130,8 @@ media_gain_unity_supported && echo media_gain_supported
                          {'table': digest(PAYLOAD / 'config/default_volume_tables.xml')},
                          {'mixer': digest(PAYLOAD / 'config/mixer_paths_kalama_qrd_dvt.fixed.xml')}]:
             with self.subTest(override=override):
-                self.assertNotEqual(self.run_backend(self.support_mocks(overrides=override) + '\nsupport_check\n').returncode, 0)
+                refusals.assert_refused(self, self.support_mocks(overrides=override) + '\nsupport_check\n',
+                                        refusals.TABLE, refusals.PRIMARY, refusals.CALIBRATION, refusals.MIXER)
 
     def test_fit_files_rejected_on_the_dmg(self):
         self.own_module()
@@ -136,7 +139,7 @@ media_gain_unity_supported && echo media_gain_supported
                          {'primary': digest(CONFIG / 'audio_module_config_primary.game_primary.xml')}]:
             with self.subTest(override=override):
                 body = existing.FirmwareBackendTests.support_mocks(self, '0708', overrides=override)
-                self.assertNotEqual(self.run_backend(body + '\nsupport_check\n').returncode, 0)
+                refusals.assert_refused(self, body + '\nsupport_check\n', refusals.PRIMARY, refusals.CALIBRATION)
 
     def test_known_fit_patches_require_owned_module(self):
         patches = [{'acdb': digest(CONFIG / f'QRD_DVT_acdb_cal.expander_{mask}.acdb')} for mask in (1, 7, 8, 16, 31)]
@@ -144,7 +147,7 @@ media_gain_unity_supported && echo media_gain_supported
         for override in patches:
             with self.subTest(override=override):
                 body = self.support_mocks(overrides=override) + '\nsupport_check\n'
-                self.assertNotEqual(self.run_backend(body).returncode, 0)
+                refusals.assert_refused(self, body, refusals.UNOWNED)
                 module = self.own_module()
                 result = self.run_backend(body)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -181,6 +184,9 @@ media_gain_unity_supported && echo media_gain_supported
             with self.subTest(args=args):
                 result, files = self.stage(args)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn('error=Speaker mixer options are not available on this device' if args.split()[2] == '0'
+                              else 'error=This primary output option is not available on this device', result.stdout)
+                self.assertEqual(files, {})
 
     def test_report_marks_the_options_this_device_lacks(self):
         mocks = self.report_mocks().replace('gate_status() { GATE_STATUS=original; }\n', '').replace(

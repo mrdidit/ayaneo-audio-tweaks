@@ -118,7 +118,7 @@ final class BandSlider extends SeekBar {
             boolean lit = meter ? step < progress
                     : progress > zero ? step >= zero && step < progress : step < zero && step >= progress;
             float segmentBottom = bottom - step * pitch;
-            paint.setColor(lit ? (enabled ? Ui.ACCENT : Ui.ACCENT_DIM) : Ui.SURFACE_HIGH);
+            paint.setColor(lit ? litColour(enabled, meter) : meter ? Ui.SURFACE_HIGH : Palette.alpha(Ui.SURFACE_HIGH, UNLIT_ALPHA));
             canvas.drawRect(x - half, Math.round(segmentBottom - pitch + unit / 2), x + half,
                     Math.round(segmentBottom - unit / 2), paint);
         }
@@ -130,21 +130,41 @@ final class BandSlider extends SeekBar {
             canvas.drawRect(x + half + unit, middle - unit / 2, x + half + 3 * unit, middle + unit / 2, paint);
         }
         // Fader cap: a block with stepped corners on a hard shadow.
-        float capWidth = Math.round(Math.min(getWidth() - 4 * density, 30 * density) / 2);
-        float capHeight = Math.round(8 * density);
+        float capWidth = Math.round(Math.min(getWidth() - 4 * density, CAP_WIDTH_DP * density) / 2);
+        float capHeight = Math.round(CAP_HEIGHT_DP * density / 2);
         boolean grabbed = held || tracking;
         if (enabled && (grabbed || isFocused())) {
-            paint.setColor(grabbed ? Ui.ACCENT : Ui.ACCENT_DIM);
+            // Held: bright outline; only focused (controller): the theme's dim colour lightened a little.
+            paint.setColor(grabbed ? Ui.ACCENT : Palette.mix(Ui.ACCENT_DIM, Ui.TEXT, 0.35f));
             block(canvas, x - capWidth - 2 * unit, thumb - capHeight - 2 * unit,
                     x + capWidth + 2 * unit, thumb + capHeight + 2 * unit, unit);
         } else {
             paint.setColor(Ui.SHADOW);
             block(canvas, x - capWidth + unit, thumb - capHeight + unit, x + capWidth + unit, thumb + capHeight + unit, unit);
         }
-        paint.setColor(enabled ? Ui.TEXT : Ui.FAINT);
+        // A darker shade of the theme's colour, not white; a little lighter while held.
+        paint.setColor(!enabled ? Ui.FAINT : grabbed ? Palette.mix(Ui.ACCENT_DIM, Ui.ACCENT, 0.45f) : Ui.ACCENT_DIM);
         block(canvas, x - capWidth, thumb - capHeight, x + capWidth, thumb + capHeight, unit);
-        paint.setColor(enabled ? Ui.ON_ACCENT : Ui.SURFACE);
-        canvas.drawRect(x - capWidth + 2 * unit, thumb - unit / 2, x + capWidth - 2 * unit, thumb + unit / 2, paint);
+        paint.setColor(enabled ? Ui.ACCENT : Ui.SURFACE);
+        canvas.drawRect(x - capWidth + 1.5f * unit, thumb - unit / 2, x + capWidth - 1.5f * unit, thumb + unit / 2, paint);
+    }
+
+    /**
+     * The drawn cap, in dp: about a third of the earlier 30 x 16 block. Only the picture is small;
+     * the whole column still takes the touch.
+     */
+    static final int CAP_WIDTH_DP = 18, CAP_HEIGHT_DP = 8;
+    /** How far the EQ fill is lifted from the theme's dim colour towards its bright one. */
+    static final float FILL_LIFT = 0.35f;
+    private static final int UNLIT_ALPHA = 140;
+
+    /**
+     * The lit part of the column. An EQ fader's fill is a darker shade of the theme's colour, so the
+     * spectrum bars behind it stay readable; a level meter keeps the bright one.
+     */
+    static int litColour(boolean enabled, boolean meter) {
+        if (!enabled) return Ui.ACCENT_DIM;
+        return meter ? Ui.ACCENT : Palette.mix(Ui.ACCENT_DIM, Ui.ACCENT, FILL_LIFT);
     }
 
     /** A rectangle with each corner cut by one square step. */

@@ -1,6 +1,6 @@
 id=dmg_audio_fix
 name=Ayaneo Audio Tweaks
-version=0.7.0
-versionCode=33
+version=0.8.0
+versionCode=34
 author=DMGAUDIO
-description=Independent speaker expander fixes, fixed volume curve, optional 24-bit output and idle detector control, and AYA EQ startup repair. Supports DMG 0708, DMG 0303, EVO 0708 and S mini 0123; S mini support is for user testing.
+description=Independent speaker expander fixes, fixed volume curve, optional 24-bit output and idle detector control, and AYA EQ startup repair. Supports DMG 0708, DMG 0303, EVO 0708, S mini 0123, FIT Elite 0409 and ACE 0728; S mini, FIT Elite and ACE support is for user testing.

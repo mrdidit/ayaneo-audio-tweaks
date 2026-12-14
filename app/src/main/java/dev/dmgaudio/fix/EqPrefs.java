@@ -13,6 +13,8 @@ final class EqPrefs {
     static final String RESTORE_ON_BOOT = "restore_on_boot";
     /** Seconds to wait after the last fader change before writing, 0..10; 0 is the short default. */
     static final String WRITE_DELAY = "write_delay_s";
+    /** The overlay EQ panel takes the controller while it is open (off: touch only, the game keeps it). */
+    static final String OVERLAY_CONTROLLER = "overlay_controller";
     static final int WRITE_DELAY_MAX_S = 10;
     static final long DEFAULT_WRITE_DELAY_MS = 350;
 

@@ -11,6 +11,13 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PANEL = ROOT / 'app/src/main/java/dev/dmgaudio/fix/SystemEqPanel.java'
+# The panel reads the backend's answers through the app's real parseStatus, not a copy of it.
+_ACTIVITY = (Path(__file__).resolve().parents[1] / 'app/src/main/java/dev/dmgaudio/fix/MainActivity.java').read_text()
+REAL_PARSE_STATUS = ('package dev.dmgaudio.fix; import java.util.*; public class MainActivity {\n'
+                     + '    static Map<String, String> parseStatus(String output) {'
+                     + _ACTIVITY.split('    static Map<String, String> parseStatus(String output) {', 1)[1].split('\n    }\n', 1)[0]
+                     + '\n    }\n}\n')
+
 STUBS = {
 'android/R.java': 'package android; public class R { public static class attr { public static final int state_checked=1; }}',
 'android/graphics/Color.java': 'package android.graphics; public class Color { public static int rgb(int a,int b,int c){return 0;} }',
@@ -43,7 +50,8 @@ STUBS = {
 """,
 'android/view/Gravity.java': 'package android.view; public class Gravity { public static final int CENTER_VERTICAL=1,END=2,CENTER=3,CENTER_HORIZONTAL=4; }',
 'android/view/View.java': r"""package android.view; import android.content.res.*; public class View {
- public static final int ACCESSIBILITY_LIVE_REGION_POLITE=1; private static int serial; private int id; private boolean enabled=true; private OnClickListener click;
+ public static final int ACCESSIBILITY_LIVE_REGION_POLITE=1,VISIBLE=0,GONE=8; private int visibility; public void setVisibility(int x){visibility=x;} public int getVisibility(){return visibility;}
+ public void setBackground(Object x){} public void setPadding(int l,int t,int r,int b){} private static int serial; private int id; private boolean enabled=true; private OnClickListener click;
  public interface OnClickListener {void onClick(View v);} public static int generateViewId(){return ++serial;} public void setId(int x){id=x;} public int getId(){return id;}
  private boolean selected; public void setSelected(boolean x){selected=x;} public boolean isSelected(){return selected;}
  public void setEnabled(boolean e){enabled=e;} public boolean isEnabled(){return enabled;} public void setOnClickListener(OnClickListener c){click=c;}
@@ -85,7 +93,8 @@ STUBS = {
 """,
 # The panel's look comes from these classes; the fakes keep only the widgets and state.
 'dev/dmgaudio/fix/Ui.java': r"""package dev.dmgaudio.fix; import android.app.*; import android.view.*; import android.widget.*;
- final class Ui { static final int TEXT=1,MUTED=2,FAINT=3,ACCENT=4,WARNING=5,IDLE=6,BUTTON_TONAL=1;
+ final class Ui { static final int TEXT=1,MUTED=2,FAINT=3,ACCENT=4,WARNING=5,IDLE=6,SURFACE_HIGH=7,BUTTON_TONAL=1,BUTTON_PRIMARY=2;
+ static final class PixelBox { PixelBox(Activity a,int fill,int stroke,int width,int shadow,boolean pressed){} }
  static LinearLayout card(Activity a){return new LinearLayout(a);} static LinearLayout row(Activity a){return new LinearLayout(a);} static LinearLayout column(Activity a){return new LinearLayout(a);}
  static TextView label(Activity a,String t,int size,int color){TextView v=new TextView(a);v.setText(t);return v;} static TextView caption(Activity a,String t){return label(a,t,0,0);}
  static Switch toggle(Activity a,String t){Switch v=new Switch(a);v.setText(t);return v;} static Button button(Activity a,String t,int style){Button v=new Button(a);v.setText(t);return v;}
@@ -96,6 +105,11 @@ STUBS = {
 """,
 # The explanations shown for Y are text only; the panel just registers them.
 'dev/dmgaudio/fix/Help.java': 'package dev.dmgaudio.fix; import android.view.*; final class Help { static int count; static void set(View v,String title,String text){ if(v==null||title.isEmpty()||text.isEmpty())throw new AssertionError("empty explanation"); count++; } }',
+# Spectrum bars are a removable module: the fake leaves the bank as it is.
+'dev/dmgaudio/fix/SpectrumView.java': r"""package dev.dmgaudio.fix; import android.app.*; import android.view.*; import android.widget.*; import android.content.*;
+ final class SpectrumView extends View { static final boolean FEATURE=false; SpectrumView(Activity a){} void setCurve(int[] g){}
+ static View behind(Activity a,SpectrumView s,View bank,int h,int t,int b,boolean f){return bank;} static void addSetting(Activity a,LinearLayout p,SharedPreferences s,SpectrumView v){} }
+""",
 'dev/dmgaudio/fix/BandSlider.java': 'package dev.dmgaudio.fix; import android.app.*; import android.widget.*; final class BandSlider extends SeekBar { BandSlider(Activity a){super(a);} }',
 'dev/dmgaudio/fix/EqCurveView.java': r"""package dev.dmgaudio.fix; import android.app.*; import android.view.*; final class EqCurveView extends View {
  int[] gains; float preamp; boolean active,usable; EqCurveView(Activity a){} void setCurve(int[] g,float p,boolean on,boolean u){gains=g.clone();preamp=p;active=on;usable=u;} }
@@ -113,8 +127,7 @@ STUBS = {
  private Result take(){try{return replies.poll(4,TimeUnit.SECONDS);}catch(Exception x){throw new RuntimeException(x);}}
  }
 """,
-'dev/dmgaudio/fix/MainActivity.java': r"""package dev.dmgaudio.fix; import java.util.*; public class MainActivity { static Map<String,String> parseStatus(String t){Map<String,String> m=new HashMap<>();for(String s:t.split("\\n")){int i=s.indexOf('=');if(i>0)m.put(s.substring(0,i),s.substring(i+1));}return m;} }
-""",
+'dev/dmgaudio/fix/MainActivity.java': REAL_PARSE_STATUS,
 }
 
 HARNESS = r"""package dev.dmgaudio.fix;
@@ -170,7 +183,11 @@ public class PanelHarness {
    f.s[0].begin();f.s[0].user(19);f.s[0].end();f.h.fire();
    f.r.replies.add(result("ten",0,"manual",-7,new int[10],1,0,true));f.settle();check(f.h.count()==0&&!(Boolean)field(f.p,"pending"),"failure cancels latest pending");
    check(f.s[0].getProgress()==19,"failure retains draft");check(!f.s[0].isEnabled(),"failure disables band edits");f.s[0].end();check(f.h.count()==0,"late release cannot retry");
-   check(text(f.p,"reset").equals("Restore filters"),"explicit recovery action");((Button)field(f.p,"reset")).performClick();f.h.fire();f.calls(3);
+   check(text(f.p,"restore").equals("Restore filters")&&((android.view.View)field(f.p,"restoreRow")).getVisibility()==android.view.View.VISIBLE,"explicit recovery action, shown under the switch");
+   check(text(f.p,"reset").equals("Reset flat")&&!((Button)field(f.p,"reset")).isEnabled(),"Reset flat keeps its name and waits for the restore");
+   check("Speaker EQ needs restoring".equals(f.p.attention()),"the Overview page and the menu are told");
+   ((Button)field(f.p,"reset")).performClick();check(f.r.calls.size()==2,"Reset flat does nothing meanwhile");
+   ((Button)field(f.p,"restore")).performClick();f.h.fire();f.calls(3);
    RootClient.Call c=f.r.calls.get(2);check(!c.enabled&&c.mode.equals("manual")&&c.preamp==-7&&c.gains[0]==7,"restore retains draft and is OFF");
    int[] draft=new int[10];draft[0]=7;f.r.replies.add(result("ten",0,"manual",-7,draft,0,0,false));f.settle();
   }
@@ -233,6 +250,36 @@ public class PanelHarness {
    check((Boolean)field(f.p,"restoreRequired")&&!f.s[0].isEnabled(),"timeout is not a confirmed pre-operation rejection");
    check(text(f.p,"state").contains("timed out"),"unknown timeout keeps conservative state");
   }
+  // A read that was refused changes nothing: the faders stay usable and Restore filters is not offered.
+  try(Fixture f=new Fixture()){
+   f.initial("ten","manual",-7,stored);f.r.replies.add(new RootClient.Result(1,"success=0\r\nerror=process_memory_unavailable\r\n",false));f.p.refresh();f.settle();
+   check(!(Boolean)field(f.p,"restoreRequired")&&f.s[0].isEnabled(),"a refused read is not a failed change");
+   check(((Switch)field(f.p,"enabled")).isChecked(),"and the switch keeps what the device last reported");
+   check(((Button)field(f.p,"reset")).getText().toString().equals("Reset flat")&&((Button)field(f.p,"refresh")).isEnabled(),"Reset flat, with Refresh EQ at hand");
+   check(((android.view.View)field(f.p,"restoreRow")).getVisibility()==android.view.View.GONE&&f.p.attention()==null,"no restore notice for a refused read");
+   // A write that fails the same way is still treated as unfinished.
+   f.s[0].setProgress(20);field(f.p,"pending");f.r.replies.add(new RootClient.Result(1,"success=0\nerror=process_memory_unavailable\n",false));
+   ((Button)field(f.p,"reset")).performClick();f.h.fire();f.calls(3);f.settle();
+   check((Boolean)field(f.p,"restoreRequired"),"a failed write still asks for Restore filters");
+  }
+  // A fader change still waiting out its delay is sent when the page is closed, exactly once.
+  {
+   Fixture f=new Fixture();f.initial("ten","manual",-7,stored);
+   ((Button)field(f.p,"reset")).performClick();
+   check((Boolean)field(f.p,"pending")&&f.r.calls.size()==1,"the change waits its delay");
+   f.r.replies.add(result("ten",1,"manual",0,new int[10],0,0,false));
+   long before=SystemEqPanel.WRITES.get();
+   f.p.dispose();f.calls(2);
+   check(!f.r.calls.get(1).inspect&&f.r.calls.get(1).enabled&&java.util.Arrays.equals(f.r.calls.get(1).gains,new int[10]),"closing sends what the faders showed");
+   long end=System.nanoTime()+2_000_000_000L;while(SystemEqPanel.WRITING.get()>0&&System.nanoTime()<end){f.a.flush();Thread.sleep(1);}f.a.flush();
+   check(SystemEqPanel.WRITING.get()==0&&SystemEqPanel.WRITES.get()==before+1,"and the write is counted, so the next page reads the device");
+   f.p.dispose();f.a.flush();Thread.sleep(20);check(f.r.calls.size()==2,"closing again sends nothing");
+  }
+  // Nothing waiting: closing the page sends nothing.
+  {
+   Fixture f=new Fixture();f.initial("ten","manual",-7,stored);f.p.dispose();f.a.flush();Thread.sleep(20);
+   check(f.r.calls.size()==1,"a page with no waiting change closes without a write");
+  }
   // Presets, the remembered on/off intent used after a restart, and the response curve.
   try(Fixture f=new Fixture()){
    android.content.SharedPreferences prefs=f.a.getSharedPreferences("experimental_system_eq_v2",0);
@@ -252,7 +299,7 @@ public class PanelHarness {
    check(!on.isChecked()&&prefs.getBoolean("eq_on_intent",false),"an EQ stopped by the backend is still wanted after a restart");
    on.setChecked(true);f.h.fire();f.calls(5);f.r.replies.add(result("ten",0,"auto",0,bass,1,0,true));f.settle();
    check(prefs.getBoolean("eq_on_intent",false)&&f.p.stateLevel()==SystemEqPanel.LEVEL_ATTENTION,"a failed enable changes no intent");
-   ((Button)field(f.p,"reset")).performClick();check(!prefs.getBoolean("eq_on_intent",true),"Restore filters is an explicit off");
+   ((Button)field(f.p,"restore")).performClick();check(!prefs.getBoolean("eq_on_intent",true),"Restore filters is an explicit off");
    f.h.fire();f.calls(6);f.r.replies.add(result("ten",0,"auto",0,bass,0,0,false));f.settle();
    presets[1].setEnabled(true);f.s[0].user(24);check(text(f.p,"headroom").equals("Automatic preamp: −6.05 dB")&&Math.abs(curve.preamp+6.05f)<1e-4,"boost shows the automatic preamp on the curve");
    Switch boot=field(f.p,"restoreOnBoot");check(boot.isChecked(),"restart restore defaults on");boot.setChecked(false);

@@ -214,6 +214,31 @@ select_firmware_profile() {
             ACDB_MASK_6=e108780efba37821b4e7b857c3717fda50f3f40a820d68cecb8c8249ec8bd25b
             ACDB_MASK_7=3aebdb7645b8ac3e7597f708f06435e74ee09157ebe74ddca99e262e6205d2c6
             ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
+        # Pocket ACE: same platform and speaker amplifiers. Its mixer, primary
+        # output policy, resource manager, volume policy and GameWindow are
+        # byte-identical to the DMG 0708's; its volume table and ACDB are its own
+        # (tools/patch_mbdrc_expander_ace.py). The firmware's own speaker curve is
+        # kept: the volume fix is not applied; custom curves work as on 0303.
+        '01.00_20250728_private_user:Pocket ACE:AR06')
+            FIRMWARE_PROFILE=ace0728
+            DEVICE_PROFILE=ace
+            DEVICE_LABEL='Pocket ACE'
+            FIRMWARE_TESTING=1
+            PROFILE_SUFFIX=/ace0728
+            VOLUME_BUILTIN_PROFILE=1
+            VOLUME_EXPECTED='-758 -45 -38.5 -28.571428571 -20 -13.666666667 -10.428571429 -8.566666667 -7.214285714 -5.657142857 -4.531428571 -3.528571429 -2.5625 -1.6 -0.8 0'
+            TABLE_ORIGINAL=c9787e714ddda4b625e264fed2c850e245eecf96a12c21613e6bfe5dcc7d4698
+            # GameWindow 1.5.66 (code 186), the DMG 0708's file.
+            GAMEWINDOW_HASH_ALT=
+            ACDB_ORIGINAL=826e605480e2297db23a9c9799bb2895592f20c37dc168051bc4ba4dcaa477b4
+            ACDB_MASK_1=d0baed3d815648a412690df4b3a4eea53d3c5b67d6bdd2f4eba2fb93015d62d5
+            ACDB_MASK_2=449cbe85f254e0ef0c721205fb68ded0144e4ac2d1572c6b9ae08dca84ddff00
+            ACDB_MASK_3=0a1f6ff45b6793840cbf50c629a2de735bba2be64fe9b897e5cdfaddc0794f1f
+            ACDB_MASK_4=b88fbf1bb39fc886de07c6589e2255c6e41669d17ba12dbed2c620e012d9d248
+            ACDB_MASK_5=c8621b65d460cd8b3eefc370fbaae70e45055086d00fe35ecd4420456a2fc1f2
+            ACDB_MASK_6=47ea0c712df84c67c83ddc66bd47fa1f016c6b8b628877c328bfb94d219f71eb
+            ACDB_MASK_7=7ced971b6d7ac3bf57676d84879e5aa38607f3b71c76555b77ef6b43b4c21aed
+            ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
         # Pocket S mini: same platform and speaker amplifiers. Its volume policy,
         # resource manager and primary output policy are byte-identical to the
         # DMG's (the primary policy to 0303's); its volume table, mixer, ACDB
@@ -410,6 +435,42 @@ volume_module_policy_valid() {
     fi
 }
 
+# The music volume curve that is mounted now, as 15 dB values for steps 1 to 15, for the spectrum
+# bars. Reads only. Fails when the mounted files are not ones whose curve is known: the firmware's
+# own files on a profile with a built-in curve, or this app's custom curve.
+# The DMG 0708 firmware's own speaker curve, from its stock policy and table files (the app's
+# Recommended curve replaces it; VOLUME_EXPECTED is that one here).
+SPECTRUM_STOCK_CURVE_DMG0708='-35.833333333 -30 -15 -13.95 -12.725 -11.5 -10.45 -9.225 -8 -4 -3 -2 -1.5 -1 0'
+# The EVO 0708 firmware's own speaker curve, the same way. Its table ends at +1 dB; the top step is
+# written as 0 here, the most the bars' sum takes.
+SPECTRUM_STOCK_CURVE_EVO0708='-34.736842105 -27.368421053 -20 -18.5 -16.75 -15 -13.5 -11.75 -10 -8.2 -6.1 -4 -2.5 -0.75 0'
+spectrum_mounted_curve() {
+    VOLUME_HASH=$(file_sha256 "$VENDOR_VOLUME")
+    spectrum_stock=
+    case "$DEVICE_PROFILE:$FIRMWARE_PROFILE" in
+        dmg:0708) spectrum_stock=$SPECTRUM_STOCK_CURVE_DMG0708;;
+        evo:evo0708) spectrum_stock=$SPECTRUM_STOCK_CURVE_EVO0708;;
+    esac
+    if [ -n "$spectrum_stock" ] && [ "$VOLUME_HASH" = "$VOLUME_ORIGINAL" ]; then
+        [ "$(file_sha256 /vendor/etc/default_volume_tables.xml)" = "$TABLE_ORIGINAL" ] || return 1
+        spectrum_values=$spectrum_stock
+    elif [ -n "$spectrum_stock" ] && [ "$VOLUME_HASH" = "$VOLUME_FIXED" ]; then
+        # The Recommended curve: this app's own policy file, by its exact hash.
+        spectrum_values=${VOLUME_EXPECTED#-758 }
+    elif [ "$VOLUME_HASH" = "$VOLUME_ORIGINAL" ]; then
+        [ "$VOLUME_BUILTIN_PROFILE" = 1 ] || return 1
+        [ "$(file_sha256 /vendor/etc/default_volume_tables.xml)" = "$TABLE_ORIGINAL" ] || return 1
+        spectrum_values=${VOLUME_EXPECTED#-758 }
+    else
+        CUSTOM_VOLUME_CSV=
+        custom_volume_mounted_matches || return 1
+        spectrum_values=$(printf '%s' "$CUSTOM_VOLUME_CSV" | tr ',' ' ')
+    fi
+    # Exactly 15 plain numbers from -100 to 0, or nothing.
+    printf '%s\n' "$spectrum_values" | awk 'NF != 15 { exit 1 }
+        { for (i = 1; i <= NF; i++) if ($i !~ /^-?[0-9]+(\.[0-9]+)?$/ || $i + 0 > 0 || $i + 0 < -100) exit 1; print }'
+}
+
 custom_volume_mounted_matches() {
     is_owned "$MODULE" || return 1
     if read_volume_descriptor "$MODULE/volume-custom" any && [ "$VOLUME_HASH" = "$DESCRIPTOR_HASH" ]; then
@@ -425,7 +486,23 @@ custom_volume_mounted_matches() {
 }
 
 boot_id() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
-is_owned() { [ ! -L "$1" ] && [ "$(read_value "$1/owner")" = "$OWNER" ]; }
+is_owned() { [ ! -L "$1" ] && { [ "$(read_value "$1/owner")" = "$OWNER" ] || owner_lost "$1"; }; }
+# A power cut soon after a folder was made can bring its owner file back empty. The folder is still
+# this app's when that file is a real, empty file and the folder is the state folder or its Apply
+# transaction (fixed paths under /data/adb), or a module folder whose module.prop carries this
+# app's id. Anything else with a missing, linked or different owner file stays unknown.
+owner_lost() {
+    [ -d "$1" ] && [ -f "$1/owner" ] && [ ! -L "$1/owner" ] && [ ! -s "$1/owner" ] || return 1
+    case "$1" in
+        "$BASE"|"$ROLLBACK") return 0;;
+    esac
+    [ -f "$1/module.prop" ] && [ ! -L "$1/module.prop" ] && grep -qx 'id=dmg_audio_fix' "$1/module.prop"
+}
+# Writes a lost owner file again, and flushes it.
+mend_owner() {
+    owner_lost "$1" || return 0
+    printf '%s\n' "$OWNER" > "$1/owner" && sync
+}
 is_root() { [ "$(id -u)" = 0 ]; }
 has_magisk() { command -v magisk >/dev/null 2>&1 && magisk -v >/dev/null 2>&1 && [ -d /data/adb/modules ]; }
 mixer_is_quiet() { [ "$1" = "$MIXER_ORIGINAL_QUIET" ] || [ "$1" = "$MIXER_FIXED_QUIET" ]; }
@@ -462,10 +539,12 @@ load_factory_dsp_profiles() {
 # the DMG (firmware 0708 and 0303) the one Media Gain block (-4 dB) and the
 # pregain of the Media filter stage (-6 dB); on the S mini the one Media Gain
 # block (-3 dB), its Media filter stage being off at the factory; on the FIT
-# Elite its one Media Gain block (-3.5 dB) and the active Primary pregain.
+# Elite its one Media Gain block (-3.5 dB) and the active Primary pregain; on
+# the ACE its three Media Gain blocks (-1 dB each).
 media_gain_unity_supported() {
     [ "$DEVICE_PROFILE" = evo ] || [ "$FIRMWARE_PROFILE" = 0708 ] || [ "$FIRMWARE_PROFILE" = 0303 ] ||
-        [ "$FIRMWARE_PROFILE" = smini0123 ] || [ "$FIRMWARE_PROFILE" = fitelite0409 ]
+        [ "$FIRMWARE_PROFILE" = smini0123 ] || [ "$FIRMWARE_PROFILE" = fitelite0409 ] ||
+        [ "$FIRMWARE_PROFILE" = ace0728 ]
 }
 exact_volume_choice() {
     case "$1" in exact_volume_music|exact_volume_ull) choice=$(cfg "$1");; *) return 1;; esac
@@ -602,6 +681,23 @@ release_lock() {
     fi
 }
 
+# The operation lock folder was made before the current boot (its time is older than now minus
+# the uptime, with a few seconds of margin for the clock being set at boot; a restart takes longer).
+lock_from_before_boot() {
+    lock_made=$(stat -c %Y "$BASE/operation.lock" 2>/dev/null) || return 1
+    lock_now=$(date +%s) || return 1
+    lock_up=$(cut -d. -f1 /proc/uptime 2>/dev/null) || return 1
+    case "$lock_made$lock_now$lock_up" in ''|*[!0-9]*) return 1;; esac
+    [ "$lock_made" -lt $((lock_now - lock_up - 5)) ]
+}
+
+# The lock's process number is a running copy of one of this app's scripts.
+lock_owner_is_ours() {
+    case "$1" in ''|*[!0-9]*) return 1;; esac
+    [ -r "/proc/$1/cmdline" ] || return 1
+    tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -Eq '(dmgaudio|system_eq)\.sh'
+}
+
 try_operation_lock() {
     # Kernel flock serializes stale-PID recovery too; it is released after a crash.
     # Keep the PID directory as inspectable metadata and for old worker versions.
@@ -612,9 +708,17 @@ try_operation_lock() {
     LOCK_FD_HELD=1
     if ! mkdir "$BASE/operation.lock" 2>/dev/null; then
         [ ! -L "$BASE/operation.lock" ] || { release_lock; return 1; }
+        # A lock made before this boot is stale whatever it holds: nothing from then is running,
+        # and its process number may belong to another process by now. So a restart always clears
+        # a lock that a restart or a power cut left behind. One from this boot is judged by its owner.
         lock_pid=$(read_value "$BASE/operation.lock/pid")
-        case "$lock_pid" in ''|*[!0-9]*) release_lock; return 1;; esac
-        if kill -0 "$lock_pid" 2>/dev/null; then OPERATION_LOCK_BUSY=1; release_lock; return 1; fi
+        if lock_from_before_boot; then
+            # Unless the number is one of this app's own scripts, running now: then the clock moved.
+            if lock_owner_is_ours "$lock_pid"; then OPERATION_LOCK_BUSY=1; release_lock; return 1; fi
+        else
+            case "$lock_pid" in ''|*[!0-9]*) release_lock; return 1;; esac
+            if kill -0 "$lock_pid" 2>/dev/null; then OPERATION_LOCK_BUSY=1; release_lock; return 1; fi
+        fi
         rm -f "$BASE/operation.lock/pid"
         if ! rmdir "$BASE/operation.lock" 2>/dev/null || ! mkdir "$BASE/operation.lock"; then
             release_lock; return 1
@@ -778,8 +882,15 @@ validate_payload() {
 }
 
 prepare_state() {
-    if [ -e "$BASE" ] || [ -L "$BASE" ]; then is_owned "$BASE" || fail 'Unrecognized or symlinked state directory';
-    else mkdir -m 700 "$BASE" || fail 'Cannot create root state directory'; printf '%s\n' "$OWNER" > "$BASE/owner"; fi
+    if [ -e "$BASE" ] || [ -L "$BASE" ]; then
+        is_owned "$BASE" || fail 'Unrecognized or symlinked state directory'
+        mend_owner "$BASE" || fail 'Cannot identify the root state directory'
+    else
+        mkdir -m 700 "$BASE" || fail 'Cannot create root state directory'
+        printf '%s\n' "$OWNER" > "$BASE/owner" || fail 'Cannot identify the root state directory'
+        # Flushed at once: a power cut must not bring the owner file back empty.
+        sync
+    fi
     [ ! -L "$STATE" ] || fail 'State directory must not be a symbolic link'
     mkdir -p "$STATE" || fail 'Cannot create state directory'
     chmod 700 "$BASE" "$STATE"
@@ -788,7 +899,7 @@ prepare_state() {
     case "$operation_lock_result" in
         0) :;;
         2) kv operation_busy 1; fail operation_busy;;
-        *) fail 'The audio operation lock could not be acquired; its state needs review';;
+        *) fail 'An earlier audio operation was cut off. Restart the device, then try again';;
     esac
 }
 
@@ -1581,6 +1692,73 @@ case "$command" in
                 kv notifications_granted 1; else kv notifications_granted 0; fi
         fi
         kv success 1;;
+    spectrum-tap)
+        # Spectrum bars from the speaker DSP's echo reference: the DSP's copy of what goes to the
+        # speaker, every path (ULL included) with the EQ in it. Read by EchoTap from this app's own
+        # APK, through app_process as root; reads only, nothing saved. A profile is listed here only
+        # after music, a Primary game and a ULL game were measured on that device without a click.
+        # Any other device answers spectrum_tap=0 and has no bars.
+        # SPECTRUM_TAP_GAIN lifts the echo reference to the bars' range (dB).
+        # run takes the user's own sensitivity for the bars, a whole number of dB from -16 to 16,
+        # added to the device's lift. Display only.
+        spectrum_trim=0
+        case "$#:${2-}:${3-}" in
+            2:check:|2:run:) ;;
+            3:run:0|3:run:[1-9]|3:run:1[0-6]|3:run:-[1-9]|3:run:-1[0-6]) spectrum_trim=$3;;
+            *) fail 'Usage: spectrum-tap check|run [level -16..16]';;
+        esac
+        is_root || fail 'Root permission is required'
+        SPECTRUM_TAP_GAIN=
+        # Set only where the echo reference was measured to follow the volume curve step by step
+        # (ACE, 2026-12-13, firmware and custom curve, within 0.3 dB; FIT Elite, 2026-12-13, firmware
+        # curve, steps 2 and 8, within 1 dB; DMG 0708, 2026-12-13, custom curve, looped sample, steps
+        # 8 and 12 within 0.1 dB, steps 3 to 15 within 2 dB on music). It is the dB added to the lift
+        # when the app takes the volume step out of the bars: the lift was chosen at a step that
+        # attenuates by about this much.
+        SPECTRUM_VOLUME_REFERENCE=
+        if select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)"; then
+            case "$DEVICE_PROFILE:$FIRMWARE_PROFILE" in
+                evo:*) SPECTRUM_TAP_GAIN=24;;
+                dmg:0303) SPECTRUM_TAP_GAIN=20;;
+                dmg:0708) SPECTRUM_TAP_GAIN=20;;
+                smini:*) SPECTRUM_TAP_GAIN=24;;
+                # Measured 2026-12-12: the firmware curve is loud (-8.6 dB at step 7).
+                ace:ace0728) SPECTRUM_TAP_GAIN=12;;
+                # Measured 2026-12-13: music at steps 2 and 8 and a ULL game; the firmware curve is
+                # loud here too (-7.9 dB at step 8), and the level equals the ACE's.
+                fitelite:fitelite0409) SPECTRUM_TAP_GAIN=12;;
+            esac
+            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != ace:ace0728 ] || SPECTRUM_VOLUME_REFERENCE=-9
+            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != fitelite:fitelite0409 ] || SPECTRUM_VOLUME_REFERENCE=-8
+            # The lift of 20 with -14 puts the same sample about where the ACE shows it.
+            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != dmg:0708 ] || SPECTRUM_VOLUME_REFERENCE=-14
+            # Measured 2026-12-14 (its firmware curve, the app's Media sample, steps 3, 8 and 12 within
+            # 0.5 dB). The same sample reads within about 1 dB of the 0708, so it takes the 0708's value.
+            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != dmg:0303 ] || SPECTRUM_VOLUME_REFERENCE=-14
+            # Measured 2026-12-14 (custom curve, the app's Media sample, steps 3, 8 and 12 within
+            # 1.5 dB). 24 with -21 equals the ACE's 12 with -9: the two read alike at full scale.
+            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != evo:evo0708 ] || SPECTRUM_VOLUME_REFERENCE=-21
+            # Measured 2026-12-14 (its firmware curve as a custom one, the app's Media sample, steps
+            # 3, 8 and 12 within 0.4 dB). The same sample reads about 6.5 dB lower than on the EVO.
+            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != smini:smini0123 ] || SPECTRUM_VOLUME_REFERENCE=-15
+        fi
+        if [ -z "$SPECTRUM_TAP_GAIN" ]; then kv spectrum_tap 0; kv success 1; exit 0; fi
+        if [ "$2" = check ]; then
+            kv spectrum_tap 1
+            if [ -n "$SPECTRUM_VOLUME_REFERENCE" ]; then kv spectrum_volume 1; else kv spectrum_volume 0; fi
+            kv success 1; exit 0
+        fi
+        spectrum_apk=$(pm path dev.dmgaudio.fix 2>/dev/null | sed -n 's/^package://p' | head -n 1)
+        case "$spectrum_apk" in
+            /data/app/*/dev.dmgaudio.fix-*/base.apk) [ -f "$spectrum_apk" ] || fail 'The app was not found';;
+            *) fail 'The app was not found';;
+        esac
+        # One line for the app before the helper's own lines: the curve that is mounted now.
+        if [ -n "$SPECTRUM_VOLUME_REFERENCE" ] && spectrum_curve=$(spectrum_mounted_curve); then
+            printf 'curve %s %s\n' "$SPECTRUM_VOLUME_REFERENCE" "$spectrum_curve"
+        fi
+        trap - EXIT
+        CLASSPATH="$spectrum_apk" exec app_process /system/bin dev.dmgaudio.fix.EchoTap "$((SPECTRUM_TAP_GAIN + spectrum_trim))";;
     verify)
         [ "$#" = 1 ] || fail 'Unexpected arguments'
         if is_root && ! grep -q ' /sys/kernel/debug debugfs ' /proc/mounts; then
@@ -1649,17 +1827,22 @@ case "$command" in
         fi
         backup_eq
         mute_for_gain_return "$quiet" || fail 'Cannot verify media is muted; speaker gain removal was not staged'
-        stop_daemon
+        # The transaction first: if the worker cannot be stopped, its rollback starts it again.
         begin_apply_transaction
+        stop_daemon
         snapshot_apply_eq || fail 'Cannot preserve the current EQ settings'
         stage_module "$volume" "$gate" "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path"
         write_config "$volume" "$gate" "$eq" 0 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path" || fail 'Cannot record the staged options'
         touch "$ROLLBACK/eq.mutated" || fail 'Cannot record the EQ rollback state'
         enforce_eq "$eq" || fail 'Immediate EQ setting update failed. Restore is available.'
         write_config "$volume" "$gate" "$eq" 1 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path" || fail 'Cannot commit the requested options'
+        # On disk before the module is enabled: a power cut must not leave it enabled with files
+        # that come back empty.
+        sync
         rm -f "$MODULE/disable" || fail 'Cannot enable the prepared module'
         APPLY_PENDING=0
         is_owned "$ROLLBACK" && rm -rf "$ROLLBACK"
+        sync
         record_eq_check "$eq" || kv eq_check_note 'EQ was verified; its worker will repeat the check because the boot marker could not be saved.'
         start_daemon
         report; kv reboot_required 1; kv success 1

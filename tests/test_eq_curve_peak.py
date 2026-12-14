@@ -135,9 +135,21 @@ class CurvePeakTests(unittest.TestCase):
         sweep = [23990 ** (i / 1500) for i in range(1501)]
         import patch_factory_dsp as factory
         configs = [factory.UNITY_STAGE_CONFIG, factory.ULL_BYPASS]
+        # Not kept: the Pocket ACE's Primary and three Media stages are switched off at the
+        # factory, and switching one on writes our stages only (test_system_eq_ace_native.py
+        # checks the written record is the headroom stage and the ten bands). Their dormant
+        # contents (on Media a +5.7 dB peak behind a -6 dB pregain) never play with the EQ.
+        dormant = 0
         for header in glob.glob(str(ROOT / 'tools/native/eq_*profiles.h')):
-            for body in re.findall(r'static const unsigned char \w*param_3\[\]=\{([^}]*)\}', Path(header).read_text()):
+            text = Path(header).read_text()
+            for name, body in re.findall(r'static const unsigned char (\w*)param_3\[\]=\{([^}]*)\}', text):
+                if re.fullmatch(r'ace0728_eq_profile_[0345]_', name):
+                    enable = re.search(r'static const unsigned char ' + name + r'param_0\[\]=\{([^}]*)\}', text).group(1)
+                    self.assertEqual(enable, '0,0,0,0')
+                    dormant += 1
+                    continue
                 configs.append(bytes(int(x) for x in body.split(',')))
+        self.assertEqual(dormant, 4)
         self.assertGreater(len(configs), 10)
         for config in configs:
             count, offset = struct.unpack_from('<I', config)[0], 4

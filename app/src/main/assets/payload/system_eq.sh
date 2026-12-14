@@ -94,6 +94,11 @@ eq_canonical_v2_gains() {
 }
 
 eq_check_runtime() {
+    # A power cut soon after the folder was made can bring its owner file back empty: inside the
+    # app's own root-only state folder, a real empty root file is written again.
+    if eq_root_dir "$EQ_RUNTIME" && eq_root_file "$EQ_RUNTIME/owner" && [ ! -s "$EQ_RUNTIME/owner" ]; then
+        printf '%s\n' "$EQ_OWNER" > "$EQ_RUNTIME/owner" && sync || fail 'Cannot mark speaker EQ runtime'
+    fi
     eq_root_dir "$EQ_RUNTIME" && eq_root_file "$EQ_RUNTIME/owner" &&
         [ "$(read_value "$EQ_RUNTIME/owner")" = "$EQ_OWNER" ] || fail 'Unrecognized or unprotected speaker EQ runtime'
     for eq_entry in "$EQ_RUNTIME"/* "$EQ_RUNTIME"/.[!.]* "$EQ_RUNTIME"/..?*; do
@@ -144,7 +149,7 @@ eq_monitor() {
         if ! try_operation_lock; then
             kv eq_monitor 1
             if [ "$OPERATION_LOCK_BUSY" = 1 ]; then kv operation_busy 1; fail operation_busy; fi
-            fail 'The audio operation lock could not be acquired'
+            fail 'An earlier audio operation was cut off. Restart the device, then try again'
         fi
     fi
     eq_monitor_source
@@ -167,6 +172,7 @@ eq_stage() {
     else
         mkdir -m 700 "$EQ_RUNTIME" || fail 'Cannot create speaker EQ runtime'
         printf '%s\n' "$EQ_OWNER" > "$EQ_RUNTIME/owner" || fail 'Cannot mark speaker EQ runtime'
+        sync
     fi
     if [ "$EQ_SOURCE" = "$EQ_RUNTIME" ]; then eq_validate_runtime_assets; return; fi
     [ -f "$EQ_SOURCE/SHA256SUMS" ] && [ ! -L "$EQ_SOURCE/SHA256SUMS" ] || fail 'Speaker EQ payload manifest is missing'
@@ -277,7 +283,9 @@ eq_supported() {
         smini0123) return 0;;
         # Testing: the ULL stages every installed FIT calibration adds, Media and Primary.
         fitelite0409) return 0;;
-        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303, Pocket EVO 0708 and Pocket S mini 0123'; return 1;;
+        # Testing: Primary, both ULL stages and the three Media stages, like the EVO.
+        ace0728) return 0;;
+        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303, Pocket EVO 0708, Pocket S mini 0123, Pocket FIT Elite 0409 and Pocket ACE 0728'; return 1;;
     esac
 }
 

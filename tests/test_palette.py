@@ -37,6 +37,21 @@ public final class PaletteHarness {
         check(all.length >= 6, "several themes");
         check(all[0].id.equals("classic") && all[0].accent == 0xFF9BBC0F && all[0].background == 0xFF071108
                 && all[0].text == 0xFFE0F0B2, "the original look is first and unchanged");
+        // Text colour choices (owner, 2026-12-11): every choice stays readable on every theme.
+        check(Palette.TEXT_MODES.length == Palette.TEXT_MODE_NAMES.length, "a name for each text colour");
+        for (Palette theme : all) {
+            int[] own = theme.textColours("theme");
+            check(own[0] == theme.text && own[1] == theme.muted && own[2] == theme.faint, "Theme keeps the theme's text");
+            check(Math.abs(Palette.contrast(theme.text, theme.surfaceHigh) - contrast(theme.text, theme.surfaceHigh)) < 1e-9,
+                    "the app's contrast sum matches the test's");
+            for (String mode : Palette.TEXT_MODES) {
+                int[] text = theme.textColours(mode);
+                check(contrast(text[0], theme.surfaceHigh) >= 7, theme.id + " " + mode + ": text reads on every card");
+                check(contrast(text[1], theme.surfaceHigh) >= 4.5, theme.id + " " + mode + ": muted text reads");
+                check(contrast(text[2], theme.surface) >= contrast(theme.faint, theme.surface) - 1e-9,
+                        theme.id + " " + mode + ": faint text is no harder to read than the theme's");
+            }
+        }
         Set<String> ids = new HashSet<>(), names = new HashSet<>();
         int captain = -1;
         for (int index = 0; index < all.length; index++) {

@@ -46,7 +46,12 @@ final class TunePlayer {
     private static long stoppedAt = -OUTPUT_LINGER_MS;
     private static volatile boolean mediaBoost = true;
 
+    /** Raised whenever a screen takes the player: a stop that was put off for an EQ write gives way. */
+    private static volatile long claims;
+
     private TunePlayer() { }
+
+    static long claims() { return claims; }
 
     static boolean playing() {
         synchronized (LOCK) { return wanted; }
@@ -80,6 +85,7 @@ final class TunePlayer {
     static void startSilent(final int path, final Runnable failed) { start(path, failed, true); }
 
     private static void start(final int path, final Runnable failed, final boolean silent) {
+        claims++;
         final int mine;
         synchronized (LOCK) {
             if (wanted) return;
@@ -218,6 +224,7 @@ final class TunePlayer {
      * unfinished, so "stop" is silence first and the close follows when it is safe.
      */
     static void mute(boolean value) {
+        if (!value) claims++;
         synchronized (LOCK) {
             muted = value;
             try {

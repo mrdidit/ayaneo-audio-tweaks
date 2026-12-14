@@ -52,15 +52,21 @@ final class Ui {
 
     static Palette palette() { return palette; }
 
+    /** The text colour choice: one of Palette.TEXT_MODES. */
+    private static String textMode = Palette.DEFAULT_TEXT_MODE;
+
+    static String textMode() { return textMode; }
+
     static void use(Palette theme) {
         palette = theme;
         BACKGROUND = theme.background;
         SURFACE = theme.surface;
         SURFACE_HIGH = theme.surfaceHigh;
         STROKE = theme.stroke;
-        TEXT = theme.text;
-        MUTED = theme.muted;
-        FAINT = theme.faint;
+        int[] text = theme.textColours(textMode);
+        TEXT = text[0];
+        MUTED = text[1];
+        FAINT = text[2];
         ACCENT = theme.accent;
         ACCENT_DIM = theme.accentDim;
         ACCENT_WASH = Palette.alpha(theme.accent, 64);
@@ -76,7 +82,20 @@ final class Ui {
 
     /** Puts the saved theme into use. Call before building any view. */
     static void loadTheme(Context context) {
-        use(Palette.byId(context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).getString("theme", "")));
+        android.content.SharedPreferences look = context.getSharedPreferences(LOOK, Context.MODE_PRIVATE);
+        textMode = validTextMode(look.getString("text", Palette.DEFAULT_TEXT_MODE));
+        use(Palette.byId(look.getString("theme", "")));
+    }
+
+    static String validTextMode(String mode) {
+        for (String known : Palette.TEXT_MODES) if (known.equals(mode)) return known;
+        return Palette.DEFAULT_TEXT_MODE;
+    }
+
+    static void saveTextMode(Context context, String mode) {
+        textMode = validTextMode(mode);
+        context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).edit().putString("text", textMode).apply();
+        use(palette);
     }
 
     static void saveTheme(Context context, Palette theme) {
@@ -376,14 +395,15 @@ final class Ui {
         GradientDrawable thumb = new GradientDrawable();
         thumb.setSize(dp(context, 20), dp(context, 20));
         // The bright block is the handle: left and dim for off, right and lit for on.
-        thumb.setColor(new ColorStateList(states, new int[]{ACCENT_DIM, Palette.mix(SURFACE_HIGH, STROKE, 0.4f), ACCENT, MUTED}));
+        // Off uses the theme's own grey, not the text colour choice: Tinted text would pull it toward on.
+        thumb.setColor(new ColorStateList(states, new int[]{ACCENT_DIM, Palette.mix(SURFACE_HIGH, STROKE, 0.4f), ACCENT, palette.muted}));
         view.setThumbDrawable(new InsetDrawable(thumb, dp(context, 5)));
         GradientDrawable track = new GradientDrawable();
         track.setSize(dp(context, 54), dp(context, 30));
         track.setColor(new ColorStateList(states, new int[]{Palette.mix(SURFACE, SURFACE_HIGH, 0.6f), Palette.mix(WELL, SURFACE, 0.5f),
                 Palette.mix(ACCENT_DIM, SURFACE_HIGH, 0.5f), WELL}));
         track.setStroke(dp(context, 2), new ColorStateList(states,
-                new int[]{ACCENT_DIM, SURFACE_HIGH, ACCENT, FAINT}));
+                new int[]{ACCENT_DIM, SURFACE_HIGH, ACCENT, palette.faint}));
         view.setTrackDrawable(track);
         view.setSwitchMinWidth(dp(context, 54));
         view.setBackground(focusable(context, Color.TRANSPARENT, 0, 12));

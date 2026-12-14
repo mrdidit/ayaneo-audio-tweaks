@@ -4,6 +4,8 @@ import hashlib
 import shlex
 import shutil
 import unittest
+
+import refusals
 import xml.etree.ElementTree as ET
 
 import test_firmware_backend as existing
@@ -84,7 +86,7 @@ printf '%s|%s|%s|%s|%s\\n' "$FIRMWARE_PROFILE" "$DEVICE_PROFILE" "$DEVICE_LABEL"
         for model, device_type, firmware in identities:
             with self.subTest(model=model, device_type=device_type, firmware=firmware):
                 body = self.support_mocks(model=model, device_type=device_type, firmware=firmware)
-                self.assertNotEqual(self.run_backend(body + '\nsupport_check\n').returncode, 0)
+                refusals.assert_refused(self, body + '\nsupport_check\n', refusals.IDENTITY)
 
     def test_legacy_one_argument_selection_stays_dmg(self):
         result = self.run_backend(self.select() + f'''
@@ -95,8 +97,8 @@ printf '%s|%s|%s|%s\\n' "$FIRMWARE_PROFILE" "$DEVICE_PROFILE" "$PROFILE_SUFFIX" 
         self.assertEqual(result.stdout.strip(), '0708|dmg||')
 
     def test_unknown_gamewindow_still_blocks_evo(self):
-        result = self.run_backend(self.support_mocks() + '\ngamewindow_compatible() { return 1; }\nsupport_check\n')
-        self.assertNotEqual(result.returncode, 0)
+        refusals.assert_refused(self, self.support_mocks() + '\ngamewindow_compatible() { return 1; }\nsupport_check\n',
+                                refusals.GAMEWINDOW)
 
     def test_dmg_tables_calibrations_and_fixed_curve_rejected_even_when_owned(self):
         self.own_module()
@@ -108,8 +110,8 @@ printf '%s|%s|%s|%s\\n' "$FIRMWARE_PROFILE" "$DEVICE_PROFILE" "$PROFILE_SUFFIX" 
                              for mask in range(1, 8))
             for override in overrides:
                 with self.subTest(profile=profile, override=override):
-                    result = self.run_backend(self.support_mocks(overrides=override) + '\nsupport_check\n')
-                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    refusals.assert_refused(self, self.support_mocks(overrides=override) + '\nsupport_check\n',
+                                            refusals.TABLE, refusals.MUSIC_VOLUME, refusals.CALIBRATION)
 
     def test_all_known_evo_patches_require_owned_module(self):
         patches = [{'acdb': digest(CONFIG / f'QRD_DVT_acdb_cal.expander_{mask}.acdb')} for mask in range(1, 8)]
@@ -117,8 +119,7 @@ printf '%s|%s|%s|%s\\n' "$FIRMWARE_PROFILE" "$DEVICE_PROFILE" "$PROFILE_SUFFIX" 
         for override in patches:
             with self.subTest(override=override):
                 body = self.support_mocks(overrides=override) + '\nsupport_check\n'
-                result = self.run_backend(body)
-                self.assertNotEqual(result.returncode, 0)
+                refusals.assert_refused(self, body, refusals.UNOWNED)
                 module = self.own_module()
                 result = self.run_backend(body)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

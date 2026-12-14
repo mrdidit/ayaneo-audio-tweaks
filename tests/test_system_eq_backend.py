@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'app/src/main/assets/payload/system_eq.sh'
 BACKEND = (SOURCE.parent / 'dmgaudio.sh').read_text()
 LOCK_HELPERS = 'release_lock() {' + BACKEND.split('release_lock() {', 1)[1].split('cleanup() {', 1)[0]
+# The production ownership checks, with the mending of an owner file a power cut emptied.
+OWNERSHIP = 'is_owned() {' + BACKEND.split('\nis_owned() {', 1)[1].split('is_root() {', 1)[0]
 PREPARE_STATE = 'prepare_state() {' + BACKEND.split('prepare_state() {', 1)[1].split('valid_backup() {', 1)[0]
 
 LIBRARY = r'''set -u
@@ -18,6 +20,7 @@ umask 077
 PAYLOAD=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BASE=$TEST_BASE
 STATE=$BASE/state
+ROLLBACK=$BASE/apply-rollback
 OWNER=dmg_audio_fix_v1
 SHARE=share
 SENTINEL=sentinel
@@ -29,8 +32,7 @@ kv() { printf '%s=%s\n' "$1" "$2"; }
 fail() { kv success 0; kv error "$*"; exit 1; }
 read_value() { [ -f "$1" ] && cat "$1"; }
 file_sha256() { sha256sum "$1" 2>/dev/null | awk '{print $1}'; }
-is_owned() { [ ! -L "$1" ] && [ "$(read_value "$1/owner")" = "$OWNER" ]; }
-is_root() { return 0; }
+''' + OWNERSHIP + r'''is_root() { return 0; }
 # These tests run as an unprivileged host user. Only ownership is mocked;
 # production permission, regular-file and symlink checks remain real.
 stat() { if [ "$1:$2" = '-c:%u' ]; then printf '0\n'; else command stat "$@"; fi; }
@@ -193,6 +195,29 @@ class SystemEqBackendTest(unittest.TestCase):
         self.assertEqual(self.result(process)['eq_preamp_half_db'], '0')
         self.assertFalse((self.runtime / 'config').exists())
         self.assertEqual((self.runtime / 'audio_policy_volumes.original.xml').read_text(), '<volumes/>')
+
+    def test_runtime_owner_file_emptied_by_a_power_cut_is_written_again_and_no_other(self):
+        self.on()
+        owner = self.runtime / 'owner'
+        expected = owner.read_text()
+        owner.write_text('')
+        process = self.run_backend('inspect')
+        self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
+        self.assertEqual(owner.read_text(), expected)
+        for wrong in ('someone_else\n', ' \n'):
+            with self.subTest(owner=wrong):
+                owner.write_text(wrong)
+                before = self.calls()
+                process = self.run_backend('inspect')
+                self.assertNotEqual(process.returncode, 0)
+                self.assertIn('Unrecognized or unprotected speaker EQ runtime', process.stdout)
+                self.assertEqual(owner.read_text(), wrong)
+                self.assertEqual(self.calls(), before)
+        owner.unlink()
+        process = self.run_backend('inspect')
+        self.assertNotEqual(process.returncode, 0)
+        self.assertIn('Unrecognized or unprotected speaker EQ runtime', process.stdout)
+        self.assertFalse(owner.exists())
 
     def test_legacy_inspection_preserves_exact_config_and_worker_request(self):
         self.on((4, 4, -2, -2, -2))

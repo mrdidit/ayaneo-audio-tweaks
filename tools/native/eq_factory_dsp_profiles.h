@@ -101,6 +101,38 @@ static const struct eq_factory_dsp_hash eq_factory_dsp_hashes[] = {
  {"evo0708", "6848739218707903190902609b744d027a6086e1d1295e2ca8793b77519ea67c", 29u},
  {"evo0708", "6c57359023dfd7bbb7a2740ce90c677a5539469e5123fc5f3ad750a9dac1bb07", 30u},
  {"evo0708", "fc99b822424bbd8a62f858c36f56f3d612c3d8214dfffaf499b59faae5fb123b", 31u},
+ {"ace0728", "826e605480e2297db23a9c9799bb2895592f20c37dc168051bc4ba4dcaa477b4", 0u},
+ {"ace0728", "d0baed3d815648a412690df4b3a4eea53d3c5b67d6bdd2f4eba2fb93015d62d5", 1u},
+ {"ace0728", "449cbe85f254e0ef0c721205fb68ded0144e4ac2d1572c6b9ae08dca84ddff00", 2u},
+ {"ace0728", "0a1f6ff45b6793840cbf50c629a2de735bba2be64fe9b897e5cdfaddc0794f1f", 3u},
+ {"ace0728", "b88fbf1bb39fc886de07c6589e2255c6e41669d17ba12dbed2c620e012d9d248", 4u},
+ {"ace0728", "c8621b65d460cd8b3eefc370fbaae70e45055086d00fe35ecd4420456a2fc1f2", 5u},
+ {"ace0728", "47ea0c712df84c67c83ddc66bd47fa1f016c6b8b628877c328bfb94d219f71eb", 6u},
+ {"ace0728", "7ced971b6d7ac3bf57676d84879e5aa38607f3b71c76555b77ef6b43b4c21aed", 7u},
+ {"ace0728", "0966d65daae0dc4c607f271f9a493dcf3a97b43f5bc3c64707ec895c4b5a0575", 8u},
+ {"ace0728", "90cbac70b812a4d1d2cdca97f66aa31e3df02c362f869f71c7f6c930ea082276", 9u},
+ {"ace0728", "07690dc70f974e99610a4efd2913a69bc7241800fb4a8663f8bd8643dd6f85ed", 10u},
+ {"ace0728", "49e32c341e66ce430f8ff9c3a07f7e24ac3e2b1493dda663279f86f4ed8ea7f9", 11u},
+ {"ace0728", "ca31a3952de1ca663dffd7967c65586b55c6793df2f18a649f393323baa27156", 12u},
+ {"ace0728", "e7a624ae34ef1c4b64fb30b5de8bf6ef4d7282f7c33de7c7a352a54180907eed", 13u},
+ {"ace0728", "3034ca69ff87a59313bba8cab6a32044dc00e5bb3bc970965e8447c3f7cf916c", 14u},
+ {"ace0728", "56b798e88efb1460069a569a3fcbfb5904589bffeb070f617ac28c4319f33c1c", 15u},
+ {"ace0728", "dc42e329e6ecfd4a29c55e290c0cbeb18a5c619bb3d3b69f09c5824375066d9d", 16u},
+ {"ace0728", "3c06faba3058e03a0ad85ca9760a8b0b53e6f9a359f82a4204539d3c53f2900e", 17u},
+ {"ace0728", "3b6a9db774030f4b5d4d183044ea185646e207102effe3a87101e6cefc138670", 18u},
+ {"ace0728", "6bc393c63d726a1171f361dce1f3ae135c75bba61807c84500b421f87e120008", 19u},
+ {"ace0728", "ac24c045dcb753889f9b35796a989e27610498dfeaf1f4f8e53489cd107e52f2", 20u},
+ {"ace0728", "a05b3eb174569df281bf6f76c30c1a2db149465eb70393811bd183519b50b2a7", 21u},
+ {"ace0728", "6a3c805fc94dc9dc879a3d0b3c53b33c7eaf1af370ab3fe36b11b4d120b1e94d", 22u},
+ {"ace0728", "893ec9c56481b337447f84b839364d6d74058dac0a775f7a9ae7708996ac4ec4", 23u},
+ {"ace0728", "5d90710b5f11a5471e5ceed0446e9755745c110a9548fe9992c8acff45ffd55c", 24u},
+ {"ace0728", "f7bab792d373f0152eecb87a0c85a9e1a2b64b12ce777fe5a3e28c781c31b376", 25u},
+ {"ace0728", "abca04c3ef9e40c61e72da2cd081641d5b318209ea6af051ea5fc8c818afbef2", 26u},
+ {"ace0728", "27dd43ac1d21c6fb437d3d4d57a31d4c22d6caa24b6f63c1f8b0fd3bf0d803c2", 27u},
+ {"ace0728", "4102a91e455a8e10255162bc0e5d3931eaa0ac267ac214c2da58f9ba95e410be", 28u},
+ {"ace0728", "9202e1a3a6d1f1bba93a8bed5f982bf29a2d1745b8fd4637a58ebc748a1196d6", 29u},
+ {"ace0728", "b57c0e15fb4c3e3a74febb5e8c45ed9426e6675540390c774e5937f0eb385c4d", 30u},
+ {"ace0728", "284c7317fd377cf9c2ff531e3b0c94e155d5bc091fb3f23f1eae7c9664044270", 31u},
  {"smini0123", "d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c", 0u},
  {"smini0123", "5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2", 1u},
  {"smini0123", "b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9", 2u},
@@ -168,6 +200,8 @@ static const struct eq_factory_dsp_hash eq_factory_dsp_hashes[] = {
 };
 #define EQ_FACTORY_DSP_HASH_COUNT (sizeof(eq_factory_dsp_hashes)/sizeof(eq_factory_dsp_hashes[0]))
 static const unsigned char eq_factory_ull_bypass_config[76] = {2,0,0,0,6,0,0,0,0,0,0,0,0,0,1,0,0,0,0,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,248,255,255,255,7,0,255,255,0,0,1,0,121,103,156,61,149,233,50,136,171,88,72,58,69,157,105,136,213,115,27,56,2,0,0,0};
+/* Pocket ACE: the same bypass over the ACE's own ULL bass shelf. */
+static const unsigned char eq_factory_ace_ull_bypass_config[76] = {2,0,0,0,6,0,0,0,0,0,0,0,0,0,1,0,0,0,0,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,248,255,255,255,7,0,255,255,0,0,1,0,155,185,65,62,36,115,241,134,121,188,228,58,10,23,21,135,251,25,74,57,2,0,0,0};
 /* DMG 0708 with the Media gain flag: the Media filter stage is loaded with unity pregain. */
 static const unsigned char eq_factory_dmg_media_stock_pregain[16] = {1,0,0,0,6,0,0,0,0,0,0,0,74,12,2,4};
 static const unsigned char eq_factory_dmg_media_unity_pregain[16] = {1,0,0,0,6,0,0,0,0,0,0,0,0,0,0,8};

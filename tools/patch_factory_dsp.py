@@ -21,6 +21,7 @@ import patch_mbdrc_expander_groups as dmg0708
 import patch_mbdrc_expander_0303 as dmg0303
 import patch_mbdrc_expander_evo as evo0708
 import patch_mbdrc_expander_smini as smini0123
+import patch_mbdrc_expander_ace as ace0728
 
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = ROOT / 'app/src/main/assets/payload'
@@ -35,9 +36,17 @@ STOCK_ULL = bytes.fromhex(
     '01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000')
 # Same CONFIG as the full-bypass live audition: explicit L/R unity, original
 # filter on the disjoint wildcard remainder. Enable and pregain stay unchanged.
-ULL_BYPASS = (struct.pack('<I', 2)
-              + struct.pack('<IIHH5ihh', 6, 0, 0, 1, 1 << 30, 0, 0, 0, 0, 2, 0)
-              + struct.pack('<II', 0xfffffff8, 0xffff0007) + STOCK_ULL[12:])
+def ull_bypass(stock):
+    return (struct.pack('<I', 2)
+            + struct.pack('<IIHH5ihh', 6, 0, 0, 1, 1 << 30, 0, 0, 0, 0, 2, 0)
+            + struct.pack('<II', 0xfffffff8, 0xffff0007) + stock[12:])
+
+
+ULL_BYPASS = ull_bypass(STOCK_ULL)
+# Pocket ACE: the same one-stage ULL bass shelf with the ACE's own coefficients.
+STOCK_ULL_ACE = bytes.fromhex(
+    '01000000feffffff0700ffff000001009bb9413e2473f18679bce43a0a171587fb194a3902000000')
+ULL_BYPASS_ACE = ull_bypass(STOCK_ULL_ACE)
 UNITY_GAIN = struct.pack('<I', 1 << 13)
 # DMG Media: the speaker filter stage (MSIIR 0x40e5) runs with an active
 # -6.0 dB pregain on left and right, Q27. Primary holds the same value in a
@@ -85,6 +94,21 @@ PROFILES = {
         'ull': ((0xb000004c, 0x430f, 0x1b7e2), (0xb000004d, 0x4312, 0x1b81a)),
         'ull_pool': 0x225ae0,
     },
+    # Pocket ACE: laid out like the EVO. Its three Media Gain blocks hold one
+    # value (about -1 dB) in one record, which the low-latency Gain block and
+    # other parameters also use; they keep it.
+    'ace0728': {
+        'legacy': ace0728, 'max_mask': 31, 'asset_dir': PAYLOAD / 'config/ace0728',
+        'source': ROOT / 'diagnostics/pocket-ace-20261212/QRD_DVT_acdb_cal.acdb',
+        'ull': ((0xb000004c, 0x4310, 0x1b6a6), (0xb000004d, 0x4311, 0x1b6de)),
+        'ull_pool': 0x2256d8,
+        'ull_stock': STOCK_ULL_ACE,
+        'media_gains': (
+            ('shared', 0xb0000008, 0x42e6, 0x19d6e, 0x0feef4, 0x1c85),
+            ('offload', 0xb000009a, 0x4300, 0x1c4da, 0x0feef4, 0x1c85),
+            ('deep_buffer', 0xb000009c, 0x430c, 0x1c596, 0x0feef4, 0x1c85),
+        ),
+    },
     'smini0123': {
         'legacy': smini0123, 'max_mask': 31, 'asset_dir': PAYLOAD / 'config/smini0123',
         'source': ROOT / 'diagnostics/devices/pocket-s-mini-20260123/compatibility-20261122-1739/vendor/QRD_DVT_acdb_cal.acdb',
@@ -107,6 +131,11 @@ MEDIA_GAINS = (
 )
 
 
+def media_gains(profile):
+    """The Media Gain blocks of an EVO-like calibration: the EVO's own, or the profile's."""
+    return MEDIA_GAINS if profile == 'evo0708' else PROFILES[profile].get('media_gains', ())
+
+
 def validate_source(source, profile):
     require(profile in PROFILES, 'Unsupported profile')
     spec = PROFILES[profile]
@@ -120,7 +149,7 @@ def validate_source(source, profile):
             GLOBAL_ENABLE: struct.pack('<I', 1),
             CHANNEL_ENABLE: struct.pack('<4I', 1, 0xfffffffe, 0xffff0007, 1),
             PREGAIN: struct.pack('<4I', 1, 0xfffffffe, 0xffff0007, 1 << 27),
-            MSIIR_CONFIG: STOCK_ULL,
+            MSIIR_CONFIG: spec.get('ull_stock', STOCK_ULL),
         }
         require(len(rows) == 4 and {r.parameter: r.payload for r in rows} == expected
                 and all(r.keys == () for r in rows), 'Unexpected ULL parameters/calibration keys')
@@ -221,8 +250,8 @@ def validate_source(source, profile):
                     for stream, inst in PRIMARY_STREAMS}
         require({tuple(sorted(keys)) for keys, sgs in graphs if sg in sgs} == expected,
                 'Unexpected S mini Primary graph scope')
-    if profile == 'evo0708':
-        for name, sg, instance, slot, pool, gain in MEDIA_GAINS:
+    if media_gains(profile):
+        for name, sg, instance, slot, pool, gain in media_gains(profile):
             require([m for m in inventory if (m[0], m[3]) == (sg, instance)] ==
                     [(sg, 2, 0x07001002, instance)], 'Unexpected Media Gain module identity')
             rows = [r for r in refs if (r.subgraph, r.instance) == (sg, instance)]
@@ -255,10 +284,11 @@ def replacement(row, profile, mask):
             return UNITY_MEDIA_PREGAIN
     if mask & ULL_BASS_BYPASS and row.parameter == MSIIR_CONFIG:
         if (row.subgraph, row.instance) in {(s, i) for s, i, _ in PROFILES[profile]['ull']}:
-            require(row.payload == STOCK_ULL, 'Unexpected ULL source payload')
-            return ULL_BYPASS
-    if mask & MEDIA_GAIN_UNITY and profile == 'evo0708' and row.parameter == GAIN_VALUE:
-        if (row.subgraph, row.instance) in {(s, i) for _, s, i, _, _, _ in MEDIA_GAINS}:
+            stock = PROFILES[profile].get('ull_stock', STOCK_ULL)
+            require(row.payload == stock, 'Unexpected ULL source payload')
+            return ull_bypass(stock)
+    if mask & MEDIA_GAIN_UNITY and media_gains(profile) and row.parameter == GAIN_VALUE:
+        if (row.subgraph, row.instance) in {(s, i) for _, s, i, _, _, _ in media_gains(profile)}:
             return UNITY_GAIN
     if mask & MEDIA_GAIN_UNITY and 'media_gain_only' in PROFILES[profile] and row.subgraph == MEDIA_SUBGRAPH:
         if (row.instance, row.parameter) == (PROFILES[profile]['media_gain_only'][0], GAIN_VALUE):
@@ -435,6 +465,8 @@ def render_native(manifests):
             lines.append(f' {{"{profile}", "{variant["sha256"]}", {mask}u}},')
     lines += ['};', '#define EQ_FACTORY_DSP_HASH_COUNT (sizeof(eq_factory_dsp_hashes)/sizeof(eq_factory_dsp_hashes[0]))',
               'static const unsigned char eq_factory_ull_bypass_config[76] = {' + ','.join(map(str, ULL_BYPASS)) + '};',
+              '/* Pocket ACE: the same bypass over the ACE\'s own ULL bass shelf. */',
+              'static const unsigned char eq_factory_ace_ull_bypass_config[76] = {' + ','.join(map(str, ULL_BYPASS_ACE)) + '};',
               '/* DMG 0708 with the Media gain flag: the Media filter stage is loaded with unity pregain. */',
               'static const unsigned char eq_factory_dmg_media_stock_pregain[16] = {' + ','.join(map(str, STOCK_MEDIA_PREGAIN)) + '};',
               'static const unsigned char eq_factory_dmg_media_unity_pregain[16] = {' + ','.join(map(str, UNITY_MEDIA_PREGAIN)) + '};',

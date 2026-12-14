@@ -236,7 +236,11 @@ class FitEliteClientTests(unittest.TestCase):
         activity = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/MainActivity.java').read_text()
         sample = activity.split('private void closeSample() {', 1)[1].split('\n    }\n', 1)[0]
         self.assertIn('|| SystemEqPanel.OVERLAY_WRITING.get() > 0;', sample)
-        self.assertIn('fader.setFocusable(false);', panel)
+        # Touch only unless Controller in the EQ panel is on (owner, 2026-12-11); off by default.
+        self.assertIn('fader.setFocusable(padOn());', panel)
+        self.assertIn('return preferences.getBoolean(EqPrefs.OVERLAY_CONTROLLER, false);', panel)
+        service = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/RouteOverlayService.java').read_text()
+        self.assertIn('(pad ? 0 : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)', service)
         # All paths, as on the Equalizer page: every path takes the shown setting whole.
         self.assertIn('index == 0 ? "All paths" : SystemEqPanel.PATH_NAMES[index - 1]', panel)
         edited = panel.split('    private void edited() {', 1)[1].split('\n    }\n', 1)[0]

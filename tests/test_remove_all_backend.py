@@ -188,6 +188,22 @@ class RemoveAllClientTests(unittest.TestCase):
         self.assertIn('if (systemEqPanel != null && !removedAll &&', activity)
         self.assertEqual(activity.count('perform("remove-all")'), 1)
 
+    def test_restore_asks_first_and_screen_guards(self):
+        # The screen cannot be run here; these lines are where the question and the guards sit.
+        activity = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/MainActivity.java').read_text()
+        self.assertIn('restoreButton.setOnClickListener(v -> confirmRestore());', activity)
+        self.assertEqual(activity.count('perform("restore")'), 1)
+        confirm = activity.split('    private void confirmRestore() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('if (busy) return;', confirm)
+        self.assertLess(confirm.index('restore.setOnClickListener(v -> {'), confirm.index('perform("restore")'))
+        # Apply waits for the saved selections; a theme is not changed while a step runs.
+        self.assertIn('applyButton.setEnabled(!busy && eligible && configurationLoaded);', activity)
+        self.assertIn('if (theme != Ui.palette() && busy) {', activity)
+        # The sample's path is never closed in the middle of an EQ write, also when the screen goes away.
+        destroy = activity.split('    @Override protected void onDestroy() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertNotIn('TunePlayer.stop();', destroy)
+        self.assertLess(destroy.index('systemEqPanel.dispose();'), destroy.index('stopSampleAfterWrites();'))
+
 
 if __name__ == '__main__':
     unittest.main()

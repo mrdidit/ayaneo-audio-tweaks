@@ -38,7 +38,9 @@ int main(void){
   * accepts its own 32 images, on its own model, type and firmware only. */
  /* The FIT Elite's 32 images are refused too on these identities; the FIT Elite accepts them on
   * its own model, firmware and libraries only (test_system_eq_fitelite_native.py). */
- CHECK(accepted==96 && rejected==64);test_build="01.00_20250708_private_user";
+ /* The ACE's 32 images are refused on these identities as well; the ACE accepts them on its own
+  * model, type and firmware only (test_system_eq_ace_native.py). */
+ CHECK(accepted==96 && rejected==96);test_build="01.00_20250708_private_user";
  eq_device=EQ_DEVICE_UNSELECTED;test_model="Pocket EVO";test_type="AR07";
  test_hashes[4]=dmg_eq_supported_acdb_sha256[0];CHECK(support_guard());
  for(u32 i=0;i<DMG_EQ_ACDB_HASH_COUNT;i++){test_hashes[4]=dmg_eq_supported_acdb_sha256[i];CHECK(support_guard() && !eq_factory_flags);}
@@ -48,7 +50,7 @@ int main(void){
  manual.headroom_mode=1;manual.preamp_half_db=-7;
  struct eq_state original,baseline,expected;u32 remaining;
  for(u32 profile=0;profile<EQ_PROFILE_COUNT;profile++){
-  eq_device=profile<EQ_DMG_PROFILE_BASE?EQ_DEVICE_EVO0708:profile<EQ_SMINI_PROFILE_BASE?EQ_DEVICE_DMG0708:profile<EQ_FITELITE_PROFILE_BASE?EQ_DEVICE_SMINI0123:EQ_DEVICE_FITELITE0409;
+  eq_device=profile<EQ_DMG_PROFILE_BASE?EQ_DEVICE_EVO0708:profile<EQ_SMINI_PROFILE_BASE?EQ_DEVICE_DMG0708:profile<EQ_FITELITE_PROFILE_BASE?EQ_DEVICE_SMINI0123:profile<EQ_ACE_PROFILE_BASE?EQ_DEVICE_FITELITE0409:EQ_DEVICE_ACE0728;
   eq_factory_flags=0;CHECK(build_state(profile,&flat,&original));
   for(u32 flags=0;flags<=24;flags+=8){
    eq_factory_flags=flags;reset(profile);baseline=actual;
@@ -79,8 +81,9 @@ int main(void){
     CHECK(baseline.param[2].size==16 && get32(g)==1 && get32(g+4)==6 && !get32(g+8) && get32(g+12)==134217728U);
     CHECK(get32(original.param[2].data+12)==67243082U && value_equal(&baseline.param[3],&original.param[3]));
    }
-   /* The FIT Elite ULL stages have no factory stage; bit 8 does not touch them. */
-   int bypass=eq_profile_is_ull(profile) && profile<EQ_FITELITE_PROFILE_BASE && (flags&8);
+   /* The FIT Elite ULL stages have no factory stage; bit 8 does not touch them.
+    * The ACE's ULL stages are bypassed like the EVO's, around the ACE's own shelf. */
+   int bypass=eq_profile_is_ull(profile) && (profile<EQ_FITELITE_PROFILE_BASE || profile>=EQ_ACE_PROFILE_BASE) && (flags&8);
    if(bypass){
     const unsigned char *c=baseline.param[3].data;
     CHECK(baseline.param[3].size==76 && get32(c)==2);

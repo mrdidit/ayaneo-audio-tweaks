@@ -211,6 +211,32 @@ public final class RootClient {
         } finally { COMMAND_LOCK.unlock(); }
     }
 
+    /** Spectrum bars: whether this device's profile reads them from the DSP's echo reference. */
+    public Result spectrumTap() {
+        COMMAND_LOCK.lock();
+        try {
+            return executeLocked("dmgaudio.sh", "spectrum-tap check", 20);
+        } finally { COMMAND_LOCK.unlock(); }
+    }
+
+    /**
+     * Starts the echo reference helper ({@link EchoTap}) in its own root process, outside the shared
+     * session, since it keeps running: its output is one line of band levels per frame. The caller
+     * ends it with {@link Process#destroy}; the helper also ends when its output is no longer read.
+     * {@code trim} is the user's sensitivity for the bars in dB, added to the device's own lift.
+     */
+    public Process startSpectrumTap(int trim) throws IOException {
+        if (removed) throw new IOException("Everything was removed");
+        File payload = new File(context.getFilesDir(), "payload");
+        for (String name : assetsForCommand("dmgaudio.sh", "spectrum-tap run")) {
+            copyAssetTree(context.getAssets(), "payload/" + name, new File(payload, name));
+        }
+        File script = new File(payload, "dmgaudio.sh");
+        return new ProcessBuilder("su", "-mm", "-c", "sh " + shellQuote(script.getAbsolutePath()) + " spectrum-tap run "
+                + Math.max(-16, Math.min(16, trim)))
+                .redirectErrorStream(false).start();
+    }
+
     /** A missed overlay update must never queue behind an audio operation. */
     public Result inspectRouteOverlay() {
         if (!COMMAND_LOCK.tryLock()) {
@@ -483,7 +509,9 @@ public final class RootClient {
                         "config/audio_policy_volumes.original.xml", "probe.dex", "module/post-fs-data.sh",
                         "module/service.sh"};
             }
-            if ("overlay-grant".equals(arguments)) return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh"};
+            if ("overlay-grant".equals(arguments) || arguments.startsWith("spectrum-tap ")) {
+                return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh"};
+            }
             if ("inspect".equals(arguments) || "restore".equals(arguments) || "reboot".equals(arguments)
                     || "remove-all".equals(arguments)) {
                 // Restore uses the protected EQ runtime already on the device, when present.

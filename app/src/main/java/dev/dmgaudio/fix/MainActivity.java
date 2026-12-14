@@ -29,6 +29,8 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -187,6 +189,10 @@ public final class MainActivity extends Activity implements Help.Shower {
     private final View[] pages = new View[PAGE_NAMES.length];
     private final ScrollView[] scrolls = new ScrollView[PAGE_NAMES.length];
     private final View[] navigation = new View[PAGE_NAMES.length];
+    private final ImageView[] navigationIcons = new ImageView[PAGE_NAMES.length];
+    /** On the Overview page while the Speaker EQ needs the user: says so and leads to the Equalizer page. */
+    private LinearLayout eqAttention;
+    private TextView eqAttentionText;
     private int page = PAGE_OVERVIEW;
     private int contentWidth;
     private boolean railLayout;
@@ -213,6 +219,10 @@ public final class MainActivity extends Activity implements Help.Shower {
     private String verifySummary = "";
     // These two survive the rebuild of the screen that a theme change causes.
     private static boolean showThemeRow;
+    /** After a change of text colour the focus returns to that choice, not to the Theme button. */
+    private static boolean showTextRow;
+    /** The control that takes the focus on a screen rebuilt for a new look, before it is first drawn. */
+    private View rebuildFocus;
     /** The screen is being rebuilt for a new look only: what is known about the device still holds. */
     private static boolean keepStatus;
     private final Runnable hideNotice = () -> {
@@ -237,10 +247,14 @@ public final class MainActivity extends Activity implements Help.Shower {
             showPage(state.getInt("page", PAGE_OVERVIEW));
             known = keepStatus && restoreStatus(state);
         }
+        // A new look, picked with the controller: the same control has the focus when the screen appears.
+        if (rebuildFocus != null && page == PAGE_SETTINGS && !rebuildFocus.isInTouchMode()) rebuildFocus.requestFocus();
+        rebuildFocus = null;
         keepStatus = false;
         // A new theme changes no audio: the device is not checked again for it.
-        if (known) systemEqPanel.refresh();
-        else perform("inspect");
+        // Nor is the EQ read again: the panel shows the last answer, unless something wrote since.
+        if (!known) perform("inspect");
+        else if (!systemEqPanel.restoreLast()) systemEqPanel.refresh();
         UpdateClient.listener = updateListener;
         openUpdatesIfAsked(getIntent());
     }
@@ -319,6 +333,9 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     // ---------------------------------------------------------------- layout
 
+    /** The gap above and below the navigation rail and the pages beside it. */
+    static final int RAIL_EDGE_DP = 8;
+
     private void buildInterface() {
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         // Handhelds held sideways get a navigation rail; upright screens a bottom bar.
@@ -337,9 +354,13 @@ public final class MainActivity extends Activity implements Help.Shower {
         LinearLayout bar = buildNavigation(rail);
         if (rail) {
             LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(navigationSize, -1);
-            barParams.setMargins(navigationInset, dp(16), 0, dp(16));
+            // The menu and the pages share one top and one bottom edge: the pages are cut there,
+            // not by the screen.
+            barParams.setMargins(navigationInset, dp(RAIL_EDGE_DP), 0, dp(RAIL_EDGE_DP));
             frame.addView(bar, barParams);
-            frame.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
+            LinearLayout.LayoutParams contentParams = new LinearLayout.LayoutParams(0, -1, 1);
+            contentParams.setMargins(0, dp(RAIL_EDGE_DP), 0, dp(RAIL_EDGE_DP));
+            frame.addView(content, contentParams);
         } else {
             frame.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
             LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(-1, navigationSize);
@@ -409,6 +430,7 @@ public final class MainActivity extends Activity implements Help.Shower {
             ImageView icon = new ImageView(this);
             icon.setImageResource(icons[index]);
             icon.setImageTintList(new ColorStateList(selection, new int[]{Ui.ACCENT, Ui.MUTED}));
+            navigationIcons[index] = icon;
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             icon.setPadding(dp(16), dp(4), dp(16), dp(4));
             icon.setDuplicateParentStateEnabled(true);
@@ -573,7 +595,8 @@ public final class MainActivity extends Activity implements Help.Shower {
         // The page itself is never a focus stop: with a gamepad, focus goes straight to a control.
         scroll.setFocusable(false);
         scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        body.setPadding(dp(16), dp(16), dp(16), dp(28));
+        // Beside the rail the page starts and ends on the rail's own edges.
+        body.setPadding(dp(16), railLayout ? 0 : dp(16), dp(16), railLayout ? 0 : dp(28));
         scroll.addView(body, new FrameLayout.LayoutParams(contentWidth, -2, Gravity.CENTER_HORIZONTAL));
         return scroll;
     }
@@ -626,6 +649,23 @@ public final class MainActivity extends Activity implements Help.Shower {
         }
         // The header is part of the page and scrolls away with it.
         body.addView(hero, new LinearLayout.LayoutParams(-1, railLayout ? dp(118) : dp(138)));
+
+        eqAttention = Ui.row(this);
+        eqAttention.setGravity(Gravity.CENTER_VERTICAL);
+        eqAttention.setBackground(new Ui.PixelBox(this, Ui.SURFACE_HIGH, Ui.WARNING, 2, 4, false));
+        eqAttention.setPadding(dp(16), dp(10), dp(14), dp(14));
+        eqAttentionText = Ui.label(this, "", 15, Ui.TEXT);
+        eqAttention.addView(eqAttentionText, new LinearLayout.LayoutParams(0, -2, 1));
+        Button openEq = Ui.button(this, "Open Equalizer", Ui.BUTTON_PRIMARY);
+        openEq.setOnClickListener(view -> {
+            if (view.isInTouchMode()) showPage(PAGE_EQUALIZER);
+            else enterPage(PAGE_EQUALIZER);
+        });
+        LinearLayout.LayoutParams openEqParams = new LinearLayout.LayoutParams(-2, -2);
+        openEqParams.setMarginStart(dp(12));
+        eqAttention.addView(openEq, openEqParams);
+        eqAttention.setVisibility(View.GONE);
+        Ui.add(body, eqAttention, 12);
 
         LinearLayout stateCard = Ui.card(this);
         Ui.add(body, stateCard, 12);
@@ -709,6 +749,9 @@ public final class MainActivity extends Activity implements Help.Shower {
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, -2, 1);
         scrollParams.topMargin = dp(12);
         body.addView(scroll, scrollParams);
+        final TextView waitNote = Ui.label(this, "A step is still running. Choose again when it has finished.", 13, Ui.ACCENT);
+        waitNote.setVisibility(View.GONE);
+        Ui.add(body, waitNote, 8);
         Button cancel = Ui.cancel(this, "Cancel");
         LinearLayout actions = Ui.row(this);
         actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
@@ -727,6 +770,11 @@ public final class MainActivity extends Activity implements Help.Shower {
             }
             View entry = themeEntry(theme, chosen);
             entry.setOnClickListener(v -> {
+                if (theme != Ui.palette() && busy) {
+                    // The rebuilt screen would lose the running step's result.
+                    waitNote.setVisibility(View.VISIBLE);
+                    return;
+                }
                 dialog.dismiss();
                 if (theme == Ui.palette()) return;
                 Sfx.play(Sfx.APPLY);
@@ -919,6 +967,17 @@ public final class MainActivity extends Activity implements Help.Shower {
         hideParams.setMarginStart(dp(8));
         buttons.addView(hideOverlayButton, hideParams);
         Ui.add(overlay, buttons, 12);
+        Switch padToggle = Ui.toggle(this, "Controller in the EQ panel");
+        padToggle.setChecked(getSharedPreferences(EqPrefs.FILE, 0).getBoolean(EqPrefs.OVERLAY_CONTROLLER, false));
+        padToggle.setOnCheckedChangeListener((view, on) ->
+                getSharedPreferences(EqPrefs.FILE, 0).edit().putBoolean(EqPrefs.OVERLAY_CONTROLLER, on).apply());
+        Ui.add(overlay, padToggle, 12);
+        Ui.add(overlay, Ui.label(this, "Off: the EQ panel is touch only and the game keeps the controller. On: the "
+                + "D-pad moves between the chips and faders, A picks a fader up, B closes the panel. Some games "
+                + "pause or stop their sound while the panel has the controller.", 12, Ui.MUTED), 4);
+        Help.set(padToggle, "Controller in the EQ panel", "Lets the overlay EQ panel take the controller while it "
+                + "is open. The game gets it back when the panel closes. Some games pause or stop their sound "
+                + "without the controller; the EQ can only be read and written while the game plays.");
         Help.set(showOverlayButton, "Show overlay", "Puts a small tile over games and players that names the speaker "
                 + "path in use and says whether Speaker EQ can reach it. The app allows itself to draw over other "
                 + "apps and to show the tile's notification through root; if that fails, Android asks as usual. Drag the tile to move it; its corner button closes it.");
@@ -1097,7 +1156,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         Ui.add(recovery, Ui.label(this, "Puts back the original configuration this app saved before its first change, "
                 + "and switches Speaker EQ off. A restart may be needed.", 13, Ui.MUTED), 6);
         restoreButton = Ui.button(this, "Restore original settings", Ui.BUTTON_DANGER);
-        restoreButton.setOnClickListener(v -> perform("restore"));
+        restoreButton.setOnClickListener(v -> confirmRestore());
         Ui.add(recovery, restoreButton, 12);
         Help.set(restoreButton, "Restore original settings", "Switches the app's Magisk module off, puts back the "
                 + "Ayaneo Equalizer values saved before the first change and turns Speaker EQ off. After a restart "
@@ -1117,9 +1176,9 @@ public final class MainActivity extends Activity implements Help.Shower {
         LinearLayout holder = Ui.column(this);
         holder.addView(scrolling(body, PAGE_TWEAKS), new LinearLayout.LayoutParams(-1, 0, 1));
         // The options stop above the bar with the gap that separates the cards, and never slide under it.
-        body.setPadding(dp(16), dp(16), dp(16), 0);
+        body.setPadding(dp(16), railLayout ? 0 : dp(16), dp(16), 0);
         FrameLayout dock = new FrameLayout(this);
-        dock.setPadding(dp(16), dp(12), dp(16), dp(12));
+        dock.setPadding(dp(16), dp(12), dp(16), railLayout ? 0 : dp(12));
         LinearLayout actions = Ui.row(this);
         // The same box as the cards, shadow included, so its edges line up with theirs.
         actions.setBackground(new Ui.PixelBox(this, Ui.SURFACE, Ui.STROKE, 2, 4, false));
@@ -1280,10 +1339,51 @@ public final class MainActivity extends Activity implements Help.Shower {
         Ui.add(look, themeButton, 8);
         Help.set(themeButton, "Theme", "Chooses the colours of the whole app. It changes the look only: no audio "
                 + "setting is touched and the device is not checked again.");
+        // Text colour, below Themes (owner, 2026-12-11): white text reads badly on some themes.
+        Ui.add(look, Ui.label(this, "Text colour", 13, Ui.TEXT), 14);
+        RadioGroup textModes = Ui.segments(this);
+        RadioButton[] textChoices = new RadioButton[Palette.TEXT_MODES.length];
+        for (int index = 0; index < textChoices.length; index++) {
+            textChoices[index] = Ui.segment(this, Palette.TEXT_MODE_NAMES[index]);
+            Ui.addSegment(textModes, textChoices[index]);
+            if (Palette.TEXT_MODES[index].equals(Ui.textMode())) textModes.check(textChoices[index].getId());
+        }
+        textModes.setOnCheckedChangeListener((group, checked) -> {
+            for (int index = 0; index < textChoices.length; index++) {
+                if (textChoices[index].getId() != checked || Palette.TEXT_MODES[index].equals(Ui.textMode())) continue;
+                if (busy) {
+                    // The rebuilt screen would lose the running step's result: back to the saved choice.
+                    for (int saved = 0; saved < textChoices.length; saved++) {
+                        if (Palette.TEXT_MODES[saved].equals(Ui.textMode())) group.check(textChoices[saved].getId());
+                    }
+                    notice("A step is still running. Choose again when it has finished.");
+                    return;
+                }
+                Sfx.play(Sfx.APPLY);
+                Ui.saveTextMode(this, Palette.TEXT_MODES[index]);
+                showThemeRow = true;
+                showTextRow = true;
+                keepStatus = !busy && !routeChecking;
+                recreate();
+            }
+        });
+        Ui.add(look, textModes, 6);
+        Help.set(textModes, "Text colour", "Tinted, the default, draws the text toward the theme's colour, softer "
+                + "than white. White is the text of earlier versions. High contrast uses pure white text and lighter "
+                + "secondary text. Every choice stays readable on every theme.");
         if (showThemeRow) {
             // After a change of theme, come back to the button with a gamepad.
             showThemeRow = false;
-            themeButton.post(() -> { if (!themeButton.isInTouchMode()) themeButton.requestFocus(); });
+            View back = themeButton;
+            if (showTextRow) {
+                for (RadioButton choice : textChoices) if (choice.isChecked()) back = choice;
+            }
+            showTextRow = false;
+            // onCreate gives it the focus before the first draw, so the rail's first entry never
+            // takes it (the focus jumped to the rail and back); this is the fallback.
+            rebuildFocus = back;
+            final View target = back;
+            target.post(() -> { if (!target.isInTouchMode() && !target.isFocused()) target.requestFocus(); });
         }
 
         LinearLayout pad = Ui.card(this);
@@ -1387,15 +1487,15 @@ public final class MainActivity extends Activity implements Help.Shower {
     static final String EXACT_ULL_HELP = "Ultra-low-latency and MMAP output, used by apps that ask for the "
             + "fastest path such as GameNative, uses the same 16 DSP volume steps. On sends Android's exact volume "
             + "instead. Those games can then be quieter at low and middle volume steps; the top step stays the "
-            + "same. Not yet heard on a device. Experimental. Needs Apply and a restart, also to switch it off "
-            + "again.";
+            + "same. While it is on, a game coming back from the background can pop on the speakers. "
+            + "Experimental. Needs Apply and a restart, also to switch it off again.";
 
     static final String GAME_PATH_HELP = "Games that ask for the fastest output, such as GameNative, use the "
             + "low latency (MMAP) output. The Pocket DMG 0708 and EVO firmware connect it to the speaker, so those "
             + "games play on the Ultra low latency (ULL) path; the DMG 0303 and S mini firmware do not, so they "
             + "play on the Primary path. This choice changes only that connection, in the audio policy file: "
             + "levels, the 24-bit option and every other app are kept. The firmware's own choice is selected by "
-            + "default. Not yet heard on a device. Experimental. Needs Apply and a restart, also to change it back.";
+            + "default. Experimental. Needs Apply and a restart, also to change it back.";
 
     /** "ull" or "primary": what the device ships, from the backend, or null before a check. */
     static String gamePathFactory(Map<String, String> status) {
@@ -1505,7 +1605,25 @@ public final class MainActivity extends Activity implements Help.Shower {
         tileViews[index].setContentDescription(tileLabels[index].getText() + ": " + text);
     }
 
+    /** The Overview notice and the mark on the Equalizer entry, while the Speaker EQ needs the user. */
+    private void showEqAttention() {
+        String said = systemEqPanel == null ? null : systemEqPanel.attention();
+        if (eqAttention != null) {
+            eqAttention.setVisibility(said == null ? View.GONE : View.VISIBLE);
+            if (said != null) eqAttentionText.setText(said + ". Open the Equalizer page to put it right.");
+        }
+        ImageView icon = navigationIcons[PAGE_EQUALIZER];
+        if (icon != null) {
+            int[][] selection = {{android.R.attr.state_selected}, {}};
+            icon.setImageTintList(new ColorStateList(selection, said == null ? new int[]{Ui.ACCENT, Ui.MUTED}
+                    : new int[]{Ui.WARNING, Ui.WARNING}));
+            navigation[PAGE_EQUALIZER].setContentDescription(PAGE_NAMES[PAGE_EQUALIZER] + " page"
+                    + (said == null ? "" : ", needs attention"));
+        }
+    }
+
     private void renderTiles() {
+        showEqAttention();
         if (tileGrid == null) return;
         boolean known = status.containsKey("root");
         tilesHint.setVisibility(known ? View.GONE : View.VISIBLE);
@@ -1831,7 +1949,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         return recommendedVolumeCurve(status.get("device_profile"));
     }
 
-    /** The S mini's and FIT Elite's are the curves their firmware already ships; the app does not replace them. */
+    /** The S mini's, FIT Elite's and ACE's are the curves their firmware already ships; the app does not replace them. */
     static String recommendedVolumeCurve(String device) {
         return "evo".equals(device)
                 ? "-56,-52,-48,-44,-40,-36,-32,-28,-24,-20,-16,-12,-8,-4,0"
@@ -1839,6 +1957,8 @@ public final class MainActivity extends Activity implements Help.Shower {
                 ? "-44,-40,-34,-28,-24,-20,-16,-12,-8,-6,-4.8,-3.6,-1.8,-0.8,0"
                 : "fitelite".equals(device)
                 ? "-46,-32,-25.14,-20,-15.92,-12.29,-9.83,-7.93,-6.01,-4.53,-3.47,-2.34,-1.2,-0.5,0"
+                : "ace".equals(device)
+                ? "-45,-38.5,-28.57,-20,-13.67,-10.43,-8.57,-7.21,-5.66,-4.53,-3.53,-2.56,-1.6,-0.8,0"
                 : "-53.26,-46.63,-40,-36.55,-32.53,-28.5,-25.05,-21.03,-17,-14.45,-11.48,-8.5,-5.95,-2.98,0";
     }
 
@@ -2471,6 +2591,24 @@ public final class MainActivity extends Activity implements Help.Shower {
     }
 
     /** Asked before Remove everything: what goes, what stays, and that a restart follows. */
+    private void confirmRestore() {
+        if (busy) return;
+        LinearLayout body = dialogBody("Restore original settings?",
+                "The app's Magisk module is switched off, the original equalizer settings are put back and Speaker EQ "
+                + "is switched off. Your choices on the Tweaks page go back to off. Presets and volume curves are kept.");
+        Ui.add(body, Ui.label(this, "A restart may be needed. You can set everything again afterwards.", 13, Ui.ACCENT), 8);
+        Button restore = Ui.button(this, "Restore", Ui.BUTTON_DANGER);
+        Button cancel = Ui.cancel(this, "Cancel");
+        Ui.add(body, dialogActions(restore, cancel), 16);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        restore.setOnClickListener(v -> {
+            dialog.dismiss();
+            perform("restore");
+        });
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        present(dialog, 460);
+    }
+
     private void confirmRemoveAll() {
         if (busy) return;
         LinearLayout body = dialogBody("Remove everything?",
@@ -3005,7 +3143,8 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     /** The devices the app has calibration files for. */
     static boolean knownDevice(String device) {
-        return "evo".equals(device) || "dmg".equals(device) || "smini".equals(device) || "fitelite".equals(device);
+        return "evo".equals(device) || "dmg".equals(device) || "smini".equals(device) || "fitelite".equals(device)
+                || "ace".equals(device);
     }
 
     /** On the S mini the bass switch also takes the factory bass cut off the game (Primary) path. */
@@ -3063,6 +3202,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         if ("fitelite".equals(device)) {
             return "Removes the factory −3.5 dB reduction of the Media path and −6 dB of the low latency path.";
         }
+        if ("ace".equals(device)) return "Removes the factory −1 dB reduction of the Media paths.";
         return "smini".equals(device)
                 ? "Removes the factory −3 dB reduction of the Media path and −6 dB of the game path."
                 : mediaGainSummary("dmg".equals(device));
@@ -3075,6 +3215,11 @@ public final class MainActivity extends Activity implements Help.Shower {
                     + "to 0 dB, so they are louder at the same volume step. Games on ultra-low latency are not "
                     + "changed. Experimental: it is there to be listened to, at high volume as well. Needs Apply "
                     + "and a restart, also to switch it off again.";
+        }
+        if ("ace".equals(device)) {
+            return "The factory tuning plays the Media paths, which music and video players use, through a −1 dB "
+                    + "gain block. On sets it to 0 dB, so music is slightly louder at the same volume step. "
+                    + "Experimental. Needs Apply and a restart, also to switch it off again.";
         }
         return "smini".equals(device)
                 ? "The factory tuning plays the Media path, which music and video players use, through a −3 dB "
@@ -3194,7 +3339,8 @@ public final class MainActivity extends Activity implements Help.Shower {
         routeButton.setText(routeChecking ? "Checking…" : "Check route");
         verifyButton.setText(verifyRunning ? "Verifying…" : "Verify tweaks");
         verifyButton.setEnabled(verifyRunning || (!busy && "1".equals(status.get("root"))));
-        applyButton.setEnabled(!busy && eligible);
+        // Only with the saved selections read: otherwise Apply would send the switches' defaults.
+        applyButton.setEnabled(!busy && eligible && configurationLoaded);
         restoreButton.setEnabled(!busy && "1".equals(status.get("root"))
                 && "1".equals(status.get("can_restore")));
         removeAllButton.setEnabled(!busy && "1".equals(status.get("root")));
@@ -3991,7 +4137,9 @@ public final class MainActivity extends Activity implements Help.Shower {
         }
         LinearLayout.LayoutParams bankParams = new LinearLayout.LayoutParams(-1, 0, 1);
         bankParams.topMargin = dp(8);
-        main.addView(bank, bankParams);
+        // The spectrum bars behind the faders here too, between the values and the names.
+        final SpectrumView editorBars = SpectrumView.FEATURE ? new SpectrumView(this) : null;
+        main.addView(SpectrumView.behind(this, editorBars, bank, -1, dp(24), dp(22), true), bankParams);
 
         if (wide) {
             LinearLayout side = Ui.column(this);
@@ -4349,7 +4497,9 @@ public final class MainActivity extends Activity implements Help.Shower {
     @Override protected void onPause() {
         // The sample music ends, and the app's sounds let go of the speaker path, when the app is not in front.
         stopSample("");
-        Sfx.onScreen(false);
+        // A theme change rebuilds the screen (recreate): the app stays in front, so its sounds keep the
+        // speaker path. Letting it go and opening it again made the Speaker EQ worker write the EQ again.
+        if (!isChangingConfigurations()) Sfx.onScreen(false);
         super.onPause();
     }
 
@@ -4372,6 +4522,33 @@ public final class MainActivity extends Activity implements Help.Shower {
         if (overlayPermissionPending && Settings.canDrawOverlays(this)) finishOverlayPermission();
     }
 
+    /**
+     * Stops the sample when the screen goes away, but never in the middle of a Speaker EQ write: a
+     * path that closes between two steps of a write leaves the EQ off until Restore filters (see
+     * {@link #closeSample}). Silent at once, closed when the write has ended, unless a new screen
+     * took the player meanwhile.
+     */
+    private static void stopSampleAfterWrites() {
+        if (!TunePlayer.playing() || !SystemEqPanel.writing()) {
+            TunePlayer.stop();
+            return;
+        }
+        TunePlayer.mute(true);
+        final long mine = TunePlayer.claims();
+        final long giveUp = android.os.SystemClock.uptimeMillis() + 30000;
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (TunePlayer.claims() != mine) return;
+                if (SystemEqPanel.writing() && android.os.SystemClock.uptimeMillis() < giveUp) {
+                    main.postDelayed(this, 250);
+                    return;
+                }
+                TunePlayer.stop();
+            }
+        }, 250);
+    }
+
     @Override protected void onDestroy() {
         if (UpdateClient.listener == updateListener) UpdateClient.listener = null;
         updateWorker.shutdown();
@@ -4380,9 +4557,10 @@ public final class MainActivity extends Activity implements Help.Shower {
         sampleHandler.removeCallbacks(startWaitingSample);
         sampleClosing = sampleRestart = sampleWaiting = false;
         quietForMedia(false);
-        TunePlayer.stop();
         if (eqEditor != null) eqEditor.dismiss();
+        // First: this may send a fader change that was still waiting.
         if (systemEqPanel != null) systemEqPanel.dispose();
+        stopSampleAfterWrites();
         worker.shutdown(); // Let an already-started write finish; do not interrupt root halfway through.
         // Leaving the app ends its idle root shell. A write still in progress keeps it.
         if (isFinishing()) RootClient.closeSession();

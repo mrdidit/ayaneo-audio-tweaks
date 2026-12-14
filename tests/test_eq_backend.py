@@ -246,6 +246,42 @@ write_config() { [ "$4" != 1 ] || return 1; original_write_config "$@"; }
                 self.assertFalse((self.state / "eq.checked").exists())
                 self.assertFalse((self.base / "apply-rollback").exists())
 
+    def test_apply_opens_its_transaction_before_stopping_the_worker(self):
+        mocks = "PAYLOAD=" + shlex.quote(str(existing.PAYLOAD)) + "\n" + self.SETTINGS_MOCK + self.APPLY_MOCK
+        arguments = ["apply", "0", "0", "off", "0", "0", "0", "0", "0", "0"]
+        # The transaction cannot be opened: the worker was never stopped, so nothing has to restart it.
+        self.configure(periodic=1, mode="aya")
+        self.mock_settings(share="1", sentinel=None)
+        original = (self.state / "config").read_bytes()
+        result = self.run_backend(mocks + r'''
+begin_apply_transaction() { fail 'Cannot create apply rollback state'; }
+stop_daemon() { touch "$STATE/worker-stopped"; }
+''', dispatcher=True, arguments=arguments)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cannot create apply rollback state", result.stdout)
+        self.assertFalse((self.state / "worker-stopped").exists())
+        self.assertEqual((self.state / "config").read_bytes(), original)
+        # The worker cannot be stopped: the open transaction is undone and the worker started again.
+        result = self.run_backend(mocks + r'''
+stop_daemon() { fail 'Previous EQ worker has not stopped'; }
+''', dispatcher=True, arguments=arguments)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Previous EQ worker has not stopped", result.stdout)
+        self.assertEqual((self.state / "config").read_bytes(), original)
+        self.assertEqual((self.state / "restarted-mode").read_text(), "aya:1\n")
+        self.assertFalse((self.base / "apply-rollback").exists())
+
+    def test_apply_flushes_its_files_before_the_module_is_enabled(self):
+        self.configure(periodic=0, mode="off")
+        self.mock_settings(share="0", sentinel="0")
+        result = self.run_backend("PAYLOAD=" + shlex.quote(str(existing.PAYLOAD)) + "\n"
+            + self.SETTINGS_MOCK + self.APPLY_MOCK + r'''
+eq_presence() { printf off; }
+sync() { if [ -f "$MODULE/disable" ]; then echo staged; else echo enabled; fi >> "$STATE/flushes"; }
+''', dispatcher=True, arguments=["apply", "0", "0", "off", "0", "0", "0", "0", "0", "0"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.state / "flushes").read_text().split(), ["staged", "enabled"])
+
     def test_success_marker_failure_does_not_undo_verified_committed_apply(self):
         self.configure(periodic=1, mode="aya")
         self.mock_settings(share="1", sentinel=None)

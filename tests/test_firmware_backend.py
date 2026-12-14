@@ -6,6 +6,8 @@ import shlex
 import shutil
 import unittest
 
+import refusals
+
 import test_expander_backend as existing
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,13 +111,13 @@ printf '%s %s %s\\n' "$FIRMWARE_PROFILE" "$FIRMWARE_TESTING" "$VOLUME_BUILTIN"
     def test_each_foreign_stock_or_patched_file_is_rejected(self):
         for profile, foreign in [('0708', '0303'), ('0303', '0708')]:
             for key in SPECIFIC.keys() | {'acdb'}:
-                result = self.run_backend(self.support_mocks(profile, overrides={key: profile_hashes(foreign)[key]}) + '\nsupport_check\n')
-                self.assertNotEqual(result.returncode, 0, (profile, key, result.stdout))
+                refusals.assert_refused(self, self.support_mocks(profile, overrides={key: profile_hashes(foreign)[key]}) + '\nsupport_check\n',
+                                        refusals.TABLE, refusals.CALIBRATION, refusals.UNOWNED, message=(profile, key))
             self.own_module()
             for mask in range(1, 8):
                 foreign_hash = digest(config_dir(foreign) / f'QRD_DVT_acdb_cal.expander_{mask}.acdb')
-                result = self.run_backend(self.support_mocks(profile, overrides={'acdb': foreign_hash}) + '\nsupport_check\n')
-                self.assertNotEqual(result.returncode, 0, (profile, mask))
+                refusals.assert_refused(self, self.support_mocks(profile, overrides={'acdb': foreign_hash}) + '\nsupport_check\n',
+                                        refusals.CALIBRATION, message=(profile, mask))
             foreign_hash = digest(config_dir(foreign) / 'audio_policy_configuration.pcm8_24.xml')
             result = self.run_backend(self.support_mocks(profile, overrides={'primary': foreign_hash}) + '\nsupport_check\n')
             # The two policies differ only in the low latency speaker route: each is the other's
@@ -125,21 +127,20 @@ printf '%s %s %s\\n' "$FIRMWARE_PROFILE" "$FIRMWARE_TESTING" "$VOLUME_BUILTIN"
 
     def test_only_exact_firmware_ids_are_accepted(self):
         for firmware in ['01.00_20250303_private_user', '01.00_20260303_private_user_modified', '0303', '']:
-            result = self.run_backend(self.support_mocks('0303', firmware=firmware or 'unknown') + '\nsupport_check\n')
-            self.assertNotEqual(result.returncode, 0, firmware)
+            refusals.assert_refused(self, self.support_mocks('0303', firmware=firmware or 'unknown') + '\nsupport_check\n',
+                                    refusals.IDENTITY, message=firmware)
 
     def test_unknown_apk_still_blocks_both_firmware_profiles(self):
         for profile in FW:
-            result = self.run_backend(self.support_mocks(profile) + '\ngamewindow_compatible() { return 1; }\nsupport_check\n')
-            self.assertNotEqual(result.returncode, 0, profile)
+            refusals.assert_refused(self, self.support_mocks(profile) + '\ngamewindow_compatible() { return 1; }\nsupport_check\n',
+                                    refusals.GAMEWINDOW, message=profile)
 
     def test_owned_matching_patches_accepted_and_unowned_rejected(self):
         for profile in FW:
             for mask in range(1, 8):
                 patched = digest(config_dir(profile) / f'QRD_DVT_acdb_cal.expander_{mask}.acdb')
                 body = self.support_mocks(profile, overrides={'acdb': patched}) + '\nsupport_check\n'
-                result = self.run_backend(body)
-                self.assertNotEqual(result.returncode, 0, (profile, mask))
+                refusals.assert_refused(self, body, refusals.UNOWNED, message=(profile, mask))
                 self.own_module()
                 result = self.run_backend(body)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

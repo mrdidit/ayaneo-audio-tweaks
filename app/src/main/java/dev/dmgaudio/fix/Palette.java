@@ -66,6 +66,45 @@ final class Palette {
                 0x6531BE, 0x2C1B40, 0xF6BE4A, 0xF07058, 0x6D5787, 0x07050A, 0x191023),
     };
 
+    /**
+     * Text colour choices below Themes (owner, 2026-12-11): stored ids, then what the user sees. Tinted
+     * is the default ("very nice, did the job"); the white text of 0.7.0 and earlier is White.
+     */
+    static final String[] TEXT_MODES = {"tinted", "theme", "contrast"};
+    static final String[] TEXT_MODE_NAMES = {"Tinted", "White", "High contrast"};
+    static final String DEFAULT_TEXT_MODE = "tinted";
+
+    /**
+     * Text, muted and faint for a text colour choice. Theme: the theme's own. Tinted: drawn toward the
+     * theme's accent, softer than white. High contrast: white text, and lighter secondary text.
+     */
+    int[] textColours(String mode) {
+        if ("tinted".equals(mode)) {
+            return new int[]{mix(text, accent, 0.35f), mix(muted, accent, 0.3f), mix(faint, accent, 0.25f)};
+        }
+        if ("contrast".equals(mode)) {
+            return new int[]{0xFFFFFFFF, mix(muted, 0xFFFFFFFF, 0.45f), mix(faint, 0xFFFFFFFF, 0.3f)};
+        }
+        return new int[]{text, muted, faint};
+    }
+
+    /** WCAG contrast ratio of two opaque colours, 1 to 21. */
+    static double contrast(int first, int second) {
+        double a = luminance(first), b = luminance(second);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+
+    private static double luminance(int color) {
+        double sum = 0;
+        double[] weights = {0.0722, 0.7152, 0.2126}; // Blue, green, red.
+        for (int index = 0; index < 3; index++) {
+            double channel = ((color >> (8 * index)) & 0xFF) / 255.0;
+            channel = channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+            sum += weights[index] * channel;
+        }
+        return sum;
+    }
+
     /** The theme with this id, or the original look for an id that is unknown or missing. */
     static Palette byId(String id) {
         for (Palette palette : ALL) {

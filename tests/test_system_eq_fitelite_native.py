@@ -30,7 +30,7 @@ static FILE *fit_popen(const char *command,const char *mode){
 MAIN = r'''
 static int keys_for(const struct dmg_eq_graph_pattern *p,struct eq_keys *keys){memset(keys,0,sizeof(*keys));keys->n=p->keycount;for(u32 k=0;k<keys->n;k++){keys->key[k]=p->key[k];keys->value[k]=p->value[k];}return 1;}
 int main(void){
- CHECK(EQ_FITELITE_PROFILE_BASE==14 && EQ_FITELITE_ULL1_PROFILE==14 && EQ_FITELITE_ULL2_PROFILE==15 && EQ_FITELITE_MEDIA_PROFILE==16 && EQ_FITELITE_PRIMARY_PROFILE==17 && EQ_PROFILE_COUNT==18);
+ CHECK(EQ_FITELITE_PROFILE_BASE==14 && EQ_FITELITE_ULL1_PROFILE==14 && EQ_FITELITE_ULL2_PROFILE==15 && EQ_FITELITE_MEDIA_PROFILE==16 && EQ_FITELITE_PRIMARY_PROFILE==17 && EQ_ACE_PROFILE_BASE==18 && EQ_PROFILE_COUNT==24);
  CHECK(sizeof(struct eq_journal)==118288 && sizeof(struct eq_journal_v1)==114704);
  /* Guard: only the FIT Elite firmware, model, empty device type, its five libraries and its calibrations. */
  fit_mode=1;test_model="Pocket FIT Elite";test_type="";test_build="01.00_20260409_private_user";u32 files=0;
@@ -38,7 +38,7 @@ int main(void){
   const struct eq_factory_dsp_hash *e=&eq_factory_dsp_hashes[i];fit_acdb=e->sha256;eq_device=EQ_DEVICE_UNSELECTED;
   if(strcmp(e->profile,"fitelite0409")){CHECK(!support_guard());continue;}
   files++;CHECK(support_guard() && eq_device==EQ_DEVICE_FITELITE0409 && eq_factory_flags==(e->mask&24u));CHECK(!strcmp(eq_device_name(),"fitelite0409"));
-  for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_FITELITE_PROFILE_BASE));
+  for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_FITELITE_PROFILE_BASE && p<EQ_ACE_PROFILE_BASE));
   test_build="01.00_20260123_private_user";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_build="01.00_20260409_private_user";
   test_model="Pocket S mini";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_model="Pocket FIT Elite";
   test_type="AR16";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_type="";
@@ -163,10 +163,6 @@ class FitEliteNativeTests(unittest.TestCase):
             out = subprocess.run(['sh', '-c', getprop + rule + 'eq_library_path'], capture_output=True, text=True).stdout
             self.assertEqual(out, expected, model)
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class FitEliteExpanderLayoutTests(unittest.TestCase):
     """The live expander read accepts the FIT Elite's own MBDRC layouts on the Elite only."""
 
@@ -213,3 +209,7 @@ int main(void){
         prefix = prefix.replace('#include "EQ_NATIVE_SOURCE"', DEVICE_MOCKS + FIT_LIBRARIES + '\n#include "EQ_NATIVE_SOURCE"')
         text = self.run_harness((prefix + main).replace('EQ_NATIVE_SOURCE', str(ROOT / 'tools/native/system_eq.c')))
         self.assertIn('FITELITE_EXPANDER_LAYOUTS_PASSED', text)
+
+
+if __name__ == '__main__':
+    unittest.main()

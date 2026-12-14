@@ -58,6 +58,74 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
+- Pocket ACE (testing), firmware 01.00_20250728_private_user: the tweaks,
+  Speaker EQ on Primary, ULL and the three Media paths, Game audio path,
+  Exact volume and a custom volume curve. The firmware's own volume curve is
+  kept, so there is no recommended curve. Speaker EQ, the expanders, ULL
+  bass and Media gain were read back from the DSP on the device.
+- Spectrum bars behind the EQ faders, on the Equalizer page, in its
+  full-screen editor and in the overlay panel. Off by default; the switch is
+  in the Equalizer page's settings. On every supported device. A small root
+  helper reads the speaker DSP's own copy of what goes to the speaker, so
+  music, Primary games and ULL games all show, with the EQ already in the
+  sound. Nothing is recorded or saved, and the app asks for no audio
+  permission. The bars run only while they are on screen.
+  "Bars level" sets how sensitive the bars are, from -16 to +16 dB.
+  "Bars follow volume" (on by default): the bars rise and fall with the
+  volume. Off, they show the music at the same height at every volume step.
+- Controller in the EQ panel (Equalizer page, Floating route status): off by
+  default. On, the overlay EQ panel takes the controller while it is open:
+  the D-pad moves between the chips and faders, A picks a fader up, B closes
+  the panel. The game gets the controller back when the panel closes; some
+  games pause or stop their sound meanwhile.
+- Text colour (Settings, below Theme): Tinted, the new default, White (the
+  text of earlier versions) or High contrast. After the update the text is
+  Tinted unless you pick White.
+
+Improved
+- The overlay EQ panel follows Delay EQ writes, as the Equalizer page does,
+  and marks the preset the faders match.
+- The EQ faders are calmer: a darker fill and a smaller knob, so the bars
+  behind stay readable. The touch area is unchanged.
+- When the original speaker filters need putting back, a notice with a
+  Restore filters button appears right under the Speaker EQ switch, Overview
+  says so, and the Equalizer entry in the menu is marked.
+- "Restore original settings" asks before it runs, like Remove everything.
+- The menu on the left is taller, and the pages beside it line up with it.
+- Changing the theme no longer writes or reads the Speaker EQ again.
+- Pocket FIT Elite: spectrum bars as on the other devices.
+
+Fixed
+- An audio step cut off by a restart or power cut could leave its lock
+  behind. Speaker EQ then showed "not supported", and Apply, Restore and
+  Remove everything failed until a folder was removed by hand (also in
+  0.7.0). A lock from before the last restart is now cleared by itself.
+- A hard power loss in the first minute after the app's folders were made
+  could empty a file the app needs, after which Apply, Restore and Remove
+  everything refused. The files are now flushed to disk and repaired.
+- Apply flushes its files before the module is enabled, and a failed start
+  leaves the EQ worker running.
+- Equalizer page: a fader change still waiting its Delay EQ writes time is
+  sent when the app is left or the theme changes; the sample is not closed
+  in the middle of an EQ write; a refused read no longer locks the faders.
+- A theme or text colour is not changed while Apply, Restore or a check is
+  running.
+- Picking a theme or text colour with the controller no longer sends the
+  selection to the menu and back.
+- Texts: the Speaker EQ "not supported" lines name every supported device.
+
+Known issues
+- With "Exact volume for low latency games" on, a game coming back from the
+  background can pop on the speakers. The switch's help says so. Music is
+  not affected.
+- Android's own limit, seen on the EVO: while Android's screen recording is
+  on, a ULL game plays on Primary instead and gets that path's sound and EQ
+  curve.
+
+Tested on a Pocket DMG (0708 and 0303), Pocket EVO (0708), Pocket S mini
+(0123), Pocket FIT Elite (0409) and Pocket ACE (0728).
+
+From 0.7.0
 - Pocket FIT Elite (testing), firmware 01.00_20260409_private_user: the
   tweaks, Speaker EQ on Primary, games (ULL) and Media, Game audio path and
   Exact volume. The Primary and ULL expanders are read live from the DSP.
@@ -102,8 +170,6 @@ New in this release
 - Preset files name the device model and firmware they were made on.
   Importing shows the result in a dialog, closed with OK, naming the source
   and noting another device or firmware. Older versions ignore that line.
-
-Improved
 - Verify tweaks also lists Speaker EQ, the volume curve, Exact volume and
   Game audio path in its result.
 - Playing the sample updates the Overview tiles with what it reads from the
@@ -114,8 +180,6 @@ Improved
   button while it works.
 - The route tile keeps its last answer while the Speaker EQ is written or the
   audio backend is busy, and says "out of date" only after 30 seconds.
-
-Fixed
 - Navigation sounds stay silent while another app is playing, so opening the
   app over a music player no longer pops the speaker or reloads the Speaker
   EQ.
@@ -137,9 +201,6 @@ Fixed
 - The Speaker EQ helper opens its settings folder with the correct Android
   ARM64 flags (they were x86 values; the FIT Elite's storage refused them,
   the others accepted them by chance).
-
-Tested by the developer on a Pocket DMG (0708 and 0303), Pocket EVO (0708),
-Pocket S mini (0123) and Pocket FIT Elite (0409).
 
 From 0.6.5
 - Verify tweaks needs nothing playing any more. It plays the app's sample,
@@ -332,11 +393,13 @@ that mode. The presets are untested starting points.
 Ayaneo-Audio-Tweaks-{version}.apk
 Fresh installs start with every fix switch OFF and EQ set to Use AYA Settings.
 Installing or opening the app leaves stock audio untouched. Existing users keep
-their own saved selections when updating; this release never imports the author's.
+their own saved selections when updating; this release imports nobody else's.
 
 Ayaneo-Audio-Tweaks-{version}-Magisk.zip
 Optional stock starter module. It contains no audio overlays, EQ worker,
 enabled fixes, device settings or backups. Install through the Magisk app.
+It installs on the Pocket DMG, Pocket EVO and Pocket S mini only. The Pocket
+FIT Elite and Pocket ACE do not need it and it refuses them.
 
 To enable fixes: open Ayaneo Audio Tweaks, grant Magisk root, choose your
 options on the Tweaks page, press Apply selections, then restart when prompted. The APK creates or replaces

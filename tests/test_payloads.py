@@ -1015,6 +1015,7 @@ precision=1
         (backup / "complete").write_text("wrong-or-corrupt-owner\n")
         result = self.run_helper("backup_eq")
         self.assertNotEqual(result.returncode, 0, "A file named complete is insufficient recovery evidence")
+        self.assertIn("error=Original EQ backup is incomplete or unrecognized", result.stdout)
 
     def test_saved_configuration_is_data_not_shell_code(self):
         marker = self.directory / "must-not-exist"

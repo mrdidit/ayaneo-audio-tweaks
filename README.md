@@ -1,10 +1,10 @@
 # Ayaneo Audio Tweaks
 
-A root Android app for the built-in speakers of the AYANEO Pocket DMG, Pocket EVO and Pocket S mini. It adds a live ten-band speaker equaliser, removes several factory sound-processing behaviours, fixes the volume steps and the Ayaneo Equalizer start-up bug, and includes tools for checking which audio path a game or player is using.
+A root Android app for the built-in speakers of the AYANEO Pocket DMG, Pocket EVO, Pocket S mini, Pocket FIT Elite and Pocket ACE. It adds a live ten-band speaker equaliser, removes several factory sound-processing behaviours, fixes the volume steps and the Ayaneo Equalizer start-up bug, and includes tools for checking which audio path a game or player is using.
 
 The project is unofficial and is not affiliated with AYANEO. Formerly released as "DMG Audio Fix"; the package name (`dev.dmgaudio.fix`) and the Magisk module (`dmg_audio_fix`) are unchanged, so newer releases install over older ones and keep saved selections.
 
-Current version: 0.7.0.
+Current version: 0.8.0.
 
 ## Contents
 
@@ -55,6 +55,7 @@ Changes are applied only on an exact match of model, device type, firmware build
 | Pocket EVO | AR07 | `01.00_20250708_private_user` (0708) | Yes | Yes |
 | Pocket S mini | AR16 | `01.00_20260123_private_user` (0123) | Yes (testing) | Yes (testing) |
 | Pocket FIT Elite | (none) | `01.00_20260409_private_user` (0409) | Yes (testing) | Yes (testing, see below) |
+| Pocket ACE | AR06 | `01.00_20250728_private_user` (0728) | Yes (testing) | Yes (testing) |
 
 The DMG and EVO profiles require the GameWindow system app in version 1.5.66 (code 186) or the 1.5.110 (code 230) that came with the AYASettings 1.1.117 update, the Pocket S mini profile version 1.5.106 (code 226). On the Pocket S mini the Ayaneo Equalizer start-up bug was not seen (its GameWindow reads the switch correctly at start); keeping the Ayaneo Equalizer off is still recommended there. On the Pocket S mini the Speaker EQ covers all three paths, Primary, ULL and Media, as on the DMG and EVO (testing). Its game (Primary) path has a factory bass cut and a −6 dB pregain that the DMG and EVO do not have; the two Factory DSP switches remove them (see [Tweaks](#tweaks)). On the Pocket FIT Elite the speaker idle detector and 24-bit output do not exist, and the bass cut is on the Primary path, so the switch reads Disable Primary bass cut. Its game (ULL) path has no filter stage at the factory; the app adds one in its calibration file. **Speaker EQ on games (the ULL path) therefore works on the FIT Elite only while at least one calibration tweak is applied**: one of the three Software expanders switches, Disable Primary bass cut, or Remove Media volume reduction. With none of them on, the untouched factory calibration is loaded and the EQ reaches Primary and Media only. The volume curve, Exact volume and Game audio path do not count, because they do not change the calibration. On other firmware and on other devices the app can still export a compatibility report (see [Diagnostics](#diagnostics)).
 
@@ -68,7 +69,7 @@ The DMG and EVO profiles require the GameWindow system app in version 1.5.66 (co
 
 ### Speaker EQ
 
-A live equaliser for the built-in speakers, on the Pocket DMG (0708 and 0303), Pocket EVO 0708, Pocket S mini 0123 (testing) and Pocket FIT Elite 0409 (testing; on its ULL game path only while a calibration tweak is applied, see [Supported devices](#supported-devices)). It works on the device's own DSP filter stage, so it applies to every app that plays through the speakers. Experimental.
+A live equaliser for the built-in speakers, on the Pocket DMG (0708 and 0303), Pocket EVO 0708, Pocket S mini 0123 (testing), Pocket FIT Elite 0409 (testing; on its ULL game path only while a calibration tweak is applied, see [Supported devices](#supported-devices)) and Pocket ACE 0728 (testing). It works on the device's own DSP filter stage, so it applies to every app that plays through the speakers. Experimental.
 
 - **Ten bands:** 31.5, 63, 125, 250 and 500 Hz, then 1, 2, 4, 8 and 16 kHz, each from −6 to +6 dB in 0.5 dB steps. A change is applied when the fader is released.
 - **On/off switch** for a direct comparison, and **Reset flat**.
@@ -79,12 +80,13 @@ A live equaliser for the built-in speakers, on the Pocket DMG (0708 and 0303), P
 - **Pick a band by touch:** touching a fader's cap selects and highlights it, and the gamepad then moves that band.
 - **Built-in presets:** Flat, Bass, Warm, Vocal, Bright, V-shape and Smooth. They shape the sound by cutting only.
 - **Custom presets:** up to 24, saved under a name, with rename and delete.
+- **Spectrum bars** behind the faders, on the Equalizer page, in the full-screen editor and in the overlay panel. Off by default; the switch is in the Equalizer page's settings. A small root helper reads the speaker DSP's own copy of what goes to the speaker, so music, Primary games and ULL games all show, with the EQ already in the sound. Nothing is recorded or saved, and the app asks for no audio permission. The bars run only while they are on screen. "Bars level" sets how sensitive they are, from −16 to +16 dB. With "Bars follow volume" on (the default) the bars rise and fall with the volume; off, they show the music at the same height at every volume step.
 - **Full-screen editor** with longer faders, the curve, the path chooser, presets and Save.
 - **Restore after restart.** A restart resets the DSP to its factory sound; the EQ is switched back on a few seconds after start-up when it was left on. This can be switched off. If it cannot be switched back on (the device became unsupported, for example after an Ayaneo update brought an unknown GameWindow; Ayaneo's own Equalizer is on; or root or audio was not ready in time), the Speaker EQ tile on Overview turns to the warning colour and says "Off · could not be switched back on", the Equalizer page gives the reason, and after a failed restore at start-up one notification says so.
 - **Background worker.** While the EQ is on, a root worker looks for new playback every three seconds and applies the curve to it. Switching the EQ off restores the factory filter state.
 - **Recovery.** Every write is read back and journaled. An interrupted change stops further writes and is undone with **Restore filters**.
 - **Sample music.** A short looping tune, generated by the app in the style of 1990s sound-card music, for hearing the EQ without starting a game or a player. It plays on the path being edited, and the app shows the path the device actually gave it. On ULL it starts after a second of silence, as games do, so the click of that path opening is not heard. It stops when another page is opened.
-- **Floating route tile.** A small movable overlay that stays over games and players and shows the speaker path in use, the kind of audio, the stream's format and sample rate, and whether the EQ supports that route. It updates about every three seconds. Its **EQ** button opens the Speaker EQ over the game: the ten faders of the path that is playing (or a path chosen on the panel), on/off and the presets (your own first, then the built-in ones), by touch only, so the game keeps the controller. While the panel is open, a see-through cover over the screen catches every touch, so none reaches the game; a touch outside the panel closes it. **Save**, beside the path chips, stores the curve on the faders as "Custom 1", "Custom 2" and so on (no keyboard opens over a game; rename it on the Equalizer page); the same curve is not saved twice. Opening the panel and writing a change each take about 10 seconds, shown by the moving mark and a "Reading…" or "Writing…" line. Changes are written when a fader is let go, with the same checks and journal as the Equalizer page, and the Equalizer page shows them when the app is opened again. If an earlier change still needs **Restore filters**, the panel leaves it to the Equalizer page. **A change made while a game plays can cause a short dropout or click** while the new filter is written, as on the Equalizer page; it is not a fault. A single failed route check is retried before the tile shows it; repeated failures are shown. While the Speaker EQ is being written, or the audio backend is busy, the tile keeps its last answer and looks again a moment later; it says the route status is out of date only after 30 seconds without an answer.
+- **Floating route tile.** A small movable overlay that stays over games and players and shows the speaker path in use, the kind of audio, the stream's format and sample rate, and whether the EQ supports that route. It updates about every three seconds. Its **EQ** button opens the Speaker EQ over the game: the ten faders of the path that is playing (or a path chosen on the panel), on/off and the presets (your own first, then the built-in ones), by touch only, so the game keeps the controller. An optional switch, "Controller in the EQ panel" (off by default), lets the panel take the controller while it is open: the D-pad moves between the chips and faders, A picks a fader up and B closes the panel; some games pause or stop their sound meanwhile. While the panel is open, a see-through cover over the screen catches every touch, so none reaches the game; a touch outside the panel closes it. **Save**, beside the path chips, stores the curve on the faders as "Custom 1", "Custom 2" and so on (no keyboard opens over a game; rename it on the Equalizer page); the same curve is not saved twice. Opening the panel and writing a change each take about 10 seconds, shown by the moving mark and a "Reading…" or "Writing…" line. Changes are written when a fader is let go, with the same checks and journal as the Equalizer page, and the Equalizer page shows them when the app is opened again. If an earlier change still needs **Restore filters**, the panel leaves it to the Equalizer page. **A change made while a game plays can cause a short dropout or click** while the new filter is written, as on the Equalizer page; it is not a fault. A single failed route check is retried before the tile shows it; repeated failures are shown. While the Speaker EQ is being written, or the audio backend is busy, the tile keeps its last answer and looks again a moment later; it says the route status is out of date only after 30 seconds without an answer.
 
 Accepted routes are speaker routes with a 44.1 or 48 kHz stereo source, as PCM (16, 24 or 32-bit) or a music codec decoded by the DSP (MP3, AAC, FLAC, ALAC, APE, WMA, Vorbis). On the direct PCM and compressed offload outputs of the Media path, 88.2, 96, 176.4 and 192 kHz sources and mono sources are accepted as well: the filters run after the converter to the speaker's 48 kHz stereo. Headphones, Bluetooth, other sample rates and unknown routes are left untouched.
 
@@ -108,7 +110,7 @@ Limiters, compressors, crossover filters and hardware protection are not changed
 **Exact volume (experimental).** Some outputs set their volume by rounding up to one of 16 DSP volume steps instead of using Android's exact volume, so low and middle steps play louder there than elsewhere. Two switches send the exact volume instead:
 
 - **Exact volume for music playback:** direct PCM and compressed offload, the outputs of the stock Music app and of offload players. Music then follows the same volume steps as Media and games.
-- **Exact volume for low latency games:** ultra-low latency / MMAP (for example GameNative). Those games can get quieter at low and middle steps; the top step stays the same. Not yet heard on a device.
+- **Exact volume for low latency games:** ultra-low latency / MMAP (for example GameNative). Those games can get quieter at low and middle steps; the top step stays the same. Known issue: while this switch is on, a game coming back from the background can pop on the speakers. Music is not affected.
 
 Both change only the volume block (`<config_volume>`) of the audio HAL's resource manager file, and are available only while that file is the known stock file. Primary, deep buffer and low latency are not changed.
 
@@ -145,7 +147,7 @@ Both act immediately on Apply and are checked once per start-up. **Check EQ peri
 ### Interface and settings
 
 - **Five pages:** Overview, Tweaks, Equalizer, Diagnostics and Settings, on a side rail in landscape and a bottom bar in portrait.
-- **Retro look** with a pixel typeface and eight colour themes: Dot Matrix, Terminal, Forge, Woodgrain, Captain, Pocket, Glacier and Nebula.
+- **Retro look** with a pixel typeface and eight colour themes: Dot Matrix, Terminal, Forge, Woodgrain, Captain, Pocket, Glacier and Nebula. **Text colour** (below Theme): Tinted (the default, text drawn toward the theme's colour), White or High contrast.
 - **Full controller support** in AYANEO and Xbox modes:
   - D-pad or left stick moves focus, A presses, B goes back, L1 and R1 switch pages.
   - Y explains the control in focus: what it does and when it takes effect. On the touch screen, a long press on a control opens the same explanation.
@@ -155,7 +157,6 @@ Both act immediately on Apply and are checked once per start-up. **Check EQ peri
 - **Activity indicator:** the fader mark in the menu moves while a request to the device is running.
 - **Export and import** of custom EQ presets and volume curves as one small text file, for sharing. The file names the device model and firmware build it was made on (no name or serial number), and the import message says where the presets came from and notes when that was another device or firmware. Importing adds to the existing lists and replaces nothing; every imported value is range-checked.
 - **Updates:** Settings > Updates checks GitHub for the latest full release (drafts and pre-releases are skipped) and shows its version and notes. "Download and install" downloads the APK and the release's SHA256SUMS, checks the checksum, the package name, the version and that the APK is signed with the same key as the installed app, asks once more, and installs it with root without further questions; the app closes and opens again. If the root install fails, Android's own installer is used through an install session (it asks to confirm). An optional "Notify me about updates" switch, off by default, checks about once a day and shows one notification per new version; it never downloads anything by itself.
-- **Ko-fi card:** a small animated coffee shop at the end of the Settings page. Pressing it asks first; only the "Caffeine unlocked" answer opens the developer's Ko-fi page in the browser.
 
 ## How it works
 
@@ -174,7 +175,7 @@ Both act immediately on Apply and are checked once per start-up. **Check EQ peri
 4. Restart the device. Ayaneo Equalizer changes act at once; everything else on the Tweaks page loads at start-up.
 5. For the Speaker EQ, set the Ayaneo Equalizer mode to Disable AYA EQ, apply, and then use the switch on the Equalizer page. The Speaker EQ needs no restart.
 
-The release also contains a small Magisk ZIP. It is an empty starter module and is optional: the app creates and updates its own module on Apply selections.
+The release also contains a small Magisk ZIP. It is an empty starter module and is optional: the app creates and updates its own module on Apply selections. The ZIP installs on the Pocket DMG, Pocket EVO and Pocket S mini only; the Pocket FIT Elite and Pocket ACE do not need it and it refuses them.
 
 When updating, the APK is installed over the old one and the module is left in place. Magisk keeps showing the version of the last Apply selections until the next one. After an update that changes the module's backend or start-up scripts, Overview says "The app was updated. Apply and restart." until Apply selections has been pressed and the device restarted.
 
@@ -206,7 +207,7 @@ The app has no storage permission. Files are written only through Android's file
 | Internet, network state | The update check on GitHub only |
 | Install packages | Android's own installer, used for an update only when the root install fails |
 
-The app's only network connection is the update check. It contacts GitHub only (`api.github.com` and the release downloads of `github.com/mrdidit/ayaneo-audio-tweaks`), only when you tap Check for updates, Download and install, or, with "Notify me about updates" on, about once a day. The request sends no personal or device data: no query, no account, and a fixed user agent (`AyaneoAudioTweaks-update-check`). The only web link is the Ko-fi card on the Settings page, which hands `https://ko-fi.com/mrdidit` to the browser after a confirmation.
+The app's only network connection is the update check. It contacts GitHub only (`api.github.com` and the release downloads of `github.com/mrdidit/ayaneo-audio-tweaks`), only when you tap Check for updates, Download and install, or, with "Notify me about updates" on, about once a day. The request sends no personal or device data: no query, no account, and a fixed user agent (`AyaneoAudioTweaks-update-check`). The only web link is a card at the end of the Settings page, which opens in the browser only after a confirmation.
 
 There are no third-party runtime dependencies.
 
@@ -233,6 +234,7 @@ The app changes vendor audio processing on a small number of exact firmware buil
 
 - **Used on a Pocket DMG (0708):** the expander switches, the fixed volume curve, 24-bit output, the idle detector switch, the Ayaneo Equalizer fix, the Speaker EQ, the sample music, and controller navigation.
 - **Tested on a Pocket DMG (0303) and a Pocket EVO (0708):** both profiles have been installed and used on the device, and both work.
+- **Checked on version 0.8.0 before its release:** the release build was installed and checked on a Pocket DMG (0708 and 0303), a Pocket EVO (0708), a Pocket S mini (0123), a Pocket FIT Elite (0409) and a Pocket ACE (0728). On the FIT Elite and the ACE the tweaks, the Speaker EQ and the spectrum bars are in use; both remain marked as testing.
 - **Tried on a Pocket S mini (0123):** the tweaks were applied and load after a restart. The Speaker EQ on the Media path was tested with a bench copy of the helper: a flat and a +6 dB bass setting were heard with no distortion. The Speaker EQ through the app itself, the Primary path EQ and the two Primary cut removals have not been used there yet.
 - **Verified offline or in an emulator only:** the sound of each tweak on the Pocket S mini, the sound of Remove Media volume reduction on the DMG, compressed-offload routes, the two Exact volume switches, and the full Restore and restart cycle.
 - **Not yet used on a device:** the EQ panel over the route tile.

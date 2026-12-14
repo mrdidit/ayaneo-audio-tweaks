@@ -6,6 +6,23 @@ ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / 'app/src/main/java/dev/dmgaudio/fix'
 
 
+class SettingsDefaults(unittest.TestCase):
+    """What a fresh install starts with on the Settings page (owner, 2026-12-14, for 0.8.1)."""
+
+    def test_navigation_sounds_start_off_and_free_navigation_on(self):
+        options = (JAVA / 'Options.java').read_text()
+        self.assertIn('static boolean sounds;', options)
+        self.assertIn('sounds = stored.getBoolean("sounds", false);', options)
+        self.assertIn('static boolean freeNavigation = true;', options)
+        self.assertIn('freeNavigation = stored.getBoolean("free_navigation", true);', options)
+        # Explain with Y stays on, as before.
+        self.assertIn('static boolean hints = true;', options)
+        self.assertIn('hints = stored.getBoolean("hints", true);', options)
+        # A stored choice is written for all three at once, so anyone who changed one keeps the others.
+        self.assertIn('.putBoolean("sounds", sounds)', options)
+        self.assertIn('.putBoolean("free_navigation", freeNavigation)', options)
+
+
 class LongPressExplains(unittest.TestCase):
     """On the touch screen, a long press opens the same explanation that Y opens with a gamepad."""
 

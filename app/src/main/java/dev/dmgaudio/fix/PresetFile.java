@@ -13,6 +13,13 @@ final class PresetFile {
     static final int MAX_LENGTH = 65536;
     private static final String EQ = "[eq]";
     private static final String VOLUME = "[volume]";
+    /**
+     * The app's own settings ({@link AppSettings}), when the person put them in. This part stands
+     * before the two lists, where versions up to 0.8.0 ignore every line.
+     */
+    private static final String SETTINGS = "[settings]";
+    /** The Tweaks page's choices of the device named in the From line; also before the two lists. */
+    private static final String TWEAKS = "[tweaks]";
 
     private PresetFile() { }
 
@@ -30,10 +37,25 @@ final class PresetFile {
      * name or serial number is written.
      */
     static String write(Library eq, Library volume, String model, String firmware) {
+        return write(eq, volume, model, firmware, "");
+    }
+
+    /** The same file with the app's settings lines in it; empty lines leave that part out. */
+    static String write(Library eq, Library volume, String model, String firmware, String settings) {
+        return write(eq, volume, model, firmware, settings, "");
+    }
+
+    /**
+     * The same with the Tweaks page's choices. They are written only together with the device
+     * line: without it no app could tell which device they belong to.
+     */
+    static String write(Library eq, Library volume, String model, String firmware, String settings, String tweaks) {
         String cleanModel = cleanSource(model), cleanFirmware = cleanSource(firmware);
         String from = cleanModel == null || cleanFirmware == null ? ""
                 : FROM + "\t" + cleanModel + "\t" + cleanFirmware + "\n";
-        return HEADER + "\n" + from + EQ + "\n" + section(eq) + VOLUME + "\n" + section(volume);
+        String own = settings == null || settings.isEmpty() ? "" : SETTINGS + "\n" + settings;
+        if (tweaks != null && !tweaks.isEmpty() && !from.isEmpty()) own += TWEAKS + "\n" + tweaks;
+        return HEADER + "\n" + from + own + EQ + "\n" + section(eq) + VOLUME + "\n" + section(volume);
     }
 
     /** Printable text without tabs, at most {@link #MAX_SOURCE} characters, or null when nothing is left. */
@@ -60,7 +82,8 @@ final class PresetFile {
         if (lines.length == 0 || !HEADER.equals(lines[0].trim())) return null;
         for (int index = 1; index < lines.length; index++) {
             String line = lines[index];
-            if (EQ.equals(line.trim()) || VOLUME.equals(line.trim())) return null;
+            if (EQ.equals(line.trim()) || VOLUME.equals(line.trim()) || SETTINGS.equals(line.trim())
+                    || TWEAKS.equals(line.trim())) return null;
             String[] parts = line.split("\t", -1);
             if (parts.length != 3 || !FROM.equals(parts[0])) continue;
             String model = cleanSource(parts[1]), firmware = cleanSource(parts[2]);
@@ -90,21 +113,28 @@ final class PresetFile {
         return from;
     }
 
-    /** The EQ lines and the volume lines of a preset file, or null when the text is not one. */
+    /**
+     * The EQ lines, the volume lines, the app settings lines and the Tweaks lines of a preset file,
+     * or null when the text is not one. The last two count only before the two lists.
+     */
     static String[] read(String text) {
         if (text == null || text.length() > MAX_LENGTH) return null;
         if (text.startsWith("﻿")) text = text.substring(1);
         String[] lines = text.split("\r?\n", -1);
         if (lines.length == 0 || !HEADER.equals(lines[0].trim())) return null;
-        StringBuilder[] found = {new StringBuilder(), new StringBuilder()};
+        StringBuilder[] found = {new StringBuilder(), new StringBuilder(), new StringBuilder(), new StringBuilder()};
         int section = -1;
+        boolean lists = false;
         for (int index = 1; index < lines.length; index++) {
             String line = lines[index];
             if (EQ.equals(line.trim())) section = 0;
             else if (VOLUME.equals(line.trim())) section = 1;
+            else if (SETTINGS.equals(line.trim()) && !lists) section = 2;
+            else if (TWEAKS.equals(line.trim()) && !lists) section = 3;
             else if (section >= 0 && !line.isEmpty()) found[section].append(line).append('\n');
+            lists |= section == 0 || section == 1;
         }
-        return new String[]{found[0].toString(), found[1].toString()};
+        return new String[]{found[0].toString(), found[1].toString(), found[2].toString(), found[3].toString()};
     }
 
     /**

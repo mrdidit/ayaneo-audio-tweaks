@@ -2135,5 +2135,71 @@
       }
     }
   },
-  "limits": "Exact firmware calibrations. Boot/restart required; file hashes identify loaded calibration, not live DSP readback. DMG ULL bypass, EVO Media gain unity, DMG Media gain and pregain unity and S mini Media gain unity, Primary bass cut bypass and Primary pregain unity require listening verification."
+  "limits": "Exact firmware calibrations. Boot/restart required; file hashes identify loaded calibration, not live DSP readback. DMG ULL bypass, EVO Media gain unity, DMG Media gain and pregain unity and S mini Media gain unity, Primary bass cut bypass and Primary pregain unity require listening verification.",
+  "ull_open": {
+    "mask_bit": 32,
+    "asset": "QRD_DVT_acdb_cal.expander_32.acdb",
+    "edits": [
+      {
+        "offset": 76182,
+        "from": 13,
+        "to": 7
+      },
+      {
+        "offset": 88110,
+        "from": 13,
+        "to": 7
+      },
+      {
+        "offset": 117186,
+        "from": 13,
+        "to": 7
+      },
+      {
+        "offset": 1341330,
+        "from": 24,
+        "to": 20
+      },
+      {
+        "offset": 1355910,
+        "from": 24,
+        "to": 20
+      }
+    ],
+    "variants": {
+      "32": "4c520870755b91c0c2794b2cba63fbe28c08ff9dbcfbab94a370aab90333496f",
+      "33": "7d81ccd69566ac65e5aa3596d25676b28482ea23e50488eab9bc1886bca266f9",
+      "34": "3dfd4c7e2b6430d61eece2a1f5ea12d4633c36969a42cb6761a2596813e73924",
+      "35": "118010c59952b1b598d27c69f8b8e9f407ff419561a30e1c2b5c57bcfa61462f",
+      "36": "baa2d97ff49496b5b7200ad21e10bff481fdb895ccb3100210329f121661a584",
+      "37": "ab54a9570f473928eb73eb4d41d32390d648dfbd104646176e05ea2921dd6a09",
+      "38": "10f2bf6379693ae175e5bd0f9b4083550342734c71c6a2d5578d6f9ce0500e36",
+      "39": "686c7417465b0559fd4194ed5f68db00a506f8c4a065abfa7136eabc8aa1cc9b",
+      "40": "bbd18ee72119775ee418b3e63add152bd2bd8aa2804fd71587c3633d3b64bc50",
+      "41": "ec33990a264e6fce327ce75c7cc0e64675b6633317fd7f51591b293150e17cb4",
+      "42": "9e223cce8635c0d87beead2b8888519ba4bf5b72178f65a7f500ffbb5b0c3f52",
+      "43": "79b16b4d121dfb290ecf0ba13d6d5ba9800493e2d17c044c0bb961a629fe7280",
+      "44": "e1b9f8ed7fbd4f34715f9a463acf5cbcc7e8bef86c4544af415164f59c87c580",
+      "45": "3a362fab78b5f739dff5a6b9b629084b65e1ae48e5c90af3a1311b452df323fb",
+      "46": "f6d268f122964919b4c809733bc764b7b6dd97b9ff0ace12adfc8d5640956d9e",
+      "47": "eca0c29881472bf72a207cd92eb43fb2bbe08297a26bd8bb6ff5503434698aa6",
+      "48": "4c1645c1c5e94cb2fdc6c945aff58bba5395a0693f3307b21288103c366c5189",
+      "49": "d71505e1277ee191da956515c62b631699c3ccc2279890f37aefb419877cffe0",
+      "50": "e6b49dbbc67284f1634131531537fff2d0c280262bcde12cb4db47550e516660",
+      "51": "aaeded2afd266f70220239e06a776975bb3b8f3bfb682a03d9be9620dd974d36",
+      "52": "e3d2a123b0458be4fa2647658c7095a9631ea544e930961a890c3c329ae773b7",
+      "53": "987427878c6703d293ab5a00d1bbcac6efc8a2425f004b9a116d9967fe3920f3",
+      "54": "d51059a4de593fa82c464f99c69bbb154b44938aa72674ed9154c64f005aa0f2",
+      "55": "3dd4ac9ae33f5575221ec23736fddffb3ca180e441a1dc43e911a94437e603e1",
+      "56": "e8e50df023fbe2e658e9b38a7bdf0301678fa82328f425d41e44f069bb751ed6",
+      "57": "febe499ae63ac96e7ab14b03b0962811da157bd4614407c3054e71489000ca50",
+      "58": "80116277a2d83ad0632177e38b92dd3b39c8a5ee6b9df346de6b4ee3be24cb8a",
+      "59": "6fe9251630b49c0b3b80a25261a8c5b7f9a89e7b147c3c6e4cf51ef307a64a47",
+      "60": "54250de6cd0c23c31e02db48f38d55931bba9336169c67c9c66bb1c9d0ab22b8",
+      "61": "8f7c52c3ecbf75ee965d3806e9ce8aa48f26251a2a2cfe738e73f1f6b38b3010",
+      "62": "4f0fa9a83f308473c8dd95568d0578834789de89be0c7ec56725d404f8128840",
+      "63": "719956a0b79acc79b3483da4d087c21bacea386aef7343d0145cd10f2e76f85c"
+    },
+    "limits": "Five bytes of the variant of mask - 32: the unkeyed rows of the ULL volume stage (b00000c6/450b, b000014a/48b5) are left out, so the stage does not open at 0 dB. Heard and recorded on a Pocket DMG 0708 only."
+  }
 }

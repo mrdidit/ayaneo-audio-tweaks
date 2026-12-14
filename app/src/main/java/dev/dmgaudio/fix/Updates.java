@@ -183,6 +183,37 @@ final class Updates {
         return lastCheck <= 0 || now < lastCheck || now - lastCheck >= DAY_MS - 60_000;
     }
 
+    /** The hour of the day the daily check runs at until the person picks another: noon. */
+    static final int DEFAULT_CHECK_HOUR = 12;
+    /** How long after the chosen hour Android may still start the check. */
+    static final long CHECK_WINDOW_MS = 60L * 60 * 1000;
+
+    static int clampHour(int hour) {
+        return Math.max(0, Math.min(23, hour));
+    }
+
+    /**
+     * Milliseconds from a time of day (milliseconds since local midnight) to the next start of
+     * the chosen hour. Less than a minute away counts as passed: the check then waits a day.
+     */
+    static long untilHour(int hour, long millisIntoDay) {
+        long into = ((millisIntoDay % DAY_MS) + DAY_MS) % DAY_MS;
+        long wait = clampHour(hour) * 60L * 60 * 1000 - into;
+        if (wait < 0) wait += DAY_MS;
+        return wait < 60_000 ? wait + DAY_MS : wait;
+    }
+
+    /** Whether a check ran within the last hour: a second start of the daily job then does nothing. */
+    static boolean checkedLately(long lastCheck, long now) {
+        return lastCheck > 0 && now >= lastCheck && now - lastCheck < CHECK_WINDOW_MS;
+    }
+
+    /** "07:00", the chosen hour as the Settings page shows it. */
+    static String hourLabel(int hour) {
+        int clamped = clampHour(hour);
+        return (clamped < 10 ? "0" : "") + clamped + ":00";
+    }
+
     /** Whether a release found by the daily check should be announced: once per version. */
     static boolean shouldNotify(boolean enabled, Release release, String lastNotified) {
         return enabled && release != null && !release.version.equals(lastNotified);

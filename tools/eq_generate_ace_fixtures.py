@@ -29,6 +29,7 @@ from pathlib import Path
 from patch_mbdrc_expander import Acdb
 from patch_mbdrc_expander_groups import module_inventory
 
+import patch_ull_open_level as ull_open  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'diagnostics/pocket-ace-20261212/QRD_DVT_acdb_cal.acdb'
 PIDS = (0x08001026, 0x08001020, 0x08001021, 0x08001022)
@@ -76,7 +77,8 @@ def accepted_hashes():
     text = (ROOT / 'tools/native/eq_factory_dsp_profiles.h').read_text()
     rows = re.findall(r'\{"(\w+)", "([0-9a-f]{64})", (\d+)u\}', text)
     result = {int(mask): digest for name, digest, mask in rows if name == 'ace0728'}
-    assert sorted(result) == list(range(32)), 'Unexpected ACE factory DSP hash table'
+    # Masks 32 to 63 are the same files with the ULL volume stage's unkeyed rows left out (0.8.1).
+    assert sorted(result) == list(range(64)), 'Unexpected ACE factory DSP hash table'
     return result
 
 
@@ -91,8 +93,10 @@ def variant_proof(stock):
     folder = ROOT / 'app/src/main/assets/payload/config/ace0728'
     bypass = header_bytes('eq_factory_ace_ull_bypass_config')
     for mask, digest in sorted(accepted_hashes().items()):
-        path = SOURCE if not mask else folder / f'QRD_DVT_acdb_cal.expander_{mask}.acdb'
+        path = SOURCE if not mask & 31 else folder / f'QRD_DVT_acdb_cal.expander_{mask & 31}.acdb'
         raw = path.read_bytes()
+        if mask & 32:
+            raw = ull_open.opened(folder, raw)
         assert sha256(raw) == digest, f'Unexpected ACE calibration for mask {mask}'
         actual = selected_parameters(Acdb(raw))
         expected = dict(stock)
@@ -228,7 +232,7 @@ def main():
     else:
         OUT.write_text(text, newline='\n')
         PROOF.write_text(encoded, newline='\n')
-    print('Verified Pocket ACE 0728: 6 profiles, 9 speaker graph patterns, 24 baseline parameters, 32 accepted calibrations.')
+    print('Verified Pocket ACE 0728: 6 profiles, 9 speaker graph patterns, 24 baseline parameters, 64 accepted calibrations.')
 
 
 if __name__ == '__main__':

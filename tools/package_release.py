@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Package the signed APK and an optional stock Magisk starter module."""
+"""Package the signed APK with its notes and checksums.
+
+There is no Magisk ZIP in a release: the app writes its own module on Apply selections.
+"""
 from pathlib import Path
 import hashlib
 import shutil
-import stat
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -35,19 +37,6 @@ def main():
             raise ValueError(
                 f"APK module metadata does not match manifest {version} (code {version_code}); rebuild the APK"
             )
-        module_prop = "\n".join(
-            "description=Stock starter module. Audio is unchanged until fixes are selected and applied in Ayaneo Audio Tweaks."
-            if line.startswith("description=") else line
-            for line in module_prop.splitlines()
-        ) + "\n"
-        entries = {
-            "module.prop": module_prop.encode(),
-            "owner": b"dmg_audio_fix_v1\n",
-            "customize.sh": (ROOT / "tools/magisk/customize.sh").read_bytes(),
-            # Magisk's module format: its standard installer, which runs customize.sh.
-            "META-INF/com/google/android/update-binary": (ROOT / "tools/magisk/META-INF/com/google/android/update-binary").read_bytes(),
-            "META-INF/com/google/android/updater-script": (ROOT / "tools/magisk/META-INF/com/google/android/updater-script").read_bytes(),
-        }
     destination = ROOT / version
     destination.mkdir(exist_ok=True)
     apk = destination / f"Ayaneo-Audio-Tweaks-{version}.apk"
@@ -58,6 +47,57 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
+- Fixed: with "Exact volume for low latency games" on, a game coming back
+  from the background popped on the speakers of the Pocket DMG, EVO, S mini
+  and ACE. The switch now also loads a speaker calibration whose low latency
+  volume stage does not open at full level. If the switch is on, press Apply
+  selections and restart once after the update. Listened to with this
+  version on a Pocket DMG (0708 and 0303), EVO, S mini and ACE: no pop on
+  any of them. The Pocket FIT Elite never popped and is unchanged. Nothing
+  changes for anyone with the switch off.
+- Settings export: Export (Settings, Share presets and settings) can add
+  "App settings" (theme, text colour, the Settings switches, Delay EQ
+  writes, the bars' level and Bars follow volume, the update check) and
+  "Tweaks choices" (what is set on the Tweaks page). On import the app asks
+  before it uses them. Tweaks choices load only on the same device model and
+  firmware build and are refused anywhere else; loading them only sets the
+  page's controls, and nothing changes until Apply selections and a restart.
+- Updates: "Daily check at" sets the hour of the daily check behind "Notify
+  me about updates", noon unless changed. Android runs it once the
+  device is awake and online after that hour.
+- Equalizer page: your own presets are listed before the built-in ones, as
+  in the overlay panel.
+- Fixed: the Equalizer page showed the Speaker EQ as off after a restart
+  although it was on. It happened when the app was opened in the first
+  seconds after the restart, before the EQ was switched back on; the page
+  never looked again. It now reads the EQ again when the switch-back ends,
+  and says "Coming back on after restart…" until then. In every version
+  with "EQ back on after restart".
+- Overview: one box and one button. What the device needs next (Apply and
+  restart after an update, Apply selections when the module lost the saved
+  tweaks, Restart device now after Apply) is the button of the status box,
+  in place of Refresh, with the reason above it. The second "Restart
+  required" card is gone. After an update the box says that the app was
+  updated, not "Saved tweaks are not loaded".
+- Overlay EQ panel with the controller: the first D-pad press lands on the
+  31 Hz fader, not on the On switch, and also when Android is in key state
+  as the panel opens (seen on a Pocket S mini after a restart: the focus
+  sat unseen on the close mark). The close mark is touch only now; B
+  closes the panel. Checked on the Pocket S mini only.
+
+Changed defaults
+- Navigation sounds are off and Free navigation is on. Delay EQ writes is 2
+  seconds. Bars follow volume is off. These also change on an existing
+  install where that control was never touched; a control you have set keeps
+  your setting.
+- Preamp: a Speaker EQ that was never set (off, flat, Auto) starts on Curve
+  peak. With a flat curve that sounds the same. A set EQ keeps its choice.
+
+Removed
+- The starter Magisk ZIP. The app writes its own module on Apply selections,
+  so nothing needed it. A starter module that is installed can stay.
+
+From 0.8.0
 - Pocket ACE (testing), firmware 01.00_20250728_private_user: the tweaks,
   Speaker EQ on Primary, ULL and the three Media paths, Game audio path,
   Exact volume and a custom volume curve. The firmware's own volume curve is
@@ -116,8 +156,7 @@ Fixed
 
 Known issues
 - With "Exact volume for low latency games" on, a game coming back from the
-  background can pop on the speakers. The switch's help says so. Music is
-  not affected.
+  background could pop on the speakers (fixed in 0.8.1).
 - Android's own limit, seen on the EVO: while Android's screen recording is
   on, a ULL game plays on Primary instead and gets that path's sound and EQ
   curve.
@@ -319,7 +358,7 @@ From 0.5.6
   now says "Saved tweaks are not loaded" and offers Apply selections; one
   restart after that loads them.
 To update, install the APK over the old one and leave the module in Magisk
-alone; the starter ZIP is only for a first installation. Magisk shows the
+alone. Magisk shows the
 version you last pressed Apply selections with, and the next Apply renews it.
 
 From 0.5.5
@@ -395,15 +434,11 @@ Fresh installs start with every fix switch OFF and EQ set to Use AYA Settings.
 Installing or opening the app leaves stock audio untouched. Existing users keep
 their own saved selections when updating; this release imports nobody else's.
 
-Ayaneo-Audio-Tweaks-{version}-Magisk.zip
-Optional stock starter module. It contains no audio overlays, EQ worker,
-enabled fixes, device settings or backups. Install through the Magisk app.
-It installs on the Pocket DMG, Pocket EVO and Pocket S mini only. The Pocket
-FIT Elite and Pocket ACE do not need it and it refuses them.
-
 To enable fixes: open Ayaneo Audio Tweaks, grant Magisk root, choose your
 options on the Tweaks page, press Apply selections, then restart when prompted. The APK creates or replaces
-its Magisk module automatically, so installing the starter ZIP is optional.
+its Magisk module automatically. Releases up to 0.8.0 also carried a starter
+Magisk ZIP; it is gone, because nothing needed it. A starter module that is
+already installed can stay: the first Apply selections replaces it.
 Recommended labels are suggestions; they do not turn switches on automatically.
 
 New optional factory DSP switches (experimental, default OFF):
@@ -458,31 +493,13 @@ while the affected app is playing can provide additional active-path evidence.
 The ZIP includes audio configuration files, GameWindow APKs and audio-state
 metadata. It contains no recorded audio or personal app data and is not uploaded.
 
-The stock ZIP requires the matching stock audio configuration and refuses to
-replace an already configured audio module. Existing
-users should update using the APK and keep their selected fixes. To return to
+Existing users update with the APK and keep their selected fixes. To return to
 stock first, use Restore original settings in the APK and restart.
 
-SHA256SUMS verifies the release files. The ZIP has also been checked offline;
-it was not flashed to the connected device as part of creating this release.
-
-Magisk packaging reference: https://topjohnwu.github.io/Magisk/guides.html
+SHA256SUMS verifies the release files.
 """
     (destination / "README.txt").write_text(notes)
-    entries["README.txt"] = notes.encode()
-    entries["SHA256SUMS"] = "".join(
-        f"{digest(data)}  {name}\n" for name, data in sorted(entries.items())
-    ).encode()
-    module = destination / f"Ayaneo-Audio-Tweaks-{version}-Magisk.zip"
-    with zipfile.ZipFile(module, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for name, data in sorted(entries.items()):
-            info = zipfile.ZipInfo(name, date_time=(2026, 11, 21, 0, 0, 0))
-            info.create_system = 3
-            mode = 0o755 if name.endswith(".sh") or name.endswith("/update-binary") else 0o644
-            info.external_attr = (stat.S_IFREG | mode) << 16
-            info.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(info, data, compresslevel=9)
-    release_files = [apk, module, destination / "README.txt"]
+    release_files = [apk, destination / "README.txt"]
     (destination / "SHA256SUMS").write_text("".join(
         f"{digest(path.read_bytes())}  {path.name}\n" for path in release_files
     ))

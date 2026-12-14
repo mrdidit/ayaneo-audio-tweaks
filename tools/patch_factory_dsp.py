@@ -22,11 +22,16 @@ import patch_mbdrc_expander_0303 as dmg0303
 import patch_mbdrc_expander_evo as evo0708
 import patch_mbdrc_expander_smini as smini0123
 import patch_mbdrc_expander_ace as ace0728
+import patch_ull_open_level as ull_open
 
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = ROOT / 'app/src/main/assets/payload'
 ULL_BASS_BYPASS = 8
 MEDIA_GAIN_UNITY = 16
+# Bit 5: the ULL volume stage opens without its unkeyed rows (tools/patch_ull_open_level.py). It goes
+# with "Exact volume for low latency games". Only mask 32 is a file in the app; masks 33 to 63 are
+# made on the device from the file of mask - 32 by the same five byte changes, then checked by hash.
+ULL_OPEN = 32
 MSIIR_CONFIG = 0x08001022
 GAIN_VALUE = 0x08001006
 GLOBAL_ENABLE = 0x08001026
@@ -397,7 +402,20 @@ def build_profile(source, profile):
                 'variants': {str(mask): {'asset': f'QRD_DVT_acdb_cal.expander_{mask}.acdb' if mask else None,
                                          **report} for mask, (_, report) in results.items()},
                 'limits': 'Exact firmware calibrations. Boot/restart required; file hashes identify loaded calibration, not live DSP readback. DMG ULL bypass, EVO Media gain unity, DMG Media gain and pregain unity and S mini Media gain unity, Primary bass cut bypass and Primary pregain unity require listening verification.'}
-    return results, manifest
+    opened = {mask: ull_open.apply(data) for mask, (data, _) in results.items()}
+    changes = {tuple(ull_open.edits(data)) for data, _ in results.values()}
+    require(len(changes) == 1, 'The ULL open-level bytes are not at one place in every variant')
+    changes = changes.pop()
+    require(len(changes) == 5 and all(was in (0x0d, 0x18) and now in (0x07, 0x14) for _, was, now in changes),
+            'Unexpected ULL open-level bytes')
+    manifest['ull_open'] = {
+        'mask_bit': ULL_OPEN, 'asset': f'QRD_DVT_acdb_cal.expander_{ULL_OPEN}.acdb',
+        'edits': [{'offset': offset, 'from': was, 'to': now} for offset, was, now in changes],
+        'variants': {str(mask + ULL_OPEN): sha256(data) for mask, data in opened.items()},
+        'limits': 'Five bytes of the variant of mask - 32: the unkeyed rows of the ULL volume stage '
+                  '(b00000c6/450b, b000014a/48b5) are left out, so the stage does not open at 0 dB. '
+                  'Heard and recorded on a Pocket DMG 0708 only.'}
+    return results, manifest, opened[0]
 
 
 # Masks 8-31 of the earlier S mini test build, made before the Primary filter edits. They
@@ -438,13 +456,25 @@ def render_shell(manifests):
     for profile, manifest in manifests.items():
         for mask, variant in manifest['variants'].items():
             lines.append(f'        {profile}:{mask}) printf \'%s\\n\' {variant["sha256"]};;')
+        for mask, digest in manifest.get('ull_open', {}).get('variants', {}).items():
+            lines.append(f'        {profile}:{mask}) printf \'%s\\n\' {digest};;')
     lines += ['        *) return 1;;', '    esac', '}', 'factory_dsp_hash_mask() {', '    case "$1:$2" in']
     for profile, manifest in manifests.items():
         for mask, variant in manifest['variants'].items():
             lines.append(f'        {profile}:{variant["sha256"]}) printf \'%s\\n\' {mask};;')
+        for mask, digest in manifest.get('ull_open', {}).get('variants', {}).items():
+            lines.append(f'        {profile}:{digest}) printf \'%s\\n\' {mask};;')
     lines += ['        *) return 1;;', '    esac', '}', 'factory_dsp_masks() {', '    case "$1" in']
     for profile, manifest in manifests.items():
         lines.append(f'        {profile}) printf \'%s\\n\' "{" ".join(manifest["variants"])}";;')
+    lines += ['        *) return 1;;', '    esac', '}',
+              '# The ULL volume stage without its unkeyed rows (mask bit 32): "<decimal offset>:<octal byte>" for',
+              '# each byte that differs from the file of mask - 32. Profiles without it return 1.',
+              'factory_dsp_ull_open_edits() {', '    case "$1" in']
+    for profile, manifest in manifests.items():
+        if 'ull_open' in manifest:
+            edits = ' '.join('%d:%03o' % (edit['offset'], edit['to']) for edit in manifest['ull_open']['edits'])
+            lines.append(f'        {profile}) printf \'%s\\n\' "{edits}";;')
     lines += ['        *) return 1;;', '    esac', '}', '# Superseded own files: replaceable by Apply, never current.',
               'factory_dsp_superseded_mask() {', '    case "$1:$2" in']
     for profile, variants in SUPERSEDED.items():
@@ -463,6 +493,9 @@ def render_native(manifests):
     for profile, manifest in manifests.items():
         for mask, variant in manifest['variants'].items():
             lines.append(f' {{"{profile}", "{variant["sha256"]}", {mask}u}},')
+        # The same variants with mask bit 32: the EQ helper works on them as on mask - 32.
+        for mask, digest in manifest.get('ull_open', {}).get('variants', {}).items():
+            lines.append(f' {{"{profile}", "{digest}", {mask}u}},')
     lines += ['};', '#define EQ_FACTORY_DSP_HASH_COUNT (sizeof(eq_factory_dsp_hashes)/sizeof(eq_factory_dsp_hashes[0]))',
               'static const unsigned char eq_factory_ull_bypass_config[76] = {' + ','.join(map(str, ULL_BYPASS)) + '};',
               '/* Pocket ACE: the same bypass over the ACE\'s own ULL bass shelf. */',
@@ -479,7 +512,7 @@ def render_native(manifests):
 def generate():
     # Validate every combination before changing generated assets.
     products = {name: build_profile(spec['source'].read_bytes(), name) for name, spec in PROFILES.items()}
-    manifests = {name: manifest for name, (_, manifest) in products.items()}
+    manifests = {name: manifest for name, (_, manifest, _) in products.items()}
     # The Pocket FIT Elite builds all 31 of its variants itself (tools/patch_fitelite.py);
     # its manifest joins the generated hash maps here, after its assets are checked.
     fit_dir = PAYLOAD / 'config/fitelite0409'
@@ -488,8 +521,9 @@ def generate():
         if int(mask):
             require(sha256((fit_dir / variant['asset']).read_bytes()) == variant['sha256'],
                     'FIT Elite asset mismatch: ' + variant['asset'])
-    for name, (results, manifest) in products.items():
+    for name, (results, manifest, open_stock) in products.items():
         directory = PROFILES[name]['asset_dir']
+        (directory / manifest['ull_open']['asset']).write_bytes(open_stock)
         for mask, (data, _) in results.items():
             if not mask:
                 continue
@@ -500,7 +534,8 @@ def generate():
                 target.write_bytes(data)
         (directory / 'factory-dsp-variants.json').write_text(json.dumps(manifest, indent=2) + '\n')
         (directory / 'factory-dsp-variants.sha256').write_text(''.join(
-            f'{v["sha256"]}  {v["asset"]}\n' for m, v in manifest['variants'].items() if int(m)))
+            f'{v["sha256"]}  {v["asset"]}\n' for m, v in manifest['variants'].items() if int(m))
+            + f'{manifest["ull_open"]["variants"][str(ULL_OPEN)]}  {manifest["ull_open"]["asset"]}\n')
     manifests['fitelite0409'] = fit_manifest
     (PAYLOAD / 'factory_dsp_profiles.sh').write_text(render_shell(manifests))
     (ROOT / 'tools/native/eq_factory_dsp_profiles.h').write_text(render_native(manifests))

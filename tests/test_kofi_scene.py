@@ -135,7 +135,7 @@ class KofiSceneTests(unittest.TestCase):
         self.assertNotIn('KOFI_PAGE', (JAVA / 'UpdateClient.java').read_text())
         settings = source[source.index('private View buildSettings()'):source.index('private Switch option(')]
         self.assertIn('kofi.setOnClickListener(v -> askKofi())', settings)
-        self.assertLess(settings.index('"Share presets"'), settings.index('new KofiView(this)'))
+        self.assertLess(settings.index('"Share presets and settings"'), settings.index('new KofiView(this)'))
 
     def test_the_view_stands_still_without_animations_and_stops_off_screen(self):
         view = (JAVA / 'KofiView.java').read_text()

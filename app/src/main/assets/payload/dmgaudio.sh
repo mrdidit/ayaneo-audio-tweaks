@@ -584,11 +584,37 @@ exact_volume_support() {
         EXACT_VOLUME_REASON=$exact_volume_owner; return 1; }
     EXACT_VOLUME_SUPPORTED=1
 }
+# Bit 32 of the calibration mask: the ULL volume stage without its unkeyed rows, so a game
+# coming back from the background does not open at full level (a pop). It goes with "Exact
+# volume for low latency games" (argument 6) on the profiles that have those rows; the Pocket
+# FIT Elite has none. Without that switch nothing about the calibration file changes.
+ull_open_supported() {
+    load_factory_dsp_profiles && factory_dsp_ull_open_edits "$FIRMWARE_PROFILE" >/dev/null 2>&1
+}
 calibration_mask() {
     calibration_expanders=$(expander_mask "$1" "$2" "$3") || return 1
-    case "$4:$5" in [01]:[01]) :;; *) return 1;; esac
+    case "$4:$5:${6:-0}" in [01]:[01]:[01]) :;; *) return 1;; esac
     [ "$5" = 0 ] || media_gain_unity_supported || return 1
-    printf '%s' "$((calibration_expanders + 8*$4 + 16*$5))"
+    calibration_open=0
+    if [ "${6:-0}" = 1 ] && ull_open_supported; then calibration_open=32; fi
+    printf '%s' "$((calibration_expanders + 8*$4 + 16*$5 + calibration_open))"
+}
+# Writes the calibration file of <mask> to <path>. Masks up to 32 are files of the app. Masks
+# 33 to 63 are the file of mask - 32 with the profile's five open-level bytes set; the caller
+# checks the result against the hash of the mask, so a wrong byte is never mounted.
+stage_calibration() {
+    case "$1" in ''|*[!0-9]*) return 1;; esac
+    if [ "$1" -le 32 ]; then
+        cp "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$1.acdb" "$2"
+        return
+    fi
+    [ "$1" -le 63 ] || return 1
+    stage_edits=$(load_factory_dsp_profiles && factory_dsp_ull_open_edits "$FIRMWARE_PROFILE") || return 1
+    cp "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$(($1 - 32)).acdb" "$2" || return 1
+    for stage_edit in $stage_edits; do
+        case "$stage_edit" in *[!0-9:]*|*:*:*|:*|*:) return 1;; *:*) ;; *) return 1;; esac
+        printf "\\${stage_edit#*:}" | dd of="$2" bs=1 seek="${stage_edit%%:*}" conv=notrunc 2>/dev/null || return 1
+    done
 }
 expander_profile_hash() {
     case "$1" in
@@ -878,6 +904,9 @@ validate_payload() {
         [ "$profile_mask" != 0 ] || continue
         [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$profile_mask.acdb")" = "$(expander_profile_hash "$profile_mask")" ] || fail 'Speaker calibration payload validation failed'
     done
+    if ull_open_supported; then
+        [ "$(file_sha256 "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_32.acdb")" = "$(expander_profile_hash 32)" ] || fail 'Speaker calibration payload validation failed'
+    fi
     [ -f "$PAYLOAD/module/module.prop" ] && [ -f "$PAYLOAD/module/service.sh" ] && [ -f "$PAYLOAD/module/post-fs-data.sh" ] || fail 'Module templates are missing'
 }
 
@@ -1199,10 +1228,10 @@ stage_module() {
         cp "$PAYLOAD/$primary_source" "$STAGING/system/$PRIMARY_REL" || fail 'Cannot stage primary precision policy'
         [ "$(file_sha256 "$STAGING/system/$PRIMARY_REL")" = "$(primary_policy_hash "${3:-0}" "$staged_game_path")" ] || fail 'Staged primary policy validation failed'
     fi
-    staged_expander_mask=$(calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}") || fail 'Invalid speaker calibration options'
+    staged_expander_mask=$(calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}" "${11:-0}") || fail 'Invalid speaker calibration options'
     if [ "$staged_expander_mask" != 0 ]; then
         mkdir -p "$STAGING/system/${ACDB_REL%/*}" || fail 'Cannot create speaker calibration directory'
-        cp "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$staged_expander_mask.acdb" "$STAGING/system/$ACDB_REL" || fail 'Cannot stage speaker expander calibration'
+        stage_calibration "$staged_expander_mask" "$STAGING/system/$ACDB_REL" || fail 'Cannot stage speaker expander calibration'
         [ "$(file_sha256 "$STAGING/system/$ACDB_REL")" = "$(expander_profile_hash "$staged_expander_mask")" ] || fail 'Staged speaker calibration validation failed'
     fi
     staged_exact_mask=$(exact_volume_mask "${10:-0}" "${11:-0}") || fail 'Invalid exact volume options'
@@ -1350,7 +1379,8 @@ expander_delta_clear() {
 expander_group_status() {
     mounted_bit=$((EXPANDER_MOUNTED_MASK & $1))
     desired_bit=$((EXPANDER_DESIRED_MASK & $1))
-    if [ "$EXPANDER_MOUNTED_MASK" != "$EXPANDER_DESIRED_MASK" ] && { [ "$mounted_bit" != 0 ] || [ "$desired_bit" != 0 ]; }; then
+    # Bit 32 belongs to the Exact volume switch: it alone does not make these switches pending.
+    if [ "$((EXPANDER_MOUNTED_MASK & 31))" != "$((EXPANDER_DESIRED_MASK & 31))" ] && { [ "$mounted_bit" != 0 ] || [ "$desired_bit" != 0 ]; }; then
         printf pending
     elif [ "${ACDB_SUPERSEDED:-0}" = 1 ] && [ $(($1 & 24)) != 0 ] && [ "$mounted_bit" != 0 ]; then
         # The earlier build's factory DSP change lacks the current Primary edits.
@@ -1375,7 +1405,7 @@ expander_status() {
         EXPANDER_MOUNTED_MASK=$(acdb_superseded_mask "${ACDB_HASH:-}") || { EXPANDER_MOUNTED_MASK=unknown; return; }
         ACDB_SUPERSEDED=1
     fi
-    saved_expander_mask=$(calibration_mask "${requested_expander_ll:-${requested_expander:-0}}" "${requested_expander_ull:-0}" "${requested_expander_media:-0}" "${requested_ull_bass_bypass:-0}" "${requested_media_gain_unity:-0}") || return
+    saved_expander_mask=$(calibration_mask "${requested_expander_ll:-${requested_expander:-0}}" "${requested_expander_ull:-0}" "${requested_expander_media:-0}" "${requested_ull_bass_bypass:-0}" "${requested_media_gain_unity:-0}" "${requested_exact_volume_ull:-0}") || return
     [ "${MODULE_STATUS:-absent}" != conflict ] || return
     if [ "$EXPANDER_MOUNTED_MASK" != 0 ]; then is_owned "$MODULE" || return; fi
     EXPANDER_DESIRED_MASK=0
@@ -1430,6 +1460,12 @@ exact_volume_status() {
     [ "$EXACT_VOLUME_MOUNTED_MASK" = "$EXACT_VOLUME_DESIRED_MASK" ] || REBOOT_REQUIRED=1
     EXACT_VOLUME_MUSIC_STATUS=$(exact_volume_group_status 1)
     EXACT_VOLUME_ULL_STATUS=$(exact_volume_group_status 2)
+    # The switch's second half is in the calibration file (mask bit 32): until that is loaded too,
+    # the switch is not fully in force.
+    case "${EXPANDER_MOUNTED_MASK:-unknown}:${EXPANDER_DESIRED_MASK:-unknown}" in
+        *[!0-9:]*) ;;
+        *) [ "$((EXPANDER_MOUNTED_MASK & 32))" = "$((EXPANDER_DESIRED_MASK & 32))" ] || EXACT_VOLUME_ULL_STATUS=pending;;
+    esac
 }
 
 module_current_state() {
@@ -1821,7 +1857,7 @@ case "$command" in
         if [ "$exact_selected_mask" != 0 ] && [ "$EXACT_VOLUME_SUPPORTED" != 1 ]; then
             fail "Exact volume is not available: ${EXACT_VOLUME_REASON:-unknown audio resource manager configuration}"
         fi
-        expander_selected_mask=$(calibration_mask "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity") || fail 'Invalid speaker calibration option; Media volume reduction removal requires Pocket EVO'
+        expander_selected_mask=$(calibration_mask "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_ull") || fail 'Invalid speaker calibration option; Media volume reduction removal requires Pocket EVO'
         if [ "$expander_selected_mask" != 0 ]; then
             expander_delta_clear || fail 'Saved audio calibration overrides are present or unreadable; speaker calibration changes require review'
         fi

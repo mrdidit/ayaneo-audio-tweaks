@@ -45,6 +45,7 @@ final class UpdateClient {
     static final String PREFS = "updates";
     static final String NOTIFY = "notify";
     static final String LAST_CHECK = "last_check";
+    static final String CHECK_HOUR = "check_hour";
     static final String LAST_NOTIFIED = "last_notified";
     static final String OPEN_UPDATES = "dev.dmgaudio.fix.OPEN_UPDATES";
     static final int JOB_ID = 7301;
@@ -196,20 +197,48 @@ final class UpdateClient {
         }
     }
 
-    /** Starts or stops the daily check. */
+    /** The hour of the day, 0 to 23, the person chose for the daily check. */
+    static int checkHour(Context context) {
+        return Updates.clampHour(prefs(context).getInt(CHECK_HOUR, Updates.DEFAULT_CHECK_HOUR));
+    }
+
+    /**
+     * Starts or stops the daily check. On, one run is planned for the next start of the chosen hour
+     * (Android starts it once the device is awake and online after that); each run plans the next.
+     * A plan made earlier is replaced, so a new hour takes effect at once.
+     */
     static void schedule(Context context, boolean enabled) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         if (scheduler == null) return;
-        if (!enabled) {
-            scheduler.cancel(JOB_ID);
-            return;
-        }
-        for (JobInfo pending : scheduler.getAllPendingJobs()) if (pending.getId() == JOB_ID) return;
+        scheduler.cancel(JOB_ID);
+        if (!enabled) return;
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        long intoDay = ((now.get(java.util.Calendar.HOUR_OF_DAY) * 60L + now.get(java.util.Calendar.MINUTE)) * 60
+                + now.get(java.util.Calendar.SECOND)) * 1000;
+        long wait = Updates.untilHour(checkHour(context), intoDay);
         scheduler.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(context, UpdateJobService.class))
-                .setPeriodic(Updates.DAY_MS)
+                // No deadline: a deadline would start the run without a network (Wi-Fi still coming up after
+                // wake), the check would fail and wait a day. Without one it runs at the first moment after the
+                // hour at which there is a network.
+                .setMinimumLatency(wait)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build());
+    }
+
+    /**
+     * Plans the daily check when it is switched on and nothing is planned, or when the plan is the
+     * every-24-hours one of versions up to 0.8.0, which had no hour. Called when the app opens and
+     * after a restart.
+     */
+    static void ensureScheduled(Context context) {
+        if (!notifyEnabled(context)) return;
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        if (scheduler == null) return;
+        for (JobInfo pending : scheduler.getAllPendingJobs()) {
+            if (pending.getId() == JOB_ID && !pending.isPeriodic()) return;
+        }
+        schedule(context, true);
     }
 
     /** One notification for a new version. Opening it shows the Updates card; nothing is downloaded. */

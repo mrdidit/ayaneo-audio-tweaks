@@ -170,7 +170,7 @@ class Firmware0303CalibrationTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             # Optional factory DSP variants are generated separately. Keep the
             # exact inventory assertion for this legacy generator's products.
-            factory_assets = {f'QRD_DVT_acdb_cal.expander_{mask}.acdb' for mask in range(8, 32)}
+            factory_assets = {f'QRD_DVT_acdb_cal.expander_{mask}.acdb' for mask in range(8, 33)}  # 32: the stock file with the ULL open-level bytes (0.8.1)
             factory_assets |= {'factory-dsp-variants.json', 'factory-dsp-variants.sha256'}
             self.assertEqual({p.name for p in ASSETS.iterdir()} - factory_assets,
                              {p.name for p in out.iterdir()})

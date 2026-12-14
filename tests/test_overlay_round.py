@@ -85,10 +85,16 @@ class OverlayRoundTests(unittest.TestCase):
         activity = (SRC / 'MainActivity.java').read_text()
         # After an update the Overview card applies, and Apply then offers the restart.
         # In the status block, in place of Refresh (owner, 2026-12-10), not in a card of its own.
-        self.assertIn('perform(moduleOutdated(status) && !savedNotLoaded(status) ? "apply" : "inspect")', activity)
-        self.assertIn('inspectButton.setText(outdated ? "Apply and restart" : "Refresh");', activity)
-        self.assertIn('pendingCard.setVisibility("1".equals(status.get("reboot_required")) && !outdated ? View.VISIBLE : View.GONE);', activity)
-        self.assertIn('Help.set(inspectButton, outdated ? "Apply and restart" : "Refresh", outdated ? HELP_APPLY_RESTART : HELP_REFRESH);', activity)
+        # 0.8.1 (owner, 2026-12-14): one box and one button. The status block's button is the next step
+        # (Apply and restart, Apply selections, Restart device now) in place of Refresh; no second card.
+        self.assertIn('inspectButton.setText("apply_restart".equals(next) ? "Apply and restart" : "apply".equals(next) ? "Apply selections"', activity)
+        self.assertIn(': "reboot".equals(next) ? "Restart device now" : "Refresh");', activity)
+        self.assertIn('perform("apply_restart".equals(action) ? "apply" : action);', activity)
+        for gone in ('pendingCard', 'pendingTitle', 'pendingText', 'rebootButton', 'PENDING_APPLY', 'PENDING_RESTART'):
+            self.assertNotIn(gone, activity)
+        # After an update the update is the reason shown, before "Saved tweaks are not loaded".
+        self.assertLess(activity.index('message = "The app was updated. Apply and restart.";'),
+                        activity.index('message = "Saved tweaks are not loaded";'))
         # Remove everything: the short name, and the uninstall offered at the end.
         self.assertIn('Ui.button(this, "Remove everything", Ui.BUTTON_DANGER)', activity)
         self.assertNotIn('"Remove everything from this device"', activity)

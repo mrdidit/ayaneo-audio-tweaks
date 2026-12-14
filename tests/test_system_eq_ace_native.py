@@ -38,7 +38,7 @@ int main(void){
   test_model="Pocket DMG";test_type="AR02";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());
   test_model="Pocket ACE";test_type="AR07";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_type="AR06";
  }
- CHECK(files==32);
+ CHECK(files==64); /* 32, and the same 32 with mask bit 32 (0.8.1) */
  /* No other device's firmware accepts an ACE calibration, whatever the model says. */
  for(u32 j=0;j<EQ_FACTORY_DSP_HASH_COUNT;j++)if(!strcmp(eq_factory_dsp_hashes[j].profile,"ace0728")){test_hashes[4]=eq_factory_dsp_hashes[j].sha256;break;}
  test_model="Pocket EVO";test_type="AR07";test_build="01.00_20250708_private_user";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());
@@ -160,7 +160,7 @@ class AceNativeTests(unittest.TestCase):
         text, proof = ace.render_header()
         self.assertEqual((ROOT / 'tools/native/eq_ace_profiles.h').read_text(), text)
         self.assertEqual(proof['expected_global_profile_indexes'], [18, 19, 20, 21, 22, 23])
-        self.assertEqual(len(proof['accepted_calibrations']), 32)
+        self.assertEqual(len(proof['accepted_calibrations']), 64)  # 32, and the same 32 with mask bit 32 (0.8.1)
         self.assertEqual(json_text(proof), (ROOT / 'diagnostics/system-eq-investigation/eq-ace-fixture-proof.json').read_text())
         self.assertIn('{"primary",0xb0000025,0x40e6,0,', text)
         self.assertIn('{"ull1",0xb000004c,0x4310,1,', text)

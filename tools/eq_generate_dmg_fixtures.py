@@ -20,6 +20,7 @@ import struct
 from patch_mbdrc_expander import Acdb
 from patch_mbdrc_expander_groups import module_inventory
 
+import patch_ull_open_level as ull_open  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'diagnostics/precision-test/QRD_DVT_acdb_cal.acdb'
 SOURCE_SHA = '5ea49e3636a83421e52a1eaaa201e59c4b915e9332924cbb283c6bb0da3eee1f'
@@ -135,7 +136,8 @@ def accepted_hashes(profile):
     text = (ROOT / 'tools/native/eq_factory_dsp_profiles.h').read_text()
     rows = re.findall(r'\{"(\w+)", "([0-9a-f]{64})", (\d+)u\}', text)
     result = {int(mask): digest for name, digest, mask in rows if name == profile}
-    assert sorted(result) == list(range(32)), 'Unexpected factory DSP hash table'
+    # Masks 32 to 63 are the same files with the ULL volume stage's unkeyed rows left out (0.8.1).
+    assert sorted(result) == list(range(64)), 'Unexpected factory DSP hash table'
     return result
 
 
@@ -151,8 +153,11 @@ def factory_variant_proof():
     """Every 0303 file the helper accepts against the 0708 file of the same mask."""
     ours, theirs = accepted_hashes('0708'), accepted_hashes('0303')
     rows = []
-    for mask in range(32):
-        raw_0708, raw_0303 = (factory_variant(p, mask).read_bytes() for p in ('0708', '0303'))
+    folder = ROOT / 'app/src/main/assets/payload/config'
+    for mask in range(64):
+        raw_0708, raw_0303 = (factory_variant(p, mask & 31).read_bytes() for p in ('0708', '0303'))
+        if mask & 32:
+            raw_0708, raw_0303 = ull_open.opened(folder, raw_0708), ull_open.opened(folder / '0303', raw_0303)
         assert sha256(raw_0708) == ours[mask] and sha256(raw_0303) == theirs[mask]
         a, b = Acdb(raw_0708), Acdb(raw_0303)
         assert selected_parameters(a) == selected_parameters(b)
@@ -281,7 +286,7 @@ def main():
         OUT.write_text(text, newline='\n')
         PROOF.write_text(encoded, newline='\n')
     print('Verified DMG0708: 4 profiles, 9 speaker graph patterns, 16 baseline parameters, 8 ACDB hashes.')
-    print('DMG0303: all 32 accepted calibration files match the 0708 file of the same mask in the 16 parameters, graphs and modules.')
+    print('DMG0303: all 64 accepted calibration files match the 0708 file of the same mask in the 16 parameters, graphs and modules.')
 
 
 if __name__ == '__main__':

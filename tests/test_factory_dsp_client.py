@@ -129,6 +129,13 @@ public final class FactoryDspHarness {
         }
         case "mediatext":System.out.print(MainActivity.mediaGainSummary("dmg".equals(args[1]))+"\n"+MainActivity.mediaGainHelp("dmg".equals(args[1])));break;
         case "samplenote":System.out.print(MainActivity.samplePathNote(Integer.parseInt(args[1]),args[2]));break;
+        case "box":{
+            // root supported magisk module_current reboot_required saved_not_loaded mounted desired ("-" leaves a key out)
+            String[] keys={"root","supported","magisk","module_current","reboot_required","saved_not_loaded","expander_mounted_mask","expander_desired_mask"};
+            Map<String,String> s=new HashMap<>();
+            for(int i=0;i<keys.length;i++)if(!"-".equals(args[i+1]))s.put(keys[i],args[i+1]);
+            System.out.print(MainActivity.overviewAction(s)+"|"+MainActivity.updateReason(s));break;
+        }
         case "notloaded":{
             Map<String,String> s=new HashMap<>();s.put("reboot_required",args[1]);
             if(!"-".equals(args[2]))s.put("saved_not_loaded",args[2]);s.put("module",args[3]);
@@ -330,6 +337,39 @@ class FactoryDspClientTests(unittest.TestCase):
             self.assertIn(cause, reason)
             self.assertIn('Press Apply selections', reason)
             self.assertNotIn('Restart required', reason)
+
+
+    def test_overview_box_has_one_button_that_is_the_next_step(self):
+        box = lambda *values: self.invoke('box', *values).split('|')
+        # root supported magisk module_current reboot_required saved_not_loaded mounted desired
+        # Nothing owed: Refresh.
+        self.assertEqual(box('1', '1', '1', '1', '0', '0', '5', '5')[0], 'inspect')
+        self.assertEqual(box('1', '1', '1', '-', '0', '-', '0', '0')[0], 'inspect')
+        # Applied, restart owed: the same box restarts.
+        self.assertEqual(box('1', '1', '1', '1', '1', '0', '0', '5')[0], 'reboot')
+        self.assertEqual(box('1', '1', '1', '-', '1', '0', '0', '5')[0], 'reboot')
+        # The module does not hold the saved tweaks: apply again, never a restart that cannot help.
+        self.assertEqual(box('1', '1', '1', '1', '1', '1', '0', '5')[0], 'apply')
+        # After an update, whether or not the files differ as well: Apply and restart, and the update is the reason.
+        self.assertEqual(box('1', '1', '1', '0', '0', '0', '5', '5')[0], 'apply_restart')
+        self.assertEqual(box('1', '1', '1', '0', '1', '1', '31', '63')[0], 'apply_restart')
+        self.assertEqual(box('1', '1', '1', '0', '1', '0', '31', '63')[0], 'apply_restart')
+        # Without root, support or Magisk the button cannot apply; without root it cannot restart either.
+        self.assertEqual(box('0', '1', '1', '0', '1', '1', '0', '5')[0], 'inspect')
+        self.assertEqual(box('1', '0', '1', '0', '1', '1', '0', '5')[0], 'inspect')
+        self.assertEqual(box('1', '1', '0', '0', '1', '1', '0', '5')[0], 'inspect')
+        self.assertEqual(box('1', '0', '1', '1', '1', '0', '0', '5')[0], 'reboot')
+        self.assertEqual(box('-', '-', '-', '-', '-', '-', '-', '-')[0], 'inspect')
+        # The reason names the 0.8.1 calibration change only where it is the cause.
+        pop = 'Exact volume for low latency games now also loads a speaker calibration'
+        self.assertIn(pop, box('1', '1', '1', '0', '1', '1', '31', '63')[1])
+        self.assertIn(pop, box('1', '1', '1', '0', '1', '1', '0', '32')[1])
+        for mounted, desired in (('31', '31'), ('63', '63'), ('63', '31'), ('unknown', '63'), ('-', '-'), ('5', 'unknown')):
+            reason = box('1', '1', '1', '0', '0', '0', mounted, desired)[1]
+            self.assertNotIn(pop, reason)
+            self.assertIn('a restart alone does not load them', reason)
+            self.assertIn('Apply and restart writes your saved choices again', reason)
+        self.assertNotIn('starter', box('1', '1', '1', '0', '1', '1', '31', '63')[1])
 
     def test_default_off_saved_selection_and_unsaved_rotation_drafts(self):
         self.assertEqual(self.invoke('lifecycle'), 'lifecycle passed')

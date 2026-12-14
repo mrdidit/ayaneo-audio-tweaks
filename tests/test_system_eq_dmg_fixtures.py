@@ -94,7 +94,7 @@ class DmgSystemEqFixturesTest(unittest.TestCase):
         proof = self.proof['dmg0303_offline_comparison']
         self.assertTrue(proof['eq_enabled'])
         rows = proof['factory_variants']
-        self.assertEqual([row['mask'] for row in rows], list(range(32)))
+        self.assertEqual([row['mask'] for row in rows], list(range(64)))  # 32, and the same 32 with mask bit 32 (0.8.1)
         accepted = (ROOT / 'tools/native/eq_factory_dsp_profiles.h').read_text()
         for row in rows:
             self.assertIn('{"0303", "%s", %du}' % (row['sha256_0303'], row['mask']), accepted)

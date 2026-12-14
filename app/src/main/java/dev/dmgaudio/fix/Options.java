@@ -6,20 +6,20 @@ import android.content.SharedPreferences;
 /** The choices on the Settings page that are not the theme. Loaded once, before any screen is built. */
 final class Options {
     private static final String FILE = "options";
-    /** Blips for moving, sliders, apply and cancel. */
-    static boolean sounds = true;
+    /** Blips for moving, sliders, apply and cancel. Off until the person switches them on. */
+    static boolean sounds;
     /** Y, or a long press on the touch screen, explains a control. */
     static boolean hints = true;
-    /** Left and right also cross between the page menu and the page. Off keeps the two apart. */
-    static boolean freeNavigation;
+    /** Left and right also cross between the page menu and the page (the default). Off keeps the two apart. */
+    static boolean freeNavigation = true;
 
     private Options() { }
 
     static void load(Context context) {
         SharedPreferences stored = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
-        sounds = stored.getBoolean("sounds", true);
+        sounds = stored.getBoolean("sounds", false);
         hints = stored.getBoolean("hints", true);
-        freeNavigation = stored.getBoolean("free_navigation", false);
+        freeNavigation = stored.getBoolean("free_navigation", true);
     }
 
     static void save(Context context) {

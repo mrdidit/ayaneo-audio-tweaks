@@ -579,6 +579,198 @@
       "sha256": "284c7317fd377cf9c2ff531e3b0c94e155d5bc091fb3f23f1eae7c9664044270",
       "eq_parameters_as_expected": true,
       "ull_configuration": "bypass"
+    },
+    {
+      "mask": 32,
+      "sha256": "6fc9f6a70c20cb5d50d4b71f15aa773a929c61b0bc7d0ba390081da2abca2066",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 33,
+      "sha256": "e19af702c0d69e8669b09ccfd9094b87877249d2fda8b66bcfaca9590b297712",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 34,
+      "sha256": "76762bb7a4431f308ae0608a13dcd7c67ba40744b6578e131ddb583418bf8804",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 35,
+      "sha256": "4f1f2a724b3ba7204d6ebf8c459a7dc16f079dcc9bf1e8e1dc4f9abee44ee670",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 36,
+      "sha256": "073207eefbe151e37eca43e1537e5fb9f017e75c9cb28138ebb4ebe13a70b871",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 37,
+      "sha256": "a25d1c9cd50d76aa5c50d2fbd10b673a2bd939f2f163703a6436c1fce26048e6",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 38,
+      "sha256": "f266b30fed285aa308163d1156324a8a25828c55f868966b9ac504246c94cffd",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 39,
+      "sha256": "1bbf5b08ea56c24ede3416b94951126475efbfa328ec024efd3337d96a9a5967",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 40,
+      "sha256": "61b071a27858ae5bb1c49e9df7c577b3b429f683aad81a09694146814b95db41",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 41,
+      "sha256": "f847b948e18c4276054dcd89b8e2b026f572bf6cce7d62ec59eb0d3d081320c2",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 42,
+      "sha256": "e2198349d237e672b0a99018007932fd50c88727ffa0e5397b194ea18da8cc8f",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 43,
+      "sha256": "44b0ef291df3bda32019f96f71cace0c185cc791791fa31b9f16373e7fea3e47",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 44,
+      "sha256": "4d87ac3e857da5401b6f28d6d9ba5220645a9233c78aabbe72b9919a8877a21f",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 45,
+      "sha256": "37bb639c18cd1cffdae324320e01e28b1c10fa9a3285ee46d5c1d692c4af2a7a",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 46,
+      "sha256": "0c29468dab1e62aa65adf71bbf36ed6bd6bc16cf53ad57932260b18421ad8101",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 47,
+      "sha256": "9b1c9b6e444992208153f3a861fa43eb549929d6c91b4859866cca2f740f22d0",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 48,
+      "sha256": "bbbe4ec183664df42e64fb5af951e37046f6968f77a1c14988f64fcca8269afd",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 49,
+      "sha256": "36484a8b3668b9ac75c5795a63cf68ab4e64a0c81b8a40b384f572d02a96c9ce",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 50,
+      "sha256": "ca5b8d529b7b718395cc93563d4cea160d7be7d63a1460670761cd4a245bcf4e",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 51,
+      "sha256": "d3b72c062964efefd7739a5a31ad160d9c818922c58b0f881e3d782e39eed431",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 52,
+      "sha256": "93f9df012c0a0a7b903478efb216132d7a8ad225afa3c588c7d70d4d7ae792b2",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 53,
+      "sha256": "10da1dd0288cea3b48d264001e3f4ff3761e4445755c258077ef0656ebab007b",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 54,
+      "sha256": "bc7e79bda217cf7309c56a0232b5b291b42aedf377e7cbc0c1c30eb95d525fab",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 55,
+      "sha256": "3b40937a9ccb66d41fa93656a446a6b4d3dee43289719589a58fead89695442a",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "stock"
+    },
+    {
+      "mask": 56,
+      "sha256": "d0348aea214bd25378a04994e8772984929eada7f71454b8269c0496de5cd6d9",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 57,
+      "sha256": "8c6150048f0c579c0711ca84d9e5239736fa2fd64ba4842f312d8bb2d8efe616",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 58,
+      "sha256": "27d67c1f71b41fc9973dcfe782942515d0d7dd9fd82357385d13294d95c1c8e6",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 59,
+      "sha256": "263f8e34effeb81e27fe5ae09a8b4c613efb059aace07811d0ca47527327945c",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 60,
+      "sha256": "ff038f527cbeb5d43d01b7576d5ba7b080214b5c2bcdb2d0131b38c206e55317",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 61,
+      "sha256": "f1146ac5a66f66f9e7f244ef4b70af0e1110e9a31e29ca477f5e37a19f01952c",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 62,
+      "sha256": "7c1c998150e49bac446aa58529c312f8a3e3d33e5ddf0de0015442c8f432ac41",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
+    },
+    {
+      "mask": 63,
+      "sha256": "5bfa381c19ca95313bf33c2a75b86de393146a08fbf7a34987e9acd99f8bbc90",
+      "eq_parameters_as_expected": true,
+      "ull_configuration": "bypass"
     }
   ],
   "media_dormant_pregain": {

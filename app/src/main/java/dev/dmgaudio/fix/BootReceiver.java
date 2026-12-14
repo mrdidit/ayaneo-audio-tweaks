@@ -34,6 +34,11 @@ public final class BootReceiver extends BroadcastReceiver {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
                 && !"android.intent.action.QUICKBOOT_POWERON".equals(action)) return;
         final Context app = context.getApplicationContext();
+        try {
+            UpdateClient.ensureScheduled(app);
+        } catch (RuntimeException refused) {
+            // Planned again when the app is next opened.
+        }
         final SharedPreferences prefs = app.getSharedPreferences(EqPrefs.FILE, 0);
         // Never ask for root at boot unless the user left EQ on and wants it back.
         if (!prefs.getBoolean(EqPrefs.RESTORE_ON_BOOT, true) || !prefs.getBoolean(EqPrefs.ON_INTENT, false)) return;
@@ -78,6 +83,8 @@ public final class BootReceiver extends BroadcastReceiver {
                 .putInt(EqPrefs.LAST_ATTEMPTS, attempts)
                 .putString(EqPrefs.LAST_BOOT, EqPrefs.bootId())
                 .putString(EqPrefs.LAST_DETAIL, detail).apply();
+        // The app may have been opened before this ran, and its Equalizer page then read the EQ as off.
+        new Handler(Looper.getMainLooper()).post(SystemEqPanel::bootRestoreEnded);
         if ("applied".equals(outcome)) {
             new Handler(Looper.getMainLooper()).post(() ->
                     Toast.makeText(app, "Speaker EQ restored", Toast.LENGTH_SHORT).show());

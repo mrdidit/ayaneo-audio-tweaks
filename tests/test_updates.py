@@ -42,6 +42,9 @@ public class UpdateHarness {
                     Long.parseLong(a[5]), a[6], Long.parseLong(a[7]), "1".equals(a[8])));
             break;
         case "due": System.out.print(Updates.checkDue(Long.parseLong(a[1]), Long.parseLong(a[2]))); break;
+        case "until": System.out.print(Updates.untilHour(Integer.parseInt(a[1]), Long.parseLong(a[2]))); break;
+        case "lately": System.out.print(Updates.checkedLately(Long.parseLong(a[1]), Long.parseLong(a[2]))); break;
+        case "hour": System.out.print(Updates.hourLabel(Integer.parseInt(a[1])) + " " + Updates.clampHour(Integer.parseInt(a[1]))); break;
         case "notify": {
             Updates.Release r = a[2].isEmpty() ? null : new Updates.Release(a[2], "", "", "", "");
             System.out.print(Updates.shouldNotify("1".equals(a[1]), r, a[3]));
@@ -163,6 +166,58 @@ class UpdateRulesTests(unittest.TestCase):
         self.assertEqual(self.invoke('notes', '## Title\\n\\n\\n\\n- **Bold:** `code` text', '100'), 'Title\n\n• Bold: code text')
         self.assertTrue(self.invoke('notes', 'line one\\nline two\\nline three', '15').endswith('\n…'))
 
+    def test_daily_check_runs_at_the_chosen_hour(self):
+        hour, minute, day = 3600 * 1000, 60 * 1000, 24 * 3600 * 1000
+        # From 09:30 to 12:00 is two and a half hours; to 07:00 it is tomorrow.
+        self.assertEqual(self.invoke('until', '12', str(9 * hour + 30 * minute)), str(2 * hour + 30 * minute))
+        self.assertEqual(self.invoke('until', '7', str(9 * hour + 30 * minute)), str(day - 2 * hour - 30 * minute))
+        # The hour just reached, or under a minute away, waits a whole day: the run that plans the next one
+        # starts at that hour.
+        self.assertEqual(self.invoke('until', '12', str(12 * hour)), str(day))
+        self.assertEqual(self.invoke('until', '12', str(12 * hour + 5 * minute)), str(day - 5 * minute))
+        self.assertEqual(self.invoke('until', '12', str(12 * hour - 30 * 1000)), str(day + 30 * 1000))
+        self.assertEqual(self.invoke('until', '12', str(12 * hour - 61 * 1000)), str(61 * 1000))
+        self.assertEqual(self.invoke('until', '0', str(23 * hour)), str(hour))
+        self.assertEqual(self.invoke('until', '23', '0'), str(23 * hour))
+        # Out-of-range values cannot plan a run in the past or days ahead.
+        self.assertEqual(self.invoke('until', '99', '0'), str(23 * hour))
+        self.assertEqual(self.invoke('until', '-5', str(hour)), str(day - hour))
+        for arguments in (('12', '0'), ('0', str(day - 1)), ('23', str(23 * hour)), ('5', str(-hour))):
+            wait = int(self.invoke('until', *arguments))
+            self.assertTrue(minute <= wait <= day + minute, arguments)
+        self.assertEqual(self.invoke('hour', '7'), '07:00 7')
+        self.assertEqual(self.invoke('hour', '23'), '23:00 23')
+        self.assertEqual(self.invoke('hour', '24'), '23:00 23')
+        self.assertEqual(self.invoke('hour', '-1'), '00:00 0')
+        # A second start within the hour does nothing; a clock set back does not block the check.
+        self.assertEqual(self.invoke('lately', '0', str(day)), 'false')
+        self.assertEqual(self.invoke('lately', str(day), str(day + 59 * minute)), 'true')
+        self.assertEqual(self.invoke('lately', str(day), str(day + hour)), 'false')
+        self.assertEqual(self.invoke('lately', str(2 * day), str(day)), 'false')
+        client = (JAVA / 'UpdateClient.java').read_text()
+        schedule = client.split('static void schedule(Context context, boolean enabled) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('scheduler.cancel(JOB_ID);\n        if (!enabled) return;', schedule)
+        self.assertIn('long wait = Updates.untilHour(checkHour(context), intoDay);', schedule)
+        self.assertIn('.setMinimumLatency(wait)', schedule)
+        # No deadline: the run waits for a network after the hour, never starts without one and loses the day.
+        self.assertNotIn('setOverrideDeadline', client)
+        self.assertIn('.setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)', schedule)
+        self.assertIn('.setPersisted(true)', schedule)
+        self.assertNotIn('setPeriodic', client)
+        self.assertIn('prefs(context).getInt(CHECK_HOUR, Updates.DEFAULT_CHECK_HOUR)', client)
+        # The every-24-hours plan of versions up to 0.8.0 is replaced; nothing is planned while the switch is off.
+        ensure = client.split('static void ensureScheduled(Context context) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertTrue(ensure.lstrip().startswith('if (!notifyEnabled(context)) return;'))
+        self.assertIn('if (pending.getId() == JOB_ID && !pending.isPeriodic()) return;', ensure)
+        job = (JAVA / 'UpdateJobService.java').read_text()
+        self.assertLess(job.index('jobFinished(parameters, false);'), job.index('UpdateClient.schedule(this, prefs.getBoolean(UpdateClient.NOTIFY, false));'))
+        self.assertIn('wanted && !Updates.checkedLately(prefs.getLong(UpdateClient.LAST_CHECK, 0), now)', job)
+        main = (JAVA / 'MainActivity.java').read_text()
+        self.assertIn('final SeekBar hour = Ui.slider(this, 23, false);', main)
+        self.assertIn('UpdateClient.prefs(MainActivity.this).edit().putInt(UpdateClient.CHECK_HOUR, progress).apply();', main)
+        self.assertIn('if (!UpdateClient.notifyEnabled(MainActivity.this)) return;', main)
+        self.assertIn('UpdateClient.ensureScheduled(app);', (JAVA / 'BootReceiver.java').read_text())
+
 
 class UpdateSurfaceTests(unittest.TestCase):
     def test_network_is_used_only_for_github_updates(self):
@@ -185,7 +240,7 @@ class UpdateSurfaceTests(unittest.TestCase):
     def test_settings_card_asks_before_install_and_only_asks_for_notifications_when_switched_on(self):
         source = (JAVA / 'MainActivity.java').read_text()
         settings = source[source.index('private View buildSettings()'):source.index('private Switch option(')]
-        self.assertLess(settings.index('"Share presets"'), settings.index('buildUpdates(body);'))
+        self.assertLess(settings.index('"Share presets and settings"'), settings.index('buildUpdates(body);'))
         self.assertLess(settings.index('buildUpdates(body);'), settings.index('new KofiView(this)'))
         card = source[source.index('private void buildUpdates('):source.index('private String updateIdleText()')]
         self.assertIn('Ui.caption(this, "Updates")', card)

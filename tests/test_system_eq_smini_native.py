@@ -39,7 +39,7 @@ int main(void){
   test_model="Pocket DMG";test_type="AR02";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());
   test_model="Pocket S mini";test_type="AR07";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_type="AR16";
  }
- CHECK(files==32);
+ CHECK(files==64); /* 32, and the same 32 with mask bit 32 (0.8.1) */
  test_hashes[4]=eq_factory_dsp_hashes[0].sha256;eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());
  for(int i=0;i<4;i++){const char *saved=test_hashes[i];test_hashes[i]="0000000000000000000000000000000000000000000000000000000000000000";
   for(u32 j=0;j<EQ_FACTORY_DSP_HASH_COUNT;j++)if(!strcmp(eq_factory_dsp_hashes[j].profile,"smini0123")){test_hashes[4]=eq_factory_dsp_hashes[j].sha256;break;}
@@ -135,7 +135,7 @@ class SminiNativeTests(unittest.TestCase):
         text, proof = smini.render_header()
         self.assertEqual((ROOT / 'tools/native/eq_smini_profiles.h').read_text(), text)
         self.assertEqual(proof['expected_global_profile_indexes'], [10, 11, 12, 13])
-        self.assertEqual(len(proof['accepted_calibrations']), 32)
+        self.assertEqual(len(proof['accepted_calibrations']), 64)  # 32, and the same 32 with mask bit 32 (0.8.1)
         self.assertIn('{"primary",0xb0000025,0x40e6,1,', text)
 
     def test_flat_half_db_test_is_half_a_db_and_never_louder(self):

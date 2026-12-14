@@ -46,6 +46,7 @@ LISTED = {'music': {0xa100000f, 0xa100000a}, 'ull': {0xa1000011}}
 PAL_NAMES = {0xa100000f: 'PAL_STREAM_PCM_OFFLOAD', 0xa100000a: 'PAL_STREAM_COMPRESSED',
              0xa1000011: 'PAL_STREAM_ULTRA_LOW_LATENCY'}
 MASKS = {1: 'music', 2: 'ull', 3: 'both'}
+CALIBRATION = 'system/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb'
 
 
 def sha256(data):
@@ -205,14 +206,83 @@ APPLY_PENDING=0
                     if mask:
                         self.assertEqual(target.read_bytes(),
                                          (PAYLOAD / 'config' / variants.NAME.format(MASKS[mask])).read_bytes())
-                    # Nothing else of the module depends on the switches.
+                    # Nothing else of the module depends on the switches, with one addition since 0.8.1:
+                    # the low latency switch also brings the calibration file whose ULL volume stage has
+                    # no unkeyed rows (mask bit 32; here mask 32, the stock file with those five bytes).
                     others = sorted(p.relative_to(module).as_posix() for p in module.rglob('*')
                                     if p.is_file() and p.relative_to(module).as_posix() != RELATIVE)
                     if mask == 0:
                         self.reference = getattr(self, 'reference', {})
                         self.reference[profile] = others
+                    elif mask & 2:
+                        self.assertEqual(others, sorted(self.reference[profile] + [CALIBRATION]))
+                        suffix = factory_backend.PROFILES[profile][3]
+                        self.assertEqual((module / CALIBRATION).read_bytes(),
+                                         (PAYLOAD / ('config' + suffix) / 'QRD_DVT_acdb_cal.expander_32.acdb').read_bytes())
                     else:
                         self.assertEqual(others, self.reference[profile])
+
+    def test_low_latency_switch_brings_the_open_level_calibration(self):
+        import json
+        for profile, (_, _, _, suffix, _) in factory_backend.PROFILES.items():
+            manifest = json.loads((PAYLOAD / ('config' + suffix) / 'factory-dsp-variants.json').read_text())
+            for base in (0, 1, 7, 8, 31):
+                for exact in (0, 1, 2, 3):
+                    with self.subTest(profile=profile, base=base, exact=exact):
+                        module = self.directory / 'module'
+                        shutil.rmtree(module, ignore_errors=True)
+                        shutil.rmtree(self.base / 'apply-rollback', ignore_errors=True)
+                        self.run_ok(f'''
+begin_apply_transaction
+stage_module 0 0 0 0 {base & 1} {base >> 1 & 1} {base >> 2 & 1} {base >> 3 & 1} {base >> 4 & 1} {exact & 1} {exact >> 1}
+APPLY_PENDING=0
+''', profile=profile)
+                        target = module / CALIBRATION
+                        mask = base + (32 if exact & 2 else 0)
+                        self.assertEqual(target.exists(), mask != 0)
+                        if not mask:
+                            continue
+                        expected = (manifest['ull_open']['variants'][str(mask)] if mask >= 32
+                                    else manifest['variants'][str(mask)]['sha256'])
+                        self.assertEqual(sha256(target.read_bytes()), expected)
+                        if mask < 32:  # Without the switch the file is the app's own, byte for byte, as before.
+                            self.assertEqual(target.read_bytes(), (PAYLOAD / ('config' + suffix) /
+                                                                   f'QRD_DVT_acdb_cal.expander_{mask}.acdb').read_bytes())
+
+    def test_open_level_status_and_refusals(self):
+        self.own_module()
+        # mounted mask, wanted switches (expander ll, exact ull), expected: ll state, exact ull state, restart
+        cases = [(0, 0, 0, 'original original 0'), (32, 0, 1, 'original configured 0'),
+                 # After the update: the switch is on, the file is still the one without the change.
+                 (0, 0, 1, 'original pending 1'), (1, 1, 1, 'configured pending 1'),
+                 (33, 1, 1, 'configured configured 0'), (33, 1, 0, 'configured pending 1'),
+                 (32, 1, 1, 'pending configured 1')]
+        both = backend_constant('RM_BOTH')
+        for mounted, ll, exact, expected in cases:
+            with self.subTest(mounted=mounted, ll=ll, exact=exact):
+                out = self.run_ok(f'''
+ACDB_HASH=$(expander_profile_hash {mounted})
+RM_HASH={both if exact else variants.STOCK_SHA256}
+exact_volume_support || :
+enabled=1
+MODULE_STATUS=enabled
+requested_expander_ll={ll}
+requested_exact_volume_music={exact}
+requested_exact_volume_ull={exact}
+REBOOT_REQUIRED=0
+expander_delta_clear() {{ return 0; }}
+expander_status
+exact_volume_status
+printf '%s %s %s' "$EXPANDER_LL_STATUS" "$EXACT_VOLUME_ULL_STATUS" "$REBOOT_REQUIRED"
+''')
+                self.assertEqual(out, expected)
+        out = self.run_ok('''
+printf '%s ' "$(calibration_mask 1 0 0 0 0)" "$(calibration_mask 1 0 0 0 0 0)" "$(calibration_mask 1 0 0 0 0 1)" "$(calibration_mask 0 0 0 0 0 1)"
+calibration_mask 1 0 0 0 0 2 || printf 'refused '
+FIRMWARE_PROFILE=fitelite0409
+printf '%s' "$(calibration_mask 1 0 0 0 0 1)"
+''')
+        self.assertEqual(out, '1 1 33 32 refused 1')
 
     def test_off_configuration_is_byte_identical_to_the_earlier_format(self):
         legacy = self.run_ok('write_config 1 0 aya 1 1 0 1 0 1 0 recommended "" 1 0\ncat "$STATE/config"')

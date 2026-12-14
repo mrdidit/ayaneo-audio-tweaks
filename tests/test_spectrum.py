@@ -201,6 +201,28 @@ class OverlayRoundTests(unittest.TestCase):
         # Whether the game or the panel gets the controller is unchanged.
         self.assertIn('(pad ? 0 : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,', opened)
         self.assertIn('faders[0].requestFocusFromTouch();', (JAVA / 'OverlayEq.java').read_text())
+        # 0.8.1: Android uses up the first D-pad press to leave touch mode and gives the focus to the
+        # window's default view. That is the 31 Hz fader, not the On switch at the top.
+        overlay = (JAVA / 'OverlayEq.java').read_text()
+        controller = overlay.split('void useController() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertTrue(controller.lstrip().startswith('if (!padOn() || faders.length == 0) return;'))
+        self.assertIn('final View first = faders[0];', controller)
+        self.assertIn('first.setFocusedByDefault(true);', controller)
+        self.assertIn('if (old != null || now == null || now == first || !first.isEnabled() || !first.isShown()) return;', controller)
+        self.assertEqual(overlay.count('setFocusedByDefault'), 1)
+        # Measured on a Pocket S mini (2026-12-14): in key state the first focus was given out while the
+        # faders were still disabled and fell on the close mark. Once the faders are usable the first one
+        # takes it, unless the user moved the focus already; the close mark is touch only (B closes).
+        self.assertIn('startOnFirst = true;', controller)
+        self.assertIn('if (old != null && now != null) startOnFirst = false;', controller)
+        start = overlay.split('private void startFocus() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('if (!startOnFirst || !usable || faders.length == 0 || faders[0] == null) return;', start)
+        self.assertIn('if (!startOnFirst || disposed || closing || !first.isEnabled() || !first.isShown()) return;', start)
+        self.assertIn('if (first.isFocused() || first.requestFocus()) startOnFirst = false;', start)
+        show = overlay.split('private void show() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertLess(show.index('faders[band].setEnabled(usable);'), show.index('startFocus();'))
+        close = overlay.split('close.setOnClickListener(view -> host.close());', 1)[1].split('header.addView(close', 1)[0]
+        self.assertIn('close.setFocusable(false);', close)
         # The overlay bars have a fixed height, so the presets below them stay on the panel.
         self.assertIn('SpectrumView.behind(context, spectrum, bank, dp(BANK_DP - 32), dp(16), 0, false)',
                       (JAVA / 'OverlayEq.java').read_text())
@@ -413,13 +435,15 @@ app_process() {{ printf 'FORBIDDEN app_process\\n' >&2; exit 99; }}
         self.assertIn('write(out, line(levels, offset + added));', helper)
         self.assertIn('input.setDaemon(true);', helper)
 
-    def test_follow_volume_switch_is_on_by_default_and_shown_only_where_the_curve_is_named(self):
+    def test_follow_volume_switch_is_off_by_default_and_shown_only_where_the_curve_is_named(self):
+        # Off by default since 0.8.1 (owner, 2026-12-14); on until 0.8.0.
         spectrum = (JAVA / 'Spectrum.java').read_text()
         view = (JAVA / 'SpectrumView.java').read_text()
-        self.assertIn('getBoolean(FOLLOW_PREFERENCE, true)', spectrum)
+        self.assertIn('getBoolean(FOLLOW_PREFERENCE, false)', spectrum)
+        self.assertNotIn('getBoolean(FOLLOW_PREFERENCE, true)', spectrum)
         self.assertIn('volumeSupported = lines.contains("spectrum_volume=1");', spectrum)
         follow = view.split('private static android.widget.Switch addFollow(', 1)[1].split('\n    }\n', 1)[0]
-        self.assertIn('follow.setChecked(preferences.getBoolean(Spectrum.FOLLOW_PREFERENCE, true));', follow)
+        self.assertIn('follow.setChecked(preferences.getBoolean(Spectrum.FOLLOW_PREFERENCE, false));', follow)
         self.assertIn('follow.setVisibility(Boolean.TRUE.equals(Spectrum.volumeKnown()) ? VISIBLE : GONE);', follow)
         for forbidden in ('Toast', 'RootClient', 'submit', 'EqSpec'):
             self.assertNotIn(forbidden, follow)

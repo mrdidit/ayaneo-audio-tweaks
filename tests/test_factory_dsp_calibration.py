@@ -7,6 +7,7 @@ import shlex
 import struct
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -218,13 +219,15 @@ class FactoryDspCalibrationTests(unittest.TestCase):
         self.assertEqual(shell.read_text(), factory.render_shell(manifests))
         self.assertEqual(native.read_text(), factory.render_native(manifests))
         native_rows = re.findall(r'\{"([^"]+)", "([0-9a-f]{64})", (\d+)u\}', native.read_text())
-        self.assertEqual(len(native_rows), 192)  # five profiles here plus the FIT Elite
+        # Five profiles here plus the FIT Elite, and since 0.8.1 the 32 open-level images of each of the five.
+        self.assertEqual(len(native_rows), 192 + 160)
         lines = []
         for profile, manifest in self.manifests.items():
             self.assertEqual(manifest['factory_options_default'],
                              {'ull_bass_bypass': False, 'media_gain_unity': False})
             expected_hash_list = ''.join(f'{v["sha256"]}  {v["asset"]}\n'
                                          for m, v in manifest['variants'].items() if int(m))
+            expected_hash_list += f'{manifest["ull_open"]["variants"]["32"]}  QRD_DVT_acdb_cal.expander_32.acdb\n'
             self.assertEqual((factory.PROFILES[profile]['asset_dir'] /
                               'factory-dsp-variants.sha256').read_text(), expected_hash_list)
             for mask, variant in manifest['variants'].items():
@@ -235,13 +238,106 @@ class FactoryDspCalibrationTests(unittest.TestCase):
                 lines.append(f'test "$(factory_dsp_hash_mask {profile} {digest})" = {mask} || exit 2')
             expected_masks = ' '.join(map(str, self.assets[profile]))
             lines.append(f'test "$(factory_dsp_masks {profile})" = "{expected_masks}" || exit 3')
-        for profile, value in (('0708', '32'), ('0303', '32'), ('evo0708', '32'), ('smini0123', '32'), ('ace0728', '32'),
+        for profile, value in (('0708', '64'), ('0303', '64'), ('evo0708', '64'), ('smini0123', '64'), ('ace0728', '64'),
+                               ('fitelite0409', '32'), ('fitelite0409', '63'),
                                ('unknown', '0'), ('0708', '-1'), ('0708', '08')):
             lines.append(f'! factory_dsp_profile_hash {profile} {value} || exit 4')
         lines.append('! factory_dsp_hash_mask evo0708 invalid || exit 5')
         script = '. ' + shlex.quote(str(shell)) + '\n' + '\n'.join(lines)
         result = subprocess.run(['sh', '-c', script], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_ull_open_level_variants(self):
+        """Mask bit 32: the ULL volume stage without its unkeyed rows, five bytes off the variant of mask - 32."""
+        import patch_ull_open_level as ull_open
+        shell = ROOT / 'app/src/main/assets/payload/factory_dsp_profiles.sh'
+        backend = (ROOT / 'app/src/main/assets/payload/dmgaudio.sh').read_text()
+        stage = 'stage_calibration() {' + backend.split('\nstage_calibration() {', 1)[1].split('\n}\n', 1)[0] + '\n}\n'
+        native_rows = re.findall(r'\{"([^"]+)", "([0-9a-f]{64})", (\d+)u\}',
+                                 (ROOT / 'tools/native/eq_factory_dsp_profiles.h').read_text())
+        self.assertEqual(set(self.manifests), {'0708', '0303', 'evo0708', 'smini0123', 'ace0728'})
+        # The file that was heard and recorded on the Pocket DMG 0708 is mask 63 of that profile.
+        self.assertEqual(self.manifests['0708']['ull_open']['variants']['63'],
+                         '06a5315f5960b0608fd9a04b13b5fde2326ee5b234a7920f1bf9e9a9558a664c')
+        heard = ROOT / 'diagnostics/ull-return-pop-20261213/test-calibration/QRD_DVT_acdb_cal.dmg0708-ull-no-unkeyed.acdb'
+        if heard.is_file():  # The work folder keeps the test file itself; the repository only its hash above.
+            self.assertEqual(hashlib.sha256(heard.read_bytes()).hexdigest(),
+                             self.manifests['0708']['ull_open']['variants']['63'])
+        seen = set()
+        with tempfile.TemporaryDirectory(prefix='ull-open-') as tmp:
+            for profile, manifest in self.manifests.items():
+                opened = manifest['ull_open']
+                directory = factory.PROFILES[profile]['asset_dir']
+                suffix = '' if profile == '0708' else '/' + profile
+                self.assertEqual(str(directory), str(ROOT / 'app/src/main/assets/payload/config') + suffix)
+                self.assertEqual((opened['mask_bit'], opened['asset'], len(opened['edits']), len(opened['variants'])),
+                                 (32, 'QRD_DVT_acdb_cal.expander_32.acdb', 5, 32))
+                self.assertEqual(sorted((edit['from'], edit['to']) for edit in opened['edits']),
+                                 [(0x0d, 0x07)] * 3 + [(0x18, 0x14)] * 2)
+                edits = ' '.join('%d:%03o' % (edit['offset'], edit['to']) for edit in opened['edits'])
+                lines = [f'. {shlex.quote(str(shell))}', 'load_factory_dsp_profiles() { :; }',
+                         f'PAYLOAD={shlex.quote(str(ROOT / "app/src/main/assets/payload"))}',
+                         f'PROFILE_SUFFIX={suffix}', f'FIRMWARE_PROFILE={profile}', stage,
+                         f'test "$(factory_dsp_ull_open_edits {profile})" = "{edits}" || exit 9']
+                for mask in range(32):
+                    source = self.assets[profile][mask]
+                    # The five bytes, written here by hand; the generator's own result is in the manifest.
+                    data = bytearray(source)
+                    for edit in opened['edits']:
+                        self.assertEqual(data[edit['offset']], edit['from'])
+                        data[edit['offset']] = edit['to']
+                    data = bytes(data)
+                    digest = hashlib.sha256(data).hexdigest()
+                    self.assertNotIn(digest, seen)
+                    seen.add(digest)
+                    self.assertEqual(opened['variants'][str(mask + 32)], digest)
+                    self.assertIn((profile, digest, str(mask + 32)), native_rows)
+                    if mask in (0, 31):  # The full reading of the file, on the plainest and the fullest variant.
+                        self.assertEqual(ull_open.apply(source), data)
+                        self.assertEqual([tuple(change) for change in ull_open.edits(source)],
+                                         [(edit['offset'], edit['from'], edit['to']) for edit in opened['edits']])
+                        # What is gone: the twelve unkeyed rows of the two ULL volume stages, and only those.
+                        before, after = Acdb(source).calibrations(), Acdb(data).calibrations()
+                        gone = [row for row in before if row not in after]
+                        self.assertEqual(sorted({(row.subgraph, row.instance, row.keys) for row in gone}),
+                                         [(0xb00000c6, 0x450b, ()), (0xb000014a, 0x48b5, ())])
+                        self.assertEqual(len(gone), 12)
+                        self.assertEqual([row for row in before if row not in gone], after)
+                        # The 16 rows keyed by the volume level stay: with Exact volume off the level is set as before.
+                        self.assertEqual(len([row for row in after if (row.subgraph, row.instance) == (0xb00000c6, 0x450b)
+                                              and row.parameter == 0x08001038 and row.keys]), 16)
+                        # Applying it twice is refused.
+                        with self.assertRaises(ValueError):
+                            ull_open.apply(data)
+                    target = shlex.quote(str(Path(tmp) / f'{profile}-{mask + 32}.acdb'))
+                    lines.append(f'test "$(factory_dsp_profile_hash {profile} {mask + 32})" = {digest} || exit 1')
+                    lines.append(f'test "$(factory_dsp_hash_mask {profile} {digest})" = {mask + 32} || exit 2')
+                    # The backend's own staging step makes the same bytes on the device.
+                    lines.append(f'stage_calibration {mask + 32} {target} || exit 3')
+                    lines.append(f'test "$(sha256sum < {target} | cut -d" " -f1)" = {digest} || exit 4')
+                    lines.append(f'rm -f {target}')
+                self.assertEqual(hashlib.sha256((directory / opened['asset']).read_bytes()).hexdigest(),
+                                 opened['variants']['32'])
+                lines += ['! stage_calibration 64 /dev/null || exit 5', '! stage_calibration x /dev/null || exit 5',
+                          "! stage_calibration '' /dev/null || exit 5",
+                          'FIRMWARE_PROFILE=fitelite0409', '! stage_calibration 40 /dev/null || exit 6',
+                          '! factory_dsp_ull_open_edits fitelite0409 || exit 7', '! factory_dsp_ull_open_edits unknown || exit 7']
+                result = subprocess.run(['sh', '-c', '\n'.join(lines)], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, profile + result.stdout + result.stderr)
+        self.assertEqual(len(seen), 160)
+        # The FIT Elite's file never had the rows: the tool refuses it, and its manifest has no such part.
+        elite = json.loads((ROOT / 'app/src/main/assets/payload/config/fitelite0409/factory-dsp-variants.json').read_text())
+        self.assertNotIn('ull_open', elite)
+        with self.assertRaises(ValueError):
+            ull_open.apply((ROOT / 'app/src/main/assets/payload/config/fitelite0409/QRD_DVT_acdb_cal.expander_31.acdb').read_bytes())
+        # The backend sets the bit only with Exact volume for low latency games, and only where the profile has it.
+        self.assertIn('if [ "${6:-0}" = 1 ] && ull_open_supported; then calibration_open=32; fi', backend)
+        self.assertIn('calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}" "${11:-0}")', backend)
+        self.assertIn('"$media_gain_unity" "$exact_volume_ull") || fail', backend)
+        self.assertIn('"${requested_media_gain_unity:-0}" "${requested_exact_volume_ull:-0}") || return', backend)
+        self.assertIn('stage_calibration "$staged_expander_mask" "$STAGING/system/$ACDB_REL" || fail', backend)
+        self.assertIn('[ "$(file_sha256 "$STAGING/system/$ACDB_REL")" = "$(expander_profile_hash "$staged_expander_mask")" ] || '
+                      "fail 'Staged speaker calibration validation failed'", backend)
 
     def test_wrong_firmware_modified_inputs_and_invalid_masks_fail_closed(self):
         source = self.stock['0708']

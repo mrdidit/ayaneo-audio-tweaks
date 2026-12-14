@@ -45,7 +45,7 @@ final class Spectrum {
     }
 
     /**
-     * On (the default): the bars rise and fall with the volume, since the helper reads the sound after
+     * On: the bars rise and fall with the volume, since the helper reads the sound after
      * the volume step. Off: the step's attenuation on the mounted curve is added back, so the bars show
      * the music at the same height at every volume. Only where the backend names the curve.
      */
@@ -56,7 +56,7 @@ final class Spectrum {
     private static final int WATCH_LINES = 5;
 
     static boolean followsVolume(android.content.Context context) {
-        return context.getSharedPreferences(EqPrefs.FILE, 0).getBoolean(FOLLOW_PREFERENCE, true);
+        return context.getSharedPreferences(EqPrefs.FILE, 0).getBoolean(FOLLOW_PREFERENCE, false);
     }
 
     /**

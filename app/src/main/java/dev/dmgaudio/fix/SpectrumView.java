@@ -125,7 +125,7 @@ final class SpectrumView extends View implements Spectrum.Listener {
     private static android.widget.Switch addFollow(Context context, android.widget.LinearLayout parent,
                                                    android.content.SharedPreferences preferences) {
         android.widget.Switch follow = Ui.toggle(context, "Bars follow volume");
-        follow.setChecked(preferences.getBoolean(Spectrum.FOLLOW_PREFERENCE, true));
+        follow.setChecked(preferences.getBoolean(Spectrum.FOLLOW_PREFERENCE, false));
         follow.setOnCheckedChangeListener((view, on) ->
                 preferences.edit().putBoolean(Spectrum.FOLLOW_PREFERENCE, on).apply());
         follow.setVisibility(Boolean.TRUE.equals(Spectrum.volumeKnown()) ? VISIBLE : GONE);

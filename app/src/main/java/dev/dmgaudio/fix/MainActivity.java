@@ -163,15 +163,16 @@ public final class MainActivity extends Activity implements Help.Shower {
             + "every tweak. It changes nothing.";
     private static final String HELP_APPLY_RESTART = "The app was updated, but your tweaks still run with the previous "
             + "version. This applies your saved choices again with the new version, then offers the restart.";
+    private static final String HELP_APPLY_AGAIN = "Writes the choices on the Tweaks page into the app's Magisk module "
+            + "again. A restart then loads them; this box offers it once the choices are written.";
+    private static final String HELP_RESTART = "Restarts Android so the saved tweaks are loaded. Close your game first: "
+            + "nothing is saved for you.";
     private Button verifyButton;
     private Button applyButton;
     private Button restoreButton;
     private Button removeAllButton;
-    private Button rebootButton;
     private Ui.Mark railMark;
     private Ui.Mark editorMark;
-    private TextView pendingTitle;
-    private TextView pendingText;
     private Button exportButton;
     private Button copyButton;
     private Button diagnosticsButton;
@@ -179,7 +180,6 @@ public final class MainActivity extends Activity implements Help.Shower {
     private Button showOverlayButton;
     private Button routeButton;
     private boolean overlayPermissionPending;
-    private LinearLayout pendingCard;
     private LinearLayout tileGrid;
     private LinearLayout facts;
     private final View[] tileDots = new View[TILE_NAMES.length];
@@ -234,6 +234,11 @@ public final class MainActivity extends Activity implements Help.Shower {
         // The theme comes first: every view takes its colours from it while it is built.
         Ui.loadTheme(this);
         Options.load(this);
+        try {
+            UpdateClient.ensureScheduled(this);
+        } catch (RuntimeException refused) {
+            // The switch on the Settings page plans it again.
+        }
         Sfx.start(this);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Ui.BACKGROUND));
         getWindow().setStatusBarColor(Ui.BACKGROUND);
@@ -683,29 +688,14 @@ public final class MainActivity extends Activity implements Help.Shower {
         explanation = Ui.label(this, "Allow root access in Magisk when prompted.", 14, Ui.MUTED);
         Ui.add(stateCard, explanation, 8);
         inspectButton = Ui.button(this, "Refresh", Ui.BUTTON_TONAL);
-        // After an app update the same button applies again, which then offers the restart.
-        inspectButton.setOnClickListener(v -> perform(moduleOutdated(status) && !savedNotLoaded(status) ? "apply" : "inspect"));
+        // One box, one button: whatever the device needs next (apply after an update, apply again,
+        // restart) takes the place of Refresh here. There is no second card for it.
+        inspectButton.setOnClickListener(v -> {
+            String action = overviewAction(status);
+            perform("apply_restart".equals(action) ? "apply" : action);
+        });
         Ui.add(stateCard, inspectButton, 14);
         Help.set(inspectButton, "Refresh", HELP_REFRESH);
-
-        pendingCard = Ui.card(this);
-        pendingCard.setBackground(Ui.box(this, Palette.mix(Ui.BACKGROUND, Ui.ACCENT, 0.14f),
-                Palette.mix(Ui.BACKGROUND, Ui.ACCENT, 0.6f)));
-        Ui.add(body, pendingCard, 12);
-        pendingTitle = Ui.title(this, "Restart required", 17);
-        pendingTitle.setTextColor(Ui.ACCENT);
-        pendingCard.addView(pendingTitle);
-        pendingText = Ui.label(this, PENDING_RESTART, 14, Ui.MUTED);
-        Ui.add(pendingCard, pendingText, 6);
-        rebootButton = Ui.button(this, "Restart device now", Ui.BUTTON_PRIMARY);
-        // The same card asks for the tweaks to be applied again when a restart cannot load them.
-        rebootButton.setOnClickListener(v -> perform(savedNotLoaded(status) ? "apply" : "reboot"));
-        Ui.add(pendingCard, rebootButton, 12);
-        Help.set(rebootButton, "Restart or apply again", "Restart device now restarts Android so the saved tweaks "
-                + "are loaded; close your game first, nothing is saved for you. When the card says the saved tweaks "
-                + "are not loaded, the button reads Apply selections instead: it writes the choices on the Tweaks "
-                + "page into the app's Magisk module again, and a restart then loads them.");
-        pendingCard.setVisibility(View.GONE);
 
         LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(-1, -2);
         captionParams.topMargin = dp(20);
@@ -1437,17 +1427,18 @@ public final class MainActivity extends Activity implements Help.Shower {
 
         LinearLayout share = Ui.card(this);
         Ui.add(body, share, 12);
-        share.addView(Ui.caption(this, "Share presets"));
-        Ui.add(share, Ui.label(this, "Your own EQ presets and volume curves as a small text file, to keep or to "
-                + "give to someone else. Export asks which ones. Importing adds to your lists and replaces nothing.",
+        share.addView(Ui.caption(this, "Share presets and settings"));
+        Ui.add(share, Ui.label(this, "Your own EQ presets, volume curves and the app's settings as a small text "
+                + "file, to keep or to give to someone else. Export asks which ones. Importing adds to your lists "
+                + "and replaces nothing; settings in a file are used only if you say so.",
                 13, Ui.MUTED), 6);
         LinearLayout shareButtons = Ui.row(this);
         Button exportPresets = Ui.button(this, "Export…", Ui.BUTTON_TONAL);
-        exportPresets.setContentDescription("Export presets and volume curves you choose");
+        exportPresets.setContentDescription("Export presets, volume curves and app settings you choose");
         exportPresets.setOnClickListener(v -> exportPresets());
         shareButtons.addView(exportPresets, new LinearLayout.LayoutParams(0, -2, 1));
         Button importPresets = Ui.button(this, "Import…", Ui.BUTTON_TONAL);
-        importPresets.setContentDescription("Import presets and volume curves from a file");
+        importPresets.setContentDescription("Import presets, volume curves and app settings from a file");
         importPresets.setOnClickListener(v -> importPresets());
         LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(0, -2, 1);
         importParams.setMarginStart(dp(8));
@@ -1455,7 +1446,10 @@ public final class MainActivity extends Activity implements Help.Shower {
         Ui.add(share, shareButtons, 12);
         Help.set(exportPresets, "Export presets", "Shows your named EQ presets and volume curves, lets you pick "
                 + "one or several, and writes those to a text file where you choose. The built-in presets are not "
-                + "included; every copy of the app has them.");
+                + "included; every copy of the app has them. \"App settings\" adds how the app looks and behaves: "
+                + "theme, text colour, the Settings page's switches, Delay EQ writes, the bars' level and "
+                + "Bars follow volume, and the update check. \"Tweaks choices\" adds what is set on the Tweaks page; "
+                + "that part loads only on the same device and firmware.");
         Help.set(importPresets, "Import presets", "Reads a file made with Export and adds its EQ presets and volume "
                 + "curves to yours. A setting you already have is skipped, and a name that is taken gets a number. "
                 + "Importing changes no sound: a preset only takes effect when you choose it.");
@@ -1487,7 +1481,8 @@ public final class MainActivity extends Activity implements Help.Shower {
     static final String EXACT_ULL_HELP = "Ultra-low-latency and MMAP output, used by apps that ask for the "
             + "fastest path such as GameNative, uses the same 16 DSP volume steps. On sends Android's exact volume "
             + "instead. Those games can then be quieter at low and middle volume steps; the top step stays the "
-            + "same. While it is on, a game coming back from the background can pop on the speakers. "
+            + "same. On the Pocket DMG, EVO, S mini and ACE it also loads a speaker calibration that keeps a "
+            + "game coming back from the background from popping. "
             + "Experimental. Needs Apply and a restart, also to switch it off again.";
 
     static final String GAME_PATH_HELP = "Games that ask for the fastest output, such as GameNative, use the "
@@ -2375,9 +2370,37 @@ public final class MainActivity extends Activity implements Help.Shower {
                 + "when a new release is out. Nothing is downloaded by itself.", 13, Ui.MUTED), 0);
         updateNotifySwitch.setChecked(UpdateClient.notifyEnabled(this));
         updateNotifySwitch.setOnCheckedChangeListener((button, checked) -> setUpdateNotify(checked));
-        Help.set(updateNotifySwitch, "Notify me about updates", "Off by default. On, Android runs a check about "
-                + "once a day when the device is online, and shows one notification for each new version. "
+        Help.set(updateNotifySwitch, "Notify me about updates", "Off by default. On, Android runs a check "
+                + "once a day at the hour chosen below, when the device is online, and shows one notification for each new version. "
                 + "Opening it brings you here. Nothing is downloaded or installed without you.");
+        LinearLayout hourRow = Ui.row(this);
+        hourRow.addView(Ui.label(this, "Daily check at", 13, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1));
+        final TextView hourValue = Ui.label(this, Updates.hourLabel(UpdateClient.checkHour(this)), 13, Ui.ACCENT);
+        hourRow.addView(hourValue, new LinearLayout.LayoutParams(-2, -2));
+        Ui.add(card, hourRow, 10);
+        final SeekBar hour = Ui.slider(this, 23, false);
+        hour.setProgress(UpdateClient.checkHour(this));
+        hour.setContentDescription("Daily update check at " + Updates.hourLabel(UpdateClient.checkHour(this)));
+        Ui.add(card, hour, 0);
+        hour.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                hourValue.setText(Updates.hourLabel(progress));
+                view.setContentDescription("Daily update check at " + Updates.hourLabel(progress));
+                if (!fromUser) return;
+                UpdateClient.prefs(MainActivity.this).edit().putInt(UpdateClient.CHECK_HOUR, progress).apply();
+                if (!UpdateClient.notifyEnabled(MainActivity.this)) return;
+                try {
+                    UpdateClient.schedule(MainActivity.this, true);
+                } catch (RuntimeException refused) {
+                    notice("Android refused the daily check.");
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar view) { }
+            @Override public void onStopTrackingTouch(SeekBar view) { }
+        });
+        Help.set(hour, "Daily check at", "The hour of the day, on this device's clock, at which the daily check "
+                + "runs while \"Notify me about updates\" is on. Android starts it once the device is awake and "
+                + "online after that hour. Gamepad: A picks the slider up, then left and right change it.");
         updateControlsEnabled();
     }
 
@@ -3012,12 +3035,13 @@ public final class MainActivity extends Activity implements Help.Shower {
         } else if (failed) {
             message = "The operation did not complete";
             detail = value("error", "Open Diagnostics for the details, then refresh the current state.");
+        } else if ("0".equals(status.get("module_current"))) {
+            // Before "not loaded": after an update that is the reason the files differ, not a lost module.
+            message = "The app was updated. Apply and restart.";
+            detail = updateReason(status);
         } else if (savedNotLoaded(status)) {
             message = "Saved tweaks are not loaded";
             detail = notLoadedReason(status);
-        } else if ("0".equals(status.get("module_current"))) {
-            message = "The app was updated. Apply and restart.";
-            detail = PENDING_UPDATE;
         } else if ("1".equals(status.get("reboot_required"))) {
             message = "Settings saved. Restart required.";
             detail = "The saved configuration will take effect after a restart.";
@@ -3247,19 +3271,42 @@ public final class MainActivity extends Activity implements Help.Shower {
                         + "is louder at the same volume step. Experimental. Needs Apply and a restart.";
     }
 
-    private static final String PENDING_RESTART =
-            "Your settings are saved. Restart when you are ready to use the new configuration.";
-    // The reason is in the card above; this one only says what the button does.
-    private static final String PENDING_UPDATE = "Your tweaks still run with the previous version. Apply and "
-            + "restart writes your saved choices again with this version, then offers to restart.";
+    /**
+     * What the one button of the Overview box does: "apply_restart" after an app update, "apply"
+     * when the module no longer holds the saved tweaks, "reboot" when a restart loads them, and
+     * "inspect" (Refresh) when nothing is owed or the device cannot take the step.
+     */
+    static String overviewAction(Map<String, String> values) {
+        boolean root = "1".equals(values.get("root"));
+        boolean eligible = root && "1".equals(values.get("supported")) && "1".equals(values.get("magisk"));
+        if (eligible && "0".equals(values.get("module_current"))) return "apply_restart";
+        if (eligible && savedNotLoaded(values)) return "apply";
+        if (root && "1".equals(values.get("reboot_required")) && !savedNotLoaded(values)
+                && !"0".equals(values.get("module_current"))) return "reboot";
+        return "inspect";
+    }
+
+    /** Why Apply and restart is needed after an update, with the 0.8.1 calibration change named when it is the cause. */
+    static String updateReason(Map<String, String> values) {
+        String reason = "Your tweaks still run with the files of the previous version. This version writes them "
+                + "differently, so a restart alone does not load them.";
+        try {
+            int mounted = Integer.parseInt(String.valueOf(values.get("expander_mounted_mask")));
+            int desired = Integer.parseInt(String.valueOf(values.get("expander_desired_mask")));
+            if ((mounted & 32) == 0 && (desired & 32) != 0) {
+                reason += " Exact volume for low latency games now also loads a speaker calibration that stops the "
+                        + "pop when a game comes back from the background.";
+            }
+        } catch (NumberFormatException unknown) {
+            // No masks in the status: the general reason stands.
+        }
+        return reason + " Apply and restart writes your saved choices again, then this box offers the restart.";
+    }
 
     /** The applied module still carries the backend or start-up scripts of an older build. */
     private static boolean moduleOutdated(Map<String, String> status) {
         return "0".equals(status.get("module_current"));
     }
-
-    private static final String PENDING_APPLY =
-            "Apply selections writes the saved tweaks into the app's Magisk module again. A restart then loads them.";
 
     /**
      * True when the loaded audio files differ from the saved choices although nothing was applied
@@ -3276,8 +3323,8 @@ public final class MainActivity extends Activity implements Help.Shower {
         String cause = "absent".equals(module) ? "The app's Magisk module is missing"
                 : "disabled".equals(module) ? "The app's Magisk module is switched off or marked for removal in Magisk"
                 : "conflict".equals(module) ? "Another module uses this app's module name"
-                : "The app's Magisk module does not hold your saved tweaks; it was replaced, for example by the "
-                + "stock starter module";
+                : "The app's Magisk module does not hold your saved tweaks; it was changed or replaced, for "
+                + "example by the stock starter module";
         return cause + ", so a restart cannot load them. Press Apply selections to write them again, then restart.";
     }
 
@@ -3435,19 +3482,16 @@ public final class MainActivity extends Activity implements Help.Shower {
         exportButton.setEnabled(!busy && !report.isEmpty());
         copyButton.setEnabled(!report.isEmpty());
         compatibilityButton.setEnabled(!busy);
-        boolean notLoaded = savedNotLoaded(status);
-        // After an app update: Apply first, which then offers the restart, so one press starts both.
-        boolean outdated = !notLoaded && moduleOutdated(status);
-        // The owner asked for it in the status block itself, in place of Refresh, not in a card of its own.
-        inspectButton.setText(outdated ? "Apply and restart" : "Refresh");
-        if (outdated) inspectButton.setEnabled(!busy && eligible);
-        Help.set(inspectButton, outdated ? "Apply and restart" : "Refresh", outdated ? HELP_APPLY_RESTART : HELP_REFRESH);
-        pendingTitle.setText(notLoaded ? "Saved tweaks are not loaded" : "Restart required");
-        pendingText.setText(notLoaded ? PENDING_APPLY : PENDING_RESTART);
-        rebootButton.setText(notLoaded ? "Apply selections" : "Restart device now");
-        rebootButton.setEnabled(!busy && (notLoaded ? eligible : "1".equals(status.get("root"))));
-        // After an update a restart alone would load the previous version: only Apply and restart is offered then.
-        pendingCard.setVisibility("1".equals(status.get("reboot_required")) && !outdated ? View.VISIBLE : View.GONE);
+        // One box: the status block's button is the next step, in place of Refresh.
+        String next = overviewAction(status);
+        boolean act = !"inspect".equals(next);
+        inspectButton.setText("apply_restart".equals(next) ? "Apply and restart" : "apply".equals(next) ? "Apply selections"
+                : "reboot".equals(next) ? "Restart device now" : "Refresh");
+        // A step that is owed shows in the accent colour (the button's chosen look); Refresh stays plain.
+        inspectButton.setSelected(act);
+        inspectButton.setEnabled(!busy);
+        Help.set(inspectButton, String.valueOf(inspectButton.getText()), "apply_restart".equals(next) ? HELP_APPLY_RESTART
+                : "apply".equals(next) ? HELP_APPLY_AGAIN : "reboot".equals(next) ? HELP_RESTART : HELP_REFRESH);
     }
 
     private void appendReport(String action, RootClient.Result result) {
@@ -3583,10 +3627,6 @@ public final class MainActivity extends Activity implements Help.Shower {
     private void exportPresets() {
         final Library eq = systemEqPanel.presetLibrary();
         final Library curves = volumeCurves();
-        if (eq.size() == 0 && curves.size() == 0) {
-            notice("Nothing to export yet. Save an EQ preset or a volume curve first.");
-            return;
-        }
         LinearLayout body = dialogBody("Export", "Choose what goes into the file.");
         ScrollView scroll = new ScrollView(this);
         scroll.setFocusable(false);
@@ -3603,13 +3643,23 @@ public final class MainActivity extends Activity implements Help.Shower {
         final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
         cancel.setOnClickListener(v -> dialog.dismiss());
         final Button[][] chips = {new Button[eq.size()], new Button[curves.size()]};
+        final Button appSettings = Ui.chip(this, "App settings");
+        final Button tweakChoices = Ui.chip(this, "Tweaks choices");
+        // The page's choices are real only once the device has been checked and is a supported one.
+        // A custom volume mode without a finished curve cannot be passed on.
+        final boolean tweaksKnown = configurationLoaded && "1".equals(status.get("supported")) && !busy
+                && (!"custom".equals(volumeMode) || canonicalCurve(customVolumeCurve) != null);
         final Runnable count = () -> {
             int presets = 0, levels = 0;
             for (Button chip : chips[0]) if (chip.isSelected()) presets++;
             for (Button chip : chips[1]) if (chip.isSelected()) levels++;
-            chosenLine.setText(presets + levels == 0 ? "Nothing chosen yet."
-                    : count(presets, "EQ preset", "EQ presets") + " and " + count(levels, "volume curve", "volume curves")
-                    + " chosen.");
+            String lists = count(presets, "EQ preset", "EQ presets") + " and " + count(levels, "volume curve", "volume curves");
+            chosenLine.setText(presets + levels == 0
+                    ? appSettings.isSelected() && tweakChoices.isSelected() ? "The app settings and the Tweaks choices chosen."
+                    : appSettings.isSelected() ? "The app settings chosen."
+                    : tweakChoices.isSelected() ? "The Tweaks choices chosen." : "Nothing chosen yet."
+                    : lists + (appSettings.isSelected() ? ", the app settings" : "")
+                    + (tweakChoices.isSelected() ? ", the Tweaks choices" : "") + " chosen.");
             chosenLine.setTextColor(Ui.MUTED);
         };
         final int perRow = 2;
@@ -3650,6 +3700,37 @@ public final class MainActivity extends Activity implements Help.Shower {
                 line.addView(new View(this), gap);
             }
         }
+        Ui.add(grid, Ui.caption(this, "This app"), 12);
+        LinearLayout settingsLine = Ui.row(this);
+        Ui.add(grid, settingsLine, 8);
+        appSettings.setContentDescription("App settings, not chosen");
+        appSettings.setOnClickListener(v -> {
+            appSettings.setSelected(!appSettings.isSelected());
+            appSettings.setContentDescription("App settings" + (appSettings.isSelected() ? ", chosen" : ", not chosen"));
+            count.run();
+        });
+        Help.set(appSettings, "App settings", "How the app looks and behaves: theme, text colour, Navigation sounds, "
+                + "Explain with Y, Free navigation, Delay EQ writes, switching the EQ back on after a restart, "
+                + "Controller in the EQ panel, the bars' level and Bars follow volume, and the update check with its "
+                + "hour. Not part of it: the Tweaks page's choices, which have their own entry beside this one, "
+                + "whether the Speaker EQ and the bars are on, and anything about you or the device. Press A to put it in the file or take it out again.");
+        settingsLine.addView(appSettings, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams settingsGap = new LinearLayout.LayoutParams(0, -2, 1);
+        settingsGap.setMarginStart(dp(8));
+        tweakChoices.setEnabled(tweaksKnown);
+        tweakChoices.setContentDescription("Tweaks choices, not chosen");
+        tweakChoices.setOnClickListener(v -> {
+            tweakChoices.setSelected(!tweakChoices.isSelected());
+            tweakChoices.setContentDescription("Tweaks choices" + (tweakChoices.isSelected() ? ", chosen" : ", not chosen"));
+            count.run();
+        });
+        Help.set(tweakChoices, "Tweaks choices", "What is set on the Tweaks page right now, for this device and "
+                + "firmware only: the file names both, and the app loads these choices only where both are the same. "
+                + "On any other device or firmware they are refused. Loading them only sets the page's controls; "
+                + "nothing changes until Apply selections and a restart. Not available until the device has been "
+                + "checked, or on a device the app does not support.");
+        settingsLine.addView(tweakChoices, settingsGap);
+        if (first == null) first = appSettings;
         export.setOnClickListener(v -> {
             Library chosenEq = SystemEqPanel.parsePresets("");
             Library chosenCurves = Library.parse("", MainActivity::canonicalCurve);
@@ -3659,16 +3740,20 @@ public final class MainActivity extends Activity implements Help.Shower {
             for (int index = 0; index < chips[1].length; index++) {
                 if (chips[1][index].isSelected()) chosenCurves.put(curves.name(index), curves.value(index));
             }
-            if (chosenEq.size() + chosenCurves.size() == 0) {
-                chosenLine.setText("Choose at least one preset or curve first.");
+            if (chosenEq.size() + chosenCurves.size() == 0 && !appSettings.isSelected() && !tweakChoices.isSelected()) {
+                chosenLine.setText("Choose at least one preset or curve, or settings, first.");
                 chosenLine.setTextColor(Ui.ACCENT);
                 return;
             }
             dialog.dismiss();
             // One chosen entry gives the file its name.
-            String only = chosenEq.size() + chosenCurves.size() != 1 ? ""
+            String only = chosenEq.size() + chosenCurves.size() == 0 ? "settings"
+                    : chosenEq.size() + chosenCurves.size() != 1 ? ""
                     : chosenEq.size() == 1 ? chosenEq.name(0) : chosenCurves.name(0);
-            savePresetFile(PresetFile.write(chosenEq, chosenCurves, Build.MODEL, Build.DISPLAY), only);
+            savePresetFile(PresetFile.write(chosenEq, chosenCurves, Build.MODEL, Build.DISPLAY,
+                    appSettings.isSelected() ? AppSettings.encode(currentSettings()) : "",
+                    tweakChoices.isSelected() ? AppSettings.encodeTweaks(currentTweaks(), MainActivity::canonicalCurve) : ""),
+                    only);
         });
         present(dialog, 460);
         final View start = first;
@@ -3710,7 +3795,7 @@ public final class MainActivity extends Activity implements Help.Shower {
             try (OutputStream output = getContentResolver().openOutputStream(destination, "wt")) {
                 if (output == null) throw new java.io.IOException("No output stream");
                 output.write(contents.getBytes(StandardCharsets.UTF_8));
-                message = "Presets saved. Share the file with anyone who uses this app.";
+                message = "File saved. Share it with anyone who uses this app.";
             } catch (Exception error) {
                 message = "Could not save the presets: " + error.getMessage();
             }
@@ -3750,17 +3835,187 @@ public final class MainActivity extends Activity implements Help.Shower {
                     getSharedPreferences("volume_curves", MODE_PRIVATE).edit().putString("curves", curves.encode()).apply();
                 }
                 int added = eq[0] + volume[0], present = eq[1] + volume[1], refused = eq[2] + volume[2];
-                if (added + present + refused == 0) {
-                    showResult("Import presets", "The file holds no presets this app can use.");
+                final Map<String, String> settings = AppSettings.parse(sections[2]);
+                Map<String, String> fileTweaks = AppSettings.parseTweaks(sections[3], MainActivity::canonicalCurve);
+                String tweakNote = "";
+                if (!sections[3].isEmpty() && fileTweaks.isEmpty()) {
+                    tweakNote = " The file's Tweaks choices were left out: that part is damaged.";
+                } else if (!fileTweaks.isEmpty() && !AppSettings.sameDevice(origin, Build.MODEL, Build.DISPLAY)) {
+                    tweakNote = " The file's Tweaks choices were left out: they load only on the device and firmware "
+                            + "they were made on" + (origin == null ? "." : " (" + origin[0] + ", firmware " + origin[1] + ").");
+                    fileTweaks = new LinkedHashMap<>();
+                } else if (!fileTweaks.isEmpty() && (busy || !configurationLoaded || !"1".equals(status.get("supported")))) {
+                    tweakNote = " The file's Tweaks choices were left out: the device has not been checked yet. "
+                            + "Press Refresh on Overview, then import the file again.";
+                    fileTweaks = new LinkedHashMap<>();
+                }
+                final Map<String, String> tweaks = fileTweaks;
+                if (added + present + refused == 0 && settings.isEmpty() && tweaks.isEmpty() && tweakNote.isEmpty()) {
+                    showResult("Import presets", "The file holds no presets or settings this app can use.");
                     return;
                 }
-                showResult("Presets imported", "Imported " + count(eq[0], "EQ preset", "EQ presets") + " and "
+                String lists = added + present + refused == 0 ? "The file holds no presets."
+                        : "Imported " + count(eq[0], "EQ preset", "EQ presets") + " and "
                         + count(volume[0], "volume curve", "volume curves")
                         + PresetFile.importSource(origin, Build.MODEL, Build.DISPLAY)
                         + (present > 0 ? " " + present + " already there." : "")
-                        + (refused > 0 ? " " + refused + " left out: the list is full (24)." : ""));
+                        + (refused > 0 ? " " + refused + " left out: the list is full (24)." : "");
+                lists += tweakNote;
+                if (settings.isEmpty() && tweaks.isEmpty()) showResult("Presets imported", lists);
+                else askImportedSettings(lists, settings, tweaks);
             });
         });
+    }
+
+    /** The app's own settings as a preset file carries them. */
+    private Map<String, String> currentSettings() {
+        Map<String, String> settings = new java.util.LinkedHashMap<>();
+        SharedPreferences eq = getSharedPreferences(EqPrefs.FILE, MODE_PRIVATE);
+        settings.put(AppSettings.THEME, Ui.palette().id);
+        settings.put(AppSettings.TEXT, Ui.textMode());
+        settings.put(AppSettings.SOUNDS, Options.sounds ? "1" : "0");
+        settings.put(AppSettings.HINTS, Options.hints ? "1" : "0");
+        settings.put(AppSettings.FREE_NAVIGATION, Options.freeNavigation ? "1" : "0");
+        settings.put(AppSettings.WRITE_DELAY, String.valueOf(EqPrefs.writeDelaySeconds(eq)));
+        settings.put(AppSettings.RESTORE_ON_BOOT, eq.getBoolean(EqPrefs.RESTORE_ON_BOOT, true) ? "1" : "0");
+        settings.put(AppSettings.OVERLAY_CONTROLLER, eq.getBoolean(EqPrefs.OVERLAY_CONTROLLER, false) ? "1" : "0");
+        settings.put(AppSettings.BARS_LEVEL, String.valueOf(Spectrum.trim(this)));
+        settings.put(AppSettings.BARS_FOLLOW, Spectrum.followsVolume(this) ? "1" : "0");
+        settings.put(AppSettings.UPDATE_NOTIFY, UpdateClient.notifyEnabled(this) ? "1" : "0");
+        settings.put(AppSettings.UPDATE_HOUR, String.valueOf(UpdateClient.checkHour(this)));
+        return settings;
+    }
+
+    /**
+     * Settings in an imported file replace the present ones, so they are used only on a yes.
+     * The presets of the same file are in by now either way.
+     */
+    private void askImportedSettings(String lists, final Map<String, String> settings, final Map<String, String> tweaks) {
+        LinearLayout body = dialogBody("Use the file's settings?", lists);
+        if (!settings.isEmpty()) {
+            Ui.add(body, Ui.label(this, "The file also holds " + count(settings.size(), "app setting", "app settings")
+                    + ": how the app looks and behaves. Using them replaces yours."
+                    + (tweaks.isEmpty() ? " The Tweaks page and the sound stay as they are." : ""), 13, Ui.ACCENT), 8);
+        }
+        if (!tweaks.isEmpty()) {
+            Ui.add(body, Ui.label(this, "It holds the Tweaks choices of this device and firmware. Using them sets the "
+                    + "controls on the Tweaks page and nothing else: the sound changes only after you press Apply "
+                    + "selections there and restart.", 13, Ui.ACCENT), 8);
+        }
+        Button use = Ui.button(this, "Use settings", Ui.BUTTON_PRIMARY);
+        Button keep = Ui.cancel(this, "Keep mine");
+        Ui.add(body, dialogActions(use, keep), 16);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        keep.setOnClickListener(v -> dialog.dismiss());
+        use.setOnClickListener(v -> {
+            if (busy || routeChecking) {
+                // The rebuilt screen would lose the running step's result.
+                notice("Wait for the running step to finish, then import again.");
+                return;
+            }
+            dialog.dismiss();
+            if (!tweaks.isEmpty()) showTweaks(tweaks);
+            if (!settings.isEmpty()) applySettings(settings);
+            else notice("Tweaks choices set. Press Apply selections on the Tweaks page.");
+        });
+        present(dialog, 460);
+    }
+
+    /** What is set on the Tweaks page, as a preset file carries it. */
+    private Map<String, String> currentTweaks() {
+        Map<String, String> tweaks = new LinkedHashMap<>();
+        tweaks.put(AppSettings.VOLUME, volumeSwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.VOLUME_MODE, volumeMode);
+        if (canonicalCurve(customVolumeCurve) != null) tweaks.put(AppSettings.VOLUME_CURVE, canonicalCurve(customVolumeCurve));
+        tweaks.put(AppSettings.GATE, gateSwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.PRECISION, precisionSwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.AYA_EQ, eqModeControl.getSelectedItemPosition() == 0 ? "off" : "aya");
+        tweaks.put(AppSettings.EQ_PERIODIC, eqPeriodicSwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.EXPANDER_LL, expanderLlSwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.EXPANDER_ULL, expanderUllSwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.EXPANDER_MEDIA, expanderMediaSwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.ULL_BASS, ullBassBypassSwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.MEDIA_GAIN, mediaGainUnitySwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.EXACT_MUSIC, exactMusicSwitch.isChecked() ? "1" : "0");
+        tweaks.put(AppSettings.EXACT_ULL, exactUllSwitch.isChecked() ? "1" : "0");
+        if (gamePathFactory(status) != null) tweaks.put(AppSettings.GAME_PATH, selectedGamePath());
+        return tweaks;
+    }
+
+    /**
+     * Puts checked Tweaks choices ({@link AppSettings#parseTweaks}, same device and firmware) on
+     * the Tweaks page's controls. It writes nothing to the device and asks root for nothing:
+     * Apply selections does that, with its own checks, when the person presses it.
+     */
+    private void showTweaks(Map<String, String> tweaks) {
+        for (Map.Entry<String, String> entry : tweaks.entrySet()) {
+            String value = entry.getValue();
+            boolean on = "1".equals(value);
+            switch (entry.getKey()) {
+                case AppSettings.VOLUME: volumeSwitch.setChecked(on); break;
+                case AppSettings.VOLUME_CURVE: customVolumeCurve = value; break;
+                case AppSettings.VOLUME_MODE:
+                    volumeMode = value;
+                    volumeModeControl.setSelection("custom".equals(value) ? 1 : 0);
+                    break;
+                case AppSettings.GATE: gateSwitch.setChecked(on); break;
+                case AppSettings.PRECISION: precisionSwitch.setChecked(on); break;
+                case AppSettings.AYA_EQ: eqModeControl.setSelection("off".equals(value) ? 0 : 1); break;
+                case AppSettings.EQ_PERIODIC: eqPeriodicSwitch.setChecked(on); break;
+                case AppSettings.EXPANDER_LL: expanderLlSwitch.setChecked(on); break;
+                case AppSettings.EXPANDER_ULL: expanderUllSwitch.setChecked(on); break;
+                case AppSettings.EXPANDER_MEDIA: expanderMediaSwitch.setChecked(on); break;
+                case AppSettings.ULL_BASS: ullBassBypassSwitch.setChecked(on); break;
+                case AppSettings.MEDIA_GAIN: mediaGainUnitySwitch.setChecked(on); break;
+                case AppSettings.EXACT_MUSIC: exactMusicSwitch.setChecked(on); break;
+                case AppSettings.EXACT_ULL: exactUllSwitch.setChecked(on); break;
+                case AppSettings.GAME_PATH:
+                    if (gamePathFactory(status) != null) gamePathControl.setSelection("primary".equals(value) ? 1 : 0);
+                    break;
+                default: break;
+            }
+        }
+    }
+
+    /** Stores checked settings ({@link AppSettings#parse}) and rebuilds the screen with them. */
+    private void applySettings(Map<String, String> settings) {
+        if (settings.isEmpty()) return;
+        SharedPreferences.Editor eq = getSharedPreferences(EqPrefs.FILE, MODE_PRIVATE).edit();
+        for (Map.Entry<String, String> entry : settings.entrySet()) {
+            String value = entry.getValue();
+            boolean on = "1".equals(value);
+            switch (entry.getKey()) {
+                case AppSettings.THEME: Ui.saveTheme(this, Palette.byId(value)); break;
+                case AppSettings.TEXT: Ui.saveTextMode(this, value); break;
+                case AppSettings.SOUNDS: Options.sounds = on; break;
+                case AppSettings.HINTS: Options.hints = on; break;
+                case AppSettings.FREE_NAVIGATION: Options.freeNavigation = on; break;
+                case AppSettings.WRITE_DELAY: eq.putInt(EqPrefs.WRITE_DELAY, Integer.parseInt(value)); break;
+                case AppSettings.RESTORE_ON_BOOT: eq.putBoolean(EqPrefs.RESTORE_ON_BOOT, on); break;
+                case AppSettings.OVERLAY_CONTROLLER: eq.putBoolean(EqPrefs.OVERLAY_CONTROLLER, on); break;
+                case AppSettings.BARS_LEVEL: eq.putInt(Spectrum.TRIM_PREFERENCE, Integer.parseInt(value)); break;
+                case AppSettings.BARS_FOLLOW: eq.putBoolean(Spectrum.FOLLOW_PREFERENCE, on); break;
+                case AppSettings.UPDATE_HOUR:
+                    UpdateClient.prefs(this).edit().putInt(UpdateClient.CHECK_HOUR, Integer.parseInt(value)).apply();
+                    break;
+                default: break; // update_notify follows, once the hour is stored.
+            }
+        }
+        eq.apply();
+        Options.save(this);
+        if (Options.sounds) Sfx.start(this); else Sfx.stop();
+        String notify = settings.get(AppSettings.UPDATE_NOTIFY);
+        // Asks Android for the notification permission when it switches the check on, and plans it at the hour.
+        if (notify != null) setUpdateNotify("1".equals(notify));
+        else if (UpdateClient.notifyEnabled(this) && settings.containsKey(AppSettings.UPDATE_HOUR)) {
+            try {
+                UpdateClient.schedule(this, true);
+            } catch (RuntimeException refused) {
+                notice("Android refused the daily check.");
+            }
+        }
+        keepStatus = true;
+        recreate(); // Every view is rebuilt with the new look and choices.
     }
 
     // ---------------------------------------------------- sample music

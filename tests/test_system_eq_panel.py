@@ -59,7 +59,7 @@ STUBS = {
  public Resources getResources(){return new Resources();} }
 """,
 'android/widget/LinearLayout.java': r"""package android.widget; import android.view.*; import android.app.*; public class LinearLayout extends View {
- public static final int VERTICAL=1,HORIZONTAL=0; public LinearLayout(Activity a){} public void setOrientation(int x){} public void setGravity(int x){} public final java.util.List<View> children=new java.util.ArrayList<>(); public void addView(View v){children.add(v);} public void addView(View v,LayoutParams p){children.add(v);} public void removeAllViews(){children.clear();} public void removeView(View v){children.remove(v);}
+ public static final int VERTICAL=1,HORIZONTAL=0; public LinearLayout(Activity a){} public void setOrientation(int x){} public void setGravity(int x){} public final java.util.List<View> children=new java.util.ArrayList<>(); public void addView(View v){children.add(v);} public void addView(View v,LayoutParams p){children.add(v);} public void removeAllViews(){children.clear();} public void removeView(View v){children.remove(v);} public int indexOfChild(View v){return children.indexOf(v);} public void addView(View v,int at,LayoutParams p){children.add(at,v);}
  public static class LayoutParams { public int topMargin; public LayoutParams(int a,int b){} public LayoutParams(int a,int b,float c){} public void setMarginStart(int x){} }}
 """,
 'android/widget/TextView.java': r"""package android.widget; import android.app.*; import android.view.*; public class TextView extends View {
@@ -145,15 +145,127 @@ public class PanelHarness {
   return new RootClient.Result(0,"eq_supported=1\neq_layout=ten_paths\neq_enabled="+enabled+"\neq_headroom_mode=auto\neq_preamp_half_db=0\neq_gains="+csv(p)+"\n"+specs+"eq_restore_required=0\neq_restore_waiting=0\neq_restore_pending_count=0\neq_modified_count="+enabled+"\neq_status=checked\neq_paths=ull1\nsuccess=1\nerror=none\n",false);
  }
  static RootClient.Result operationBusy(){return new RootClient.Result(1,"operation_busy=1\nsuccess=0\nerror=operation_busy\nerror=A later wrapper error\n",false);}
+ // The fixtures stand for an install that has its preamp choice looked at and Delay EQ writes at Off,
+ // as every install had up to 0.8.0; a fresh one (fresh=true) is checked in freshInstallDefaults.
+ static boolean fresh;
+ static Activity prepared(Activity a){
+  if(!fresh)a.getSharedPreferences(EqPrefs.FILE,0).edit().putBoolean(SystemEqPanel.PEAK_DEFAULT_DONE,true).putInt(EqPrefs.WRITE_DELAY,0).apply();
+  return a;
+ }
  static class Fixture implements AutoCloseable {
-  Activity a=new Activity();RootClient r=new RootClient();SystemEqPanel p=new SystemEqPanel(a,r,(x,y)->{});Handler h;SeekBar[] s;
+  Activity a=prepared(new Activity());RootClient r=new RootClient();SystemEqPanel p=new SystemEqPanel(a,r,(x,y)->{});Handler h;SeekBar[] s;
   Fixture()throws Exception{h=field(p,"handler");s=field(p,"sliders");}
   void initial(String layout,String mode,int preamp,int[] gains)throws Exception{r.replies.add(result(layout,1,mode,preamp,gains,0,0,false));p.refresh();settle();}
   void calls(int n)throws Exception{long end=System.nanoTime()+2_000_000_000L;while(r.calls.size()<n&&System.nanoTime()<end){a.flush();Thread.sleep(1);}check(r.calls.size()==n,"call count "+n+" actual "+r.calls.size());}
   void settle()throws Exception{long end=System.nanoTime()+2_000_000_000L;while((Boolean)field(p,"busy")&&System.nanoTime()<end){a.flush();Thread.sleep(1);}a.flush();check(!(Boolean)field(p,"busy"),"still busy");}
   public void close(){p.dispose();}
  }
+ static void freshInstallDefaults()throws Exception{
+  fresh=true;
+  try{freshInstall();}finally{fresh=false;}
+ }
+ static void freshInstall()throws Exception{
+  int[] flat=new int[10];
+  // Delay EQ writes starts at 2 seconds; the slider's Off is still the short delay.
+  try(Fixture f=new Fixture()){
+   check(text(f.p,"writeDelayValue").equals("2 s"),"delay shows 2 s");
+   check(!f.a.getSharedPreferences(EqPrefs.FILE,0).contains(EqPrefs.WRITE_DELAY),"nothing stored for a default");
+   f.initial("ten","auto",0,flat);f.s[0].user(14);check(f.h.lastDelay==2000,"fader waits 2 s "+f.h.lastDelay);
+   ((SeekBar)field(f.p,"writeDelay")).user(0);f.s[0].user(15);check(f.h.lastDelay==350,"Off is the short delay");
+   // Nothing is left waiting when the page closes: the other checks count writes.
+   f.h.fire();f.calls(2);f.r.replies.add(result("ten",1,"auto",0,flat,0,0,false));f.settle();
+  }
+  // Never set: EQ off, flat, the backend's Auto. The page shows Curve peak, once.
+  try(Fixture f=new Fixture()){
+   f.r.replies.add(result("ten",0,"auto",0,flat,0,0,false));f.p.refresh();f.settle();
+   check(((RadioButton)field(f.p,"peakHeadroom")).isChecked(),"a never-set EQ starts on Curve peak");
+   check(f.a.getSharedPreferences(EqPrefs.FILE,0).getBoolean(SystemEqPanel.PEAK_DEFAULT_DONE,false),"looked at once");
+   check(f.r.calls.size()==1,"the default writes nothing");
+  }
+  // An EQ somebody set keeps its Auto: switched on, or a curve, or a manual level.
+  int[] bass={2,2,0,0,0,0,0,0,0,0};
+  for(int kind=0;kind<3;kind++)try(Fixture f=new Fixture()){
+   f.r.replies.add(kind==0?result("ten",1,"auto",0,flat,0,0,false):kind==1?result("ten",0,"auto",0,bass,0,0,false):result("ten",0,"manual",-4,flat,0,0,false));
+   f.p.refresh();f.settle();
+   check(!((RadioButton)field(f.p,"peakHeadroom")).isChecked(),"a set EQ keeps its preamp choice "+kind);
+  }
+  // Auto chosen later on a flat curve stays: the look happens once.
+  try(Fixture f=new Fixture()){
+   f.a.getSharedPreferences(EqPrefs.FILE,0).edit().putBoolean(SystemEqPanel.PEAK_DEFAULT_DONE,true).apply();
+   f.r.replies.add(result("ten",0,"auto",0,flat,0,0,false));f.p.refresh();f.settle();
+   check(!((RadioButton)field(f.p,"peakHeadroom")).isChecked(),"a later Auto stays");
+  }
+ }
+ // Seen on a Pocket DMG (2026-12-14): the app was opened seven seconds before Android reported the end
+ // of start-up. The page read the EQ as off, said "Off · No app EQ requested" and never read again,
+ // although the EQ came back on a moment later.
+ static void openedBeforeTheSwitchBackAfterRestart()throws Exception{
+  int[] bass={2,2,0,0,0,0,0,0,0,0};
+  long clock=android.os.SystemClock.now;
+  try{
+   android.os.SystemClock.now=-590_000; // ten seconds after the start
+   try(Fixture f=new Fixture()){
+    android.content.SharedPreferences prefs=f.a.getSharedPreferences(EqPrefs.FILE,0);
+    prefs.edit().putBoolean(EqPrefs.ON_INTENT,true).apply();
+    f.r.replies.add(result("ten",0,"auto",0,bass,0,0,false));f.p.refresh();f.settle();
+    check(text(f.p,"state").equals(SystemEqPanel.COMING_BACK),"says it is coming back: "+text(f.p,"state"));
+    check(!((Switch)field(f.p,"enabled")).isChecked(),"still off");
+    // The switch-back ends: the open page reads again by itself and shows the EQ on.
+    prefs.edit().putString(EqPrefs.LAST_BOOT,EqPrefs.bootId()).putString(EqPrefs.LAST_OUTCOME,"applied").putLong(EqPrefs.LAST_TIME,System.currentTimeMillis()).apply();
+    f.r.replies.add(result("ten",1,"auto",0,bass,0,0,false));
+    SystemEqPanel.bootRestoreEnded();f.settle();
+    check(f.r.calls.size()==2&&f.r.calls.get(1).inspect,"one more read, no write");
+    check(((Switch)field(f.p,"enabled")).isChecked(),"switch shows on");
+    check(text(f.p,"state").startsWith("On"),"state shows on: "+text(f.p,"state"));
+    // A page built afterwards (leaving and re-entering the app) does not show the kept "off" answer.
+    check(!f.p.restoreLast()||text(f.p,"state").startsWith("On"),"no stale answer");
+   }
+   // A read of the page's own that is still running is waited out, then the page reads again.
+   try(Fixture f=new Fixture()){
+    android.content.SharedPreferences prefs=f.a.getSharedPreferences(EqPrefs.FILE,0);
+    prefs.edit().putBoolean(EqPrefs.ON_INTENT,true).apply();
+    f.p.refresh();f.calls(1);
+    SystemEqPanel.bootRestoreEnded();
+    check(f.h.lastDelay==1000,"waits for the running read");
+    f.r.replies.add(result("ten",0,"auto",0,bass,0,0,false));f.settle();
+    prefs.edit().putString(EqPrefs.LAST_BOOT,EqPrefs.bootId()).putString(EqPrefs.LAST_OUTCOME,"applied").apply();
+    f.r.replies.add(result("ten",1,"auto",0,bass,0,0,false));
+    f.h.fire();f.calls(2);f.settle();
+    check(((Switch)field(f.p,"enabled")).isChecked(),"shows on after the wait");
+   }
+   // Not left on, or its restore switched off: plain off, as before.
+   for(int kind=0;kind<2;kind++)try(Fixture f=new Fixture()){
+    android.content.SharedPreferences.Editor e=f.a.getSharedPreferences(EqPrefs.FILE,0).edit();
+    if(kind==0)e.putBoolean(EqPrefs.ON_INTENT,false);else e.putBoolean(EqPrefs.ON_INTENT,true).putBoolean(EqPrefs.RESTORE_ON_BOOT,false);
+    e.apply();
+    f.r.replies.add(result("ten",0,"auto",0,bass,0,0,false));f.p.refresh();f.settle();
+    check(text(f.p,"state").equals("Off · No app EQ requested"),"plain off "+kind+": "+text(f.p,"state"));
+   }
+   // Long after the start with no switch-back: never "coming back".
+   android.os.SystemClock.now=0;
+   try(Fixture f=new Fixture()){
+    f.a.getSharedPreferences(EqPrefs.FILE,0).edit().putBoolean(EqPrefs.ON_INTENT,true).apply();
+    f.r.replies.add(result("ten",0,"auto",0,bass,0,0,false));f.p.refresh();f.settle();
+    check(!text(f.p,"state").equals(SystemEqPanel.COMING_BACK),"not coming back after two minutes");
+   }
+   check(EqPrefs.comingBack(true,true,false,119_999)&&!EqPrefs.comingBack(true,true,false,120_000)&&!EqPrefs.comingBack(true,true,true,5_000)
+     &&!EqPrefs.comingBack(false,true,false,5_000)&&!EqPrefs.comingBack(true,false,false,5_000),"coming back only while it can still come");
+  }finally{android.os.SystemClock.now=clock;}
+ }
+ static void ownPresetsComeFirst()throws Exception{
+  try(Fixture f=new Fixture()){
+   LinearLayout parent=field(f.p,"presetParent"),own=field(f.p,"customRow"),builtIn=field(f.p,"builtInRow");
+   check(parent.indexOfChild(builtIn)>=0&&parent.indexOfChild(builtIn)<parent.indexOfChild(own),"no own preset: built-in row first");
+   int before=parent.children.size();
+   check(f.p.saveCustom("Mine"),"saved");
+   check(parent.indexOfChild(own)<parent.indexOfChild(builtIn)&&parent.indexOfChild(builtIn)==parent.indexOfChild(own)+1,"own presets first once there is one");
+   check(parent.children.size()==before,"nothing added or lost");
+   f.p.deleteCustom(0);
+   check(parent.indexOfChild(builtIn)<parent.indexOfChild(own),"back when the last one is deleted");
+  }
+ }
  public static void main(String[] args)throws Exception{
+  freshInstallDefaults();ownPresetsComeFirst();openedBeforeTheSwitchBackAfterRestart();
   try(Fixture f=new Fixture()){
    check(f.r.calls.isEmpty(),"constructor must not call root");f.initial("legacy5","auto",0,new int[]{4,4,-2,-2,-2});
    check(f.r.calls.get(0).inspect,"opening only inspect");check(((Switch)field(f.p,"enabled")).isChecked(),"legacy stays enabled");

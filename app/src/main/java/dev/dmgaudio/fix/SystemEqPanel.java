@@ -47,6 +47,8 @@ final class SystemEqPanel extends LinearLayout {
     private long seenWrites = WRITES.get();
     private static final String[] SCOPE_NAMES = {"All paths", "Primary", "ULL", "Media"};
     static final String CUSTOM_PRESETS = "custom_presets";
+    /** Set once the stored settings were looked at for the Curve peak default of an EQ never set. */
+    static final String PEAK_DEFAULT_DONE = "peak_default_done";
     static final int LEVEL_IDLE = 0;
     static final int LEVEL_ON = 1;
     static final int LEVEL_ATTENTION = 2;
@@ -79,6 +81,9 @@ final class SystemEqPanel extends LinearLayout {
     private final java.util.List<Button> customChips = new java.util.ArrayList<>();
     /** The row of Save, Edit and the user's own preset chips. */
     private final LinearLayout customRow;
+    /** The built-in presets' row; the user's own row stands before it once there is a preset of their own. */
+    private final LinearLayout builtInRow;
+    private final LinearLayout presetParent;
     private final Button savePreset;
     private final Button editPresets;
     private final TextView pathSummary;
@@ -219,6 +224,8 @@ final class SystemEqPanel extends LinearLayout {
             chips.addView(presets[index]);
         }
         Ui.add(main, chips, 12);
+        builtInRow = chips;
+        presetParent = main;
         // The user's own presets follow their two actions, and go on in further lines as they grow in number.
         LinearLayout mine = Ui.flow(activity);
         savePreset = Ui.chip(activity, "+ Save");
@@ -501,6 +508,34 @@ final class SystemEqPanel extends LinearLayout {
     }
 
     /**
+     * Called on the main thread when the switch-back after a restart has ended, whatever its outcome.
+     * A page opened before that read the EQ while it was still off, and showed "Off" for an EQ that
+     * came back on a moment later: the answer it kept no longer stands, and an open page reads again.
+     */
+    static void bootRestoreEnded() {
+        WRITES.incrementAndGet();
+        lastInspect = null;
+        SystemEqPanel page = open.get();
+        if (page != null) page.readAfterBootRestore(BOOT_READ_TRIES);
+    }
+
+    private static final int BOOT_READ_TRIES = 8;
+
+    /** Reads the device again; a read or write of the page's own that is still running is waited out. */
+    private void readAfterBootRestore(int tries) {
+        if (disposed) return;
+        if ((busy || dragging) && tries > 0) {
+            handler.postDelayed(() -> readAfterBootRestore(tries - 1), 1000);
+            return;
+        }
+        updateBootResult();
+        // A fader change still waiting is dropped by the read, as after a write of the overlay panel.
+        pending = false;
+        handler.removeCallbacks(submit);
+        resyncIfChanged();
+    }
+
+    /**
      * How long, in milliseconds, a change must still wait (zero or less: none). The host knows
      * when a stream of the app's own was closed; Android keeps such a speaker path open for a few
      * seconds more and then closes it, and a change that is being written at that moment is cut
@@ -750,6 +785,26 @@ final class SystemEqPanel extends LinearLayout {
             customRow.addView(chip);
             customChips.add(chip);
         }
+        orderPresetRows();
+    }
+
+    /**
+     * The user's own presets first, as in the overlay EQ panel, once there is one; with none, the
+     * built-in row stays first and the row with Save and Edit follows it.
+     */
+    private void orderPresetRows() {
+        LinearLayout parent = presetParent;
+        int custom = parent.indexOfChild(customRow), builtIn = parent.indexOfChild(builtInRow);
+        if (custom < 0 || builtIn < 0 || (library.size() > 0) == (custom < builtIn)) return;
+        int first = Math.min(custom, builtIn);
+        View upper = library.size() > 0 ? customRow : builtInRow, lower = upper == customRow ? builtInRow : customRow;
+        parent.removeView(customRow);
+        parent.removeView(builtInRow);
+        LayoutParams upperParams = new LayoutParams(-1, -2), lowerParams = new LayoutParams(-1, -2);
+        upperParams.topMargin = dp(12);
+        lowerParams.topMargin = dp(8);
+        parent.addView(upper, first, upperParams);
+        parent.addView(lower, first + 1, lowerParams);
     }
 
     private int matchingCustom(EqSpec spec) {
@@ -906,13 +961,9 @@ final class SystemEqPanel extends LinearLayout {
         }
         if (failed || !data.containsKey("eq_enabled")) return null;
         if (!preferences.getBoolean(EqPrefs.RESTORE_ON_BOOT, true)) return null;
-        String boot = EqPrefs.bootId();
-        // Recorded by an older build (no boot id yet): fall back to the time.
-        boolean thisBoot = !boot.isEmpty() && preferences.contains(EqPrefs.LAST_BOOT)
-                ? boot.equals(preferences.getString(EqPrefs.LAST_BOOT, ""))
-                : preferences.getLong(EqPrefs.LAST_TIME, 0) >= System.currentTimeMillis() - SystemClock.elapsedRealtime();
-        if (!thisBoot) {
+        if (!restoreReportedThisBoot()) {
             // The restore of this boot has not reported yet; it has about a minute.
+            // The same two minutes as EqPrefs.BOOT_RESTORE_TIME_MS.
             if (SystemClock.elapsedRealtime() < 120_000) return null;
             return NOT_BACK_ON + ". Speaker EQ was on, but no restore ran after the restart. Switch it on here.";
         }
@@ -921,6 +972,17 @@ final class SystemEqPanel extends LinearLayout {
         return NOT_BACK_ON + " after the restart. " + EqPrefs.describeBootRestore(outcome) + ".";
     }
     int stateLevel() { return stateLevel; }
+
+    /** Whether the switch-back after this restart has recorded its outcome. */
+    private boolean restoreReportedThisBoot() {
+        String boot = EqPrefs.bootId();
+        // Recorded by an older build (no boot id yet): fall back to the time.
+        return !boot.isEmpty() && preferences.contains(EqPrefs.LAST_BOOT)
+                ? boot.equals(preferences.getString(EqPrefs.LAST_BOOT, ""))
+                : preferences.getLong(EqPrefs.LAST_TIME, 0) >= System.currentTimeMillis() - SystemClock.elapsedRealtime();
+    }
+
+    static final String COMING_BACK = "Coming back on after restart…";
 
     /** Shows the result of the most recent restart restore, recorded by the boot receiver. */
     void updateBootResult() {
@@ -1171,6 +1233,14 @@ final class SystemEqPanel extends LinearLayout {
     private void reflectStoredSettings(Map<String, String> data) {
         EqSpec[] stored = backendSpecs(data);
         if (stored == null) return;
+        // The backend's own default is Auto. An EQ nobody has set yet starts on Curve peak here
+        // instead: flat, both sound the same. Done once, so a later choice of Auto on a flat curve stays.
+        if (!preferences.getBoolean(PEAK_DEFAULT_DONE, false)) {
+            boolean untouched = !"1".equals(data.get("eq_enabled"));
+            for (EqSpec spec : stored) untouched &= spec.isFlat() && !spec.manual && !spec.peak && spec.preamp == 0;
+            if (untouched) for (EqSpec spec : stored) spec.peak = true;
+            preferences.edit().putBoolean(PEAK_DEFAULT_DONE, true).apply();
+        }
         for (int path = 0; path < specs.length; path++) specs[path].set(stored[path]);
         show();
         initialRead = false;
@@ -1201,7 +1271,12 @@ final class SystemEqPanel extends LinearLayout {
             return ("1".equals(data.get("eq_enabled")) ? "On · Earlier settings retained. " : "Off · ")
                     + "Slider changes are not applied. Adjust a control to try again.";
         }
-        if (!"1".equals(data.get("eq_enabled"))) return "Off · No app EQ requested";
+        if (!"1".equals(data.get("eq_enabled"))) {
+            // Opened before Android reported the end of start-up: the switch-back has not run yet.
+            return EqPrefs.comingBack(preferences.getBoolean(EqPrefs.ON_INTENT, false),
+                    preferences.getBoolean(EqPrefs.RESTORE_ON_BOOT, true), restoreReportedThisBoot(),
+                    SystemClock.elapsedRealtime()) ? COMING_BACK : "Off · No app EQ requested";
+        }
         if (legacyFive) return "Previous five-band settings retained. Adjust a control to switch to ten bands.";
         String mode = data.getOrDefault("eq_status", "waiting");
         if ("waiting".equals(mode)) return "On · Waiting for supported speaker playback";

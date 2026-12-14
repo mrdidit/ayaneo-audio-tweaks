@@ -56,7 +56,7 @@ int main(void){
    test_hashes[4]=e->sha256;eq_device=EQ_DEVICE_UNSELECTED;CHECK(support_guard() && eq_device==EQ_DEVICE_DMG0303 && eq_factory_flags==(e->mask&24u));
    CHECK(!strcmp(eq_device_name(),"dmg0303"));for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_DMG_PROFILE_BASE && p<EQ_SMINI_PROFILE_BASE));
    test_build="01.00_20250708_private_user";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_build="01.00_20260303_private_user";
-  }CHECK(files==32);}
+  }CHECK(files==64);} /* 32, and the same 32 with mask bit 32 (0.8.1) */
  for(int i=0;i<4;i++){const char *saved=test_hashes[i];test_hashes[i]=test_hashes[4];eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_hashes[i]=saved;}
  for(u32 i=0;i<DMG0708_EQ_GRAPH_PATTERN_COUNT;i++){
   const struct dmg_eq_graph_pattern *p=&dmg0708_eq_graph_patterns[i];struct eq_keys keys={0};keys.n=p->keycount;

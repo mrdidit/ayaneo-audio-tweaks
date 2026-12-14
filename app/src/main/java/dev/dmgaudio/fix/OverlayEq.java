@@ -122,6 +122,9 @@ final class OverlayEq {
         close.setGravity(Gravity.CENTER);
         close.setContentDescription("Close the EQ panel");
         close.setOnClickListener(view -> host.close());
+        // Touch only: B closes the panel. It shows no focus mark, and it was the one control ready
+        // while the state was still being read, so in key state the first focus fell on it unseen.
+        close.setFocusable(false);
         header.addView(close, new LinearLayout.LayoutParams(dp(44), dp(40)));
         panel.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
@@ -287,8 +290,43 @@ final class OverlayEq {
      */
     void useController() {
         if (!padOn() || faders.length == 0) return;
-        View first = faders[0];
+        final View first = faders[0];
+        // The panel is opened by touch. Android itself takes the first D-pad press to leave touch
+        // mode and gives the focus to the window's default view: without this that is the first
+        // control from the top, the On switch.
+        first.setFocusedByDefault(true);
+        // And where Android still picks another view: focus that arrives from nowhere goes to the
+        // first fader. Moving on from there, and a fader that cannot take it (EQ not usable), are left alone.
+        startOnFirst = true;
+        first.getViewTreeObserver().addOnGlobalFocusChangeListener((old, now) -> {
+            // A step from one control to another is the user's own: the start is over.
+            if (old != null && now != null) startOnFirst = false;
+            if (old != null || now == null || now == first || !first.isEnabled() || !first.isShown()) return;
+            first.post(() -> {
+                View window = first.getRootView();
+                if (window != null && window.findFocus() == now) first.requestFocus();
+            });
+        });
         first.post(first::requestFocus);
+    }
+
+    /** Until the user moves the focus, it belongs on the first fader (controller on). */
+    private boolean startOnFirst;
+
+    /**
+     * Seen on a Pocket S mini (2026-12-14): Android was in key state when the panel opened, and gave
+     * out the first focus at once. The faders were still disabled, the state not read yet, so another
+     * control got it, and the first D-pad press went on from there. Called when the controls have
+     * been set from an answer: once the first fader can take the focus, it gets it. In touch state
+     * nothing changes: no control has the focus there, and the first press brings it.
+     */
+    private void startFocus() {
+        if (!startOnFirst || !usable || faders.length == 0 || faders[0] == null) return;
+        final View first = faders[0];
+        first.post(() -> {
+            if (!startOnFirst || disposed || closing || !first.isEnabled() || !first.isShown()) return;
+            if (first.isFocused() || first.requestFocus()) startOnFirst = false;
+        });
     }
 
     /** The first controller press: leave touch mode and start on the first fader. */
@@ -543,6 +581,7 @@ final class OverlayEq {
         allWarning.setVisibility(path == ALL && !linked ? View.VISIBLE : View.GONE);
         showPower();
         showValues();
+        startFocus();
     }
 
     private void showPower() {

@@ -11,15 +11,17 @@ final class EqPrefs {
     static final String ON_INTENT = "eq_on_intent";
     /** Whether EQ should be switched back on after a restart. Defaults to true. */
     static final String RESTORE_ON_BOOT = "restore_on_boot";
-    /** Seconds to wait after the last fader change before writing, 0..10; 0 is the short default. */
+    /** Seconds to wait after the last fader change before writing, 0..10; 0 is the short delay. */
     static final String WRITE_DELAY = "write_delay_s";
     /** The overlay EQ panel takes the controller while it is open (off: touch only, the game keeps it). */
     static final String OVERLAY_CONTROLLER = "overlay_controller";
     static final int WRITE_DELAY_MAX_S = 10;
     static final long DEFAULT_WRITE_DELAY_MS = 350;
+    /** What the slider shows until the person moves it. */
+    static final int DEFAULT_WRITE_DELAY_S = 2;
 
     static int writeDelaySeconds(android.content.SharedPreferences preferences) {
-        return Math.max(0, Math.min(WRITE_DELAY_MAX_S, preferences.getInt(WRITE_DELAY, 0)));
+        return Math.max(0, Math.min(WRITE_DELAY_MAX_S, preferences.getInt(WRITE_DELAY, DEFAULT_WRITE_DELAY_S)));
     }
 
     static long writeDelayMs(int seconds) {
@@ -61,6 +63,17 @@ final class EqPrefs {
             case "interrupted": return "Not restored: interrupted";
             default: return "Not restored: see the saved details";
         }
+    }
+
+    /** How long after a restart the switch-back may still be on its way, in milliseconds since the start. */
+    static final long BOOT_RESTORE_TIME_MS = 120_000;
+
+    /**
+     * True while the EQ that was left on is still off only because the switch-back of this start has
+     * not run yet: Android reports the end of start-up some seconds after the home screen can be used.
+     */
+    static boolean comingBack(boolean leftOn, boolean restoreAfterRestart, boolean reportedThisStart, long uptimeMs) {
+        return leftOn && restoreAfterRestart && !reportedThisStart && uptimeMs < BOOT_RESTORE_TIME_MS;
     }
 
     /** Whether the outcome is one the user should look at. */

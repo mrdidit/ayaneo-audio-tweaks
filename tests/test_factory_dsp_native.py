@@ -40,7 +40,9 @@ int main(void){
   * its own model, firmware and libraries only (test_system_eq_fitelite_native.py). */
  /* The ACE's 32 images are refused on these identities as well; the ACE accepts them on its own
   * model, type and firmware only (test_system_eq_ace_native.py). */
- CHECK(accepted==96 && rejected==96);test_build="01.00_20250708_private_user";
+ /* 0.8.1: each of the five kalama profiles also has its 32 images with mask bit 32 (the ULL volume
+  * stage without its unkeyed rows); the flags of such an image are those of mask - 32. */
+ CHECK(accepted==192 && rejected==160);test_build="01.00_20250708_private_user";
  eq_device=EQ_DEVICE_UNSELECTED;test_model="Pocket EVO";test_type="AR07";
  test_hashes[4]=dmg_eq_supported_acdb_sha256[0];CHECK(support_guard());
  for(u32 i=0;i<DMG_EQ_ACDB_HASH_COUNT;i++){test_hashes[4]=dmg_eq_supported_acdb_sha256[i];CHECK(support_guard() && !eq_factory_flags);}

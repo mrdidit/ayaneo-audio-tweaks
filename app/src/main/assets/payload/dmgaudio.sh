@@ -15,6 +15,10 @@ OWNER=dmg_audio_fix_v1
 SHARE=ayaneo/share/equalizer_enabled
 SENTINEL=ayaneo/setting/equalizer_enabled
 VENDOR_VOLUME=/vendor/etc/audio_policy_volumes.xml
+# The volume table the output policy includes. The Pocket S2 Pro reads its AR10 variant.
+TABLE_REL_DEFAULT=vendor/etc/default_volume_tables.xml
+TABLE_REL=$TABLE_REL_DEFAULT
+VENDOR_TABLE=/$TABLE_REL
 # Vendor files the options replace, relative to / (Magisk overlays them under
 # system/). The kalama devices share these paths; the FIT Elite has its own.
 MIXER_REL_KALAMA=vendor/etc/audio/sku_kalama/mixer_paths_kalama_qrd_dvt.xml
@@ -158,6 +162,7 @@ select_firmware_profile() {
     PRIMARY_REL=$PRIMARY_REL_KALAMA
     ACDB_REL=$ACDB_REL_KALAMA
     RM_REL=$RM_REL_KALAMA
+    TABLE_REL=$TABLE_REL_DEFAULT
     RM_ASSET=config/resourcemanager_kalama_qrd
     RM_ORIGINAL=$RM_ORIGINAL_KALAMA
     RM_MUSIC=$RM_MUSIC_KALAMA
@@ -166,7 +171,7 @@ select_firmware_profile() {
     PRIMARY_KIND=kalama
     MIXER_SUPPORTED=1
     PRECISION_SUPPORTED=1
-    VENDOR_MIXER=/$MIXER_REL; VENDOR_PRIMARY=/$PRIMARY_REL; VENDOR_ACDB=/$ACDB_REL; VENDOR_RM=/$RM_REL
+    VENDOR_MIXER=/$MIXER_REL; VENDOR_PRIMARY=/$PRIMARY_REL; VENDOR_ACDB=/$ACDB_REL; VENDOR_RM=/$RM_REL; VENDOR_TABLE=/$TABLE_REL
     # The build date is shared across models. Runtime callers always supply both
     # identity fields; one-argument use keeps the legacy offline DMG interface.
     case "$1:${2-Pocket DMG}:${3-AR02}" in
@@ -329,12 +334,63 @@ select_firmware_profile() {
             ACDB_MASK_6=e62564321aaac45dab41903cc8a4a6cb7ab4152bafd74febd864f51df237f18b
             ACDB_MASK_7=55cf10118db6ada9f3fa30db82a1afb1f14faad4ab7d3baa1b26af74a61f6aa3
             ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
+        # Pocket S2 Pro: its own platform (pineapple, Android 14) with the kalama kind of
+        # audio service and two WSA884x amplifiers on the WSA2 macro. Every file is its own
+        # (tools/patch_mbdrc_expander_s2pro.py); the output policy and the volume table are
+        # the firmware's AR10 variants, the volume policy is the DMG/EVO stock file. The
+        # firmware's own speaker curve is kept: the volume fix is not applied; custom curves
+        # work as on 0303. Games open the raw and the MMAP output, both on ULL.
+        '01.00_20251126_private_user:Pocket S2 Pro:')
+            FIRMWARE_PROFILE=s2pro1126
+            DEVICE_PROFILE=s2pro
+            DEVICE_LABEL='Pocket S2 Pro'
+            FIRMWARE_TESTING=1
+            PROFILE_SUFFIX=/s2pro1126
+            MIXER_PROFILE_SUFFIX=/s2pro1126
+            VOLUME_BUILTIN_PROFILE=1
+            VOLUME_EXPECTED='-758 -46 -32 -25.142857143 -20 -15.916666667 -12.285714286 -9.833333333 -7.928571429 -6.014285714 -4.531428571 -3.528571429 -2.5625 -1.6 -0.8 0'
+            TABLE_ORIGINAL=d7cce780627ce7b4003d42a1411a078bf18c6e43be864984dd58e5364bedc0a9
+            TABLE_REL=vendor/etc/default_volume_tables_ar10.xml
+            MIXER_REL=vendor/etc/audio/sku_pineapple/mixer_paths_pineapple_qrd.xml
+            PRIMARY_REL=vendor/etc/audio/sku_pineapple_qssi/audio_policy_configuration_ar10.xml
+            ACDB_REL=vendor/etc/acdbdata/pineapple_qrd/QRD_acdb_cal.acdb
+            RM_REL=vendor/etc/audio/sku_pineapple/resourcemanager_pineapple_qrd.xml
+            RM_ASSET=config/s2pro1126/resourcemanager_pineapple_qrd
+            RM_ORIGINAL=09e660800999d88ec673d5c0dcb5bc23fe60c050cfafb7939d8111146a8aecc8
+            RM_MUSIC=7e8f2407f8852b3d19f905ade9322b5e0073d9c00a1b3509ab98710b183895ec
+            RM_ULL=7e7b8125ab4b307f5821371e7256d48d9ce14a243b9a2543e8c3a752845e69c3
+            RM_BOTH=d99051110f0359b18034f4774a24f466186022b8f002a9f66579cd18d43abf0c
+            MIXER_ORIGINAL=a63c91faef284eee071def1e0decbde3148283c9c72ae94f1e52f587e8db4a6b
+            MIXER_FIXED=3de70e6f56e74435b35e12b749addf14d67fb9c9350c548755db33f8dfd9556a
+            MIXER_ORIGINAL_QUIET=b5b7397de77b815c7ea8bf0b5b38da7142f74fad94582b15f00e1648c79ff66b
+            MIXER_FIXED_QUIET=d21d91c223f99e4d2f0ef2e5f9370368f5099f1f9eafa5d9e75f1be46f25f4e3
+            FACTORY_GAME_PATH=ull
+            PRIMARY_ORIGINAL=3cd4f7907be8c691644351d5366061beaa42945e942e97c861d7c4faed67fac7
+            PRIMARY_PCM24=07fff42baedf996dafb89abf0339d7530d33ea0a48f5903b232492ee791b6c6b
+            PRIMARY_ALT=4f46f9ed1ddd22893f7e07c3b33ee7d7e59bebb958a610408ecd1b1bef8d0a50
+            PRIMARY_PCM24_ALT=57b311ab26e0e13e09ca85b060aef674afbc25412fb9bb3465a387278dd67641
+            ALT_POLICY_SUFFIX=/s2pro1126/game_primary
+            # GameWindow 1.5.99 (code 217): its equalizer code is the same as 1.5.106's
+            # apart from renamed obfuscated methods; the decompiled comparison is
+            # diagnostics/pocket-s2-pro-20261214/gamewindow-equalizer-compare.txt.
+            GAMEWINDOW_HASH=cdaf4bde736c014b490309c32d64e50da7a7caf18633708cbaa16a166e1b2c07
+            GAMEWINDOW_HASH_ALT=
+            ACDB_ORIGINAL=8aa692b1dafad6bec25b1ff8b4ac21a984b49c24e3ac23b9d1896cb13c2c7b5e
+            ACDB_MASK_1=91cfb18b7ad1fe821e655919e57bebb3ab5da08fe954f8094e29ada06bb407e3
+            ACDB_MASK_2=b8cfbd9f83c04f2c2445802b343df137321aec4617666b3cb3bfe5f4b955fe1e
+            ACDB_MASK_3=afb80598d14ea132974281bcad957a9b69a17b53b6a49e1c23231fa4ae026776
+            ACDB_MASK_4=393ee3296f9fc36f057f23b7e1629d9e56e3db782ce6af3fe1f0b563fa2046aa
+            ACDB_MASK_5=814dd48b3bf5c0cba4b595b0efc859e2e3a0a64e6cb4e98d4690e95a13763640
+            ACDB_MASK_6=8d2a99a409ef4a6f7a464c3be41f19bf789fa963cc2549b32711f1cb4efb7640
+            ACDB_MASK_7=4cf2a741ee0e2542157f1800793ce917acbd5b646a4fd3c983b49a3d30615581
+            ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
         *) return 1;;
     esac
     VENDOR_MIXER=/$MIXER_REL
     VENDOR_PRIMARY=/$PRIMARY_REL
     VENDOR_ACDB=/$ACDB_REL
     VENDOR_RM=/$RM_REL
+    VENDOR_TABLE=/$TABLE_REL
 }
 LOCKED=0
 LOCK_FD_HELD=0
@@ -452,14 +508,14 @@ spectrum_mounted_curve() {
         evo:evo0708) spectrum_stock=$SPECTRUM_STOCK_CURVE_EVO0708;;
     esac
     if [ -n "$spectrum_stock" ] && [ "$VOLUME_HASH" = "$VOLUME_ORIGINAL" ]; then
-        [ "$(file_sha256 /vendor/etc/default_volume_tables.xml)" = "$TABLE_ORIGINAL" ] || return 1
+        [ "$(file_sha256 "$VENDOR_TABLE")" = "$TABLE_ORIGINAL" ] || return 1
         spectrum_values=$spectrum_stock
     elif [ -n "$spectrum_stock" ] && [ "$VOLUME_HASH" = "$VOLUME_FIXED" ]; then
         # The Recommended curve: this app's own policy file, by its exact hash.
         spectrum_values=${VOLUME_EXPECTED#-758 }
     elif [ "$VOLUME_HASH" = "$VOLUME_ORIGINAL" ]; then
         [ "$VOLUME_BUILTIN_PROFILE" = 1 ] || return 1
-        [ "$(file_sha256 /vendor/etc/default_volume_tables.xml)" = "$TABLE_ORIGINAL" ] || return 1
+        [ "$(file_sha256 "$VENDOR_TABLE")" = "$TABLE_ORIGINAL" ] || return 1
         spectrum_values=${VOLUME_EXPECTED#-758 }
     else
         CUSTOM_VOLUME_CSV=
@@ -503,6 +559,35 @@ mend_owner() {
     owner_lost "$1" || return 0
     printf '%s\n' "$OWNER" > "$1/owner" && sync
 }
+# Themed volume bar: this app's entry in Android's list of enabled accessibility services.
+VOLUME_BAR_COMPONENT=dev.dmgaudio.fix/dev.dmgaudio.fix.VolumeBarService
+volume_bar_read() {
+    VOLUME_BAR_ON=0; VOLUME_BAR_OTHERS=; VOLUME_BAR_ERROR='Cannot read the accessibility services'
+    volume_bar_list=$(settings get secure enabled_accessibility_services 2>/dev/null) || return 1
+    [ "$volume_bar_list" != null ] || volume_bar_list=
+    VOLUME_BAR_ERROR='Unexpected accessibility service list'
+    case "$volume_bar_list" in *[!A-Za-z0-9_./:\$-]*) return 1;; esac
+    VOLUME_BAR_OTHERS=$(printf '%s' "$volume_bar_list" | tr ':' '\n' | grep -v -x -F "$VOLUME_BAR_COMPONENT" | grep . | tr '\n' ':')
+    VOLUME_BAR_OTHERS=${VOLUME_BAR_OTHERS%:}
+    case ":$volume_bar_list:" in *":$VOLUME_BAR_COMPONENT:"*) VOLUME_BAR_ON=1;; esac
+    return 0
+}
+volume_bar_remove() {
+    # Only this app's entry goes. With no other service left the list is removed;
+    # accessibility_enabled is Android's to keep.
+    [ "$VOLUME_BAR_ON" = 1 ] || return 0
+    if [ -n "$VOLUME_BAR_OTHERS" ]; then
+        settings put secure enabled_accessibility_services "$VOLUME_BAR_OTHERS" || return 1
+    else
+        settings delete secure enabled_accessibility_services >/dev/null || return 1
+    fi
+    VOLUME_BAR_ON=0
+}
+volume_bar_restore() {
+    # Restore and Remove everything: the bar goes off with the rest. Never stops either of them.
+    command -v settings >/dev/null 2>&1 || return 0
+    volume_bar_read && volume_bar_remove || :
+}
 is_root() { [ "$(id -u)" = 0 ]; }
 has_magisk() { command -v magisk >/dev/null 2>&1 && magisk -v >/dev/null 2>&1 && [ -d /data/adb/modules ]; }
 mixer_is_quiet() { [ "$1" = "$MIXER_ORIGINAL_QUIET" ] || [ "$1" = "$MIXER_FIXED_QUIET" ]; }
@@ -540,11 +625,12 @@ load_factory_dsp_profiles() {
 # pregain of the Media filter stage (-6 dB); on the S mini the one Media Gain
 # block (-3 dB), its Media filter stage being off at the factory; on the FIT
 # Elite its one Media Gain block (-3.5 dB) and the active Primary pregain; on
-# the ACE its three Media Gain blocks (-1 dB each).
+# the ACE its three Media Gain blocks (-1 dB each); on the S2 Pro its one Media
+# Gain block (-4.5 dB).
 media_gain_unity_supported() {
     [ "$DEVICE_PROFILE" = evo ] || [ "$FIRMWARE_PROFILE" = 0708 ] || [ "$FIRMWARE_PROFILE" = 0303 ] ||
         [ "$FIRMWARE_PROFILE" = smini0123 ] || [ "$FIRMWARE_PROFILE" = fitelite0409 ] ||
-        [ "$FIRMWARE_PROFILE" = ace0728 ]
+        [ "$FIRMWARE_PROFILE" = ace0728 ] || [ "$FIRMWARE_PROFILE" = s2pro1126 ]
 }
 exact_volume_choice() {
     case "$1" in exact_volume_music|exact_volume_ull) choice=$(cfg "$1");; *) return 1;; esac
@@ -825,7 +911,7 @@ stage_from_old_build() {
 }
 
 conflicts() {
-    conflict_paths=${1:-system/vendor/etc/audio_policy_volumes.xml system/vendor/etc/default_volume_tables.xml system/$MIXER_REL system/$PRIMARY_REL system/$ACDB_REL vendor/etc/audio_policy_volumes.xml vendor/etc/default_volume_tables.xml $MIXER_REL $PRIMARY_REL $ACDB_REL}
+    conflict_paths=${1:-system/vendor/etc/audio_policy_volumes.xml system/vendor/etc/default_volume_tables.xml system/$MIXER_REL system/$PRIMARY_REL system/$ACDB_REL vendor/etc/audio_policy_volumes.xml vendor/etc/default_volume_tables.xml $MIXER_REL $PRIMARY_REL $ACDB_REL system/$TABLE_REL $TABLE_REL}
     for parent in /data/adb/modules /data/adb/modules_update; do
         [ -d "$parent" ] || continue
         for candidate in "$parent"/* "$parent"/.dmg_audio_fix.stage.*; do
@@ -859,7 +945,7 @@ support_check() {
     MIXER_HASH=$(file_sha256 "$VENDOR_MIXER")
     PRIMARY_HASH=$(file_sha256 "$VENDOR_PRIMARY")
     ACDB_HASH=$(file_sha256 "$VENDOR_ACDB")
-    TABLE_HASH=$(file_sha256 /vendor/etc/default_volume_tables.xml)
+    TABLE_HASH=$(file_sha256 "$VENDOR_TABLE")
     RM_HASH=$(file_sha256 "$VENDOR_RM")
     exact_volume_support || :
     [ "$TABLE_HASH" = "$TABLE_ORIGINAL" ] || SUPPORT_REASON='Unknown default volume table'
@@ -1179,7 +1265,9 @@ stage_module() {
     # Marked disabled and owned before anything is copied: a crash part way leaves a
     # folder Magisk will not load and the next Apply recognises as ours.
     mkdir "$STAGING" && touch "$STAGING/disable" && printf '%s\n' "$OWNER" > "$STAGING/owner" || fail 'Cannot create module staging directory'
-    if [ "$FIRMWARE_PROFILE" = fitelite0409 ]; then
+    # Only the kalama devices have the sku_kalama folder. The others get no folder here that no
+    # file goes into: each staged file makes its own (an empty one would be a new vendor folder).
+    if [ "$FIRMWARE_PROFILE" = fitelite0409 ] || [ "$FIRMWARE_PROFILE" = s2pro1126 ]; then
         mkdir -p "$STAGING/system/vendor/etc" "$STAGING/backend" || fail 'Cannot create module staging directory'
     else
         mkdir -p "$STAGING/system/vendor/etc/audio/sku_kalama" "$STAGING/backend" || fail 'Cannot create module staging directory'
@@ -1265,10 +1353,14 @@ gate_status() {
     [ "$MIXER_SUPPORTED" = 1 ] || { GATE_STATUS=unsupported; return; }
     mixer_dump=$(tinymix 2>/dev/null) || return
     [ -n "$mixer_dump" ] || return
-    left=$(printf '%s\n' "$mixer_dump" | awk '/WSA_RX0 INP0 /{print $NF;exit}')
-    right=$(printf '%s\n' "$mixer_dump" | awk '/WSA_RX1 INP0 /{print $NF;exit}')
+    # The Pocket S2 Pro's speaker amplifiers sit on the second WSA macro: the same controls,
+    # named WSA2_. Every other device reads exactly as before.
+    gate_macro=WSA
+    [ "$FIRMWARE_PROFILE" != s2pro1126 ] || gate_macro=WSA2
+    left=$(printf '%s\n' "$mixer_dump" | awk -v m="$gate_macro" '$0 ~ (m "_RX0 INP0 ") {print $NF;exit}')
+    right=$(printf '%s\n' "$mixer_dump" | awk -v m="$gate_macro" '$0 ~ (m "_RX1 INP0 ") {print $NF;exit}')
     [ -n "$left" ] && [ -n "$right" ] || return
-    other_inputs=$(printf '%s\n' "$mixer_dump" | awk '/WSA_RX[01] INP[12] |WSA_RX[01] MIX INP |WSA_RX0 INT0 SIDETONE MIX / {if($NF!="ZERO") print $NF}')
+    other_inputs=$(printf '%s\n' "$mixer_dump" | awk -v m="$gate_macro" '$0 ~ (m "_RX[01] INP[12] |" m "_RX[01] MIX INP |" m "_RX0 INT0 SIDETONE MIX ") {if($NF!="ZERO") print $NF}')
     [ -z "$other_inputs" ] || return
     if [ "$left" = ZERO ] && [ "$right" = ZERO ]; then GATE_STATUS=idle; return; fi
     detector=
@@ -1728,6 +1820,62 @@ case "$command" in
                 kv notifications_granted 1; else kv notifications_granted 0; fi
         fi
         kv success 1;;
+    volume-bar)
+        # Themed volume bar (optional, Pocket S2 Pro only for now): this app's own accessibility
+        # service, which takes the volume keys and draws the bar. Root adds it to or takes it out of
+        # Android's list of enabled services; every other entry (AYA GameWindow's) stays, in order.
+        # Switching on is offered on the S2 Pro only. Reading and switching off work on any device
+        # and firmware, so a firmware or GameWindow update can never leave the bar stuck on.
+        [ "$#" = 2 ] || fail 'Usage: volume-bar on|off|status'
+        case "$2" in on|off|status) ;; *) fail 'Usage: volume-bar on|off|status';; esac
+        is_root || fail 'Root permission is required'
+        if [ "$2" = on ]; then
+            select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" ||
+                fail 'The themed volume bar is only offered on a supported device'
+            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" = s2pro:s2pro1126 ] || fail 'The themed volume bar is not offered on this device yet'
+        fi
+        volume_bar_read || fail "$VOLUME_BAR_ERROR"
+        case "$2" in
+            on)
+                # Android 14 "restricted settings": after an install from a file (every update
+                # included) Android refuses an accessibility service of this app and takes the
+                # entry out again. The same permission as "Allow restricted settings" in Android's
+                # app info, for this app only, and always before the entry is written: an entry
+                # Android refuses is removed by Android itself, and on the S2 Pro that removal was
+                # seen to take AYA GameWindow's entry with it (2026-12-14).
+                appops set dev.dmgaudio.fix ACCESS_RESTRICTED_SETTINGS allow ||
+                    fail 'Android refused to allow the volume bar service'
+                if [ "$VOLUME_BAR_ON" != 1 ]; then
+                    volume_bar_before=$VOLUME_BAR_OTHERS
+                    settings put secure enabled_accessibility_services "${VOLUME_BAR_OTHERS:+$VOLUME_BAR_OTHERS:}$VOLUME_BAR_COMPONENT" ||
+                        fail 'Android refused the volume bar service'
+                    settings put secure accessibility_enabled 1 || fail 'Android refused the volume bar service'
+                    # Android decides a moment later. Report what it kept, not what was asked for.
+                    sleep 1
+                    volume_bar_read || fail "$VOLUME_BAR_ERROR"
+                    # No other service's entry may be lost by this: what was there a second ago and
+                    # what is there now, in order. Also, and first of all, when Android refused ours:
+                    # on the S2 Pro that refusal emptied the whole list (2026-12-14).
+                    volume_bar_merged=$volume_bar_before
+                    for volume_bar_entry in $(printf '%s' "$VOLUME_BAR_OTHERS" | tr ':' ' '); do
+                        case ":$volume_bar_merged:" in *":$volume_bar_entry:"*) ;;
+                            *) volume_bar_merged="${volume_bar_merged:+$volume_bar_merged:}$volume_bar_entry";; esac
+                    done
+                    if [ "$VOLUME_BAR_ON" != 1 ]; then
+                        if [ "$VOLUME_BAR_OTHERS" != "$volume_bar_merged" ]; then
+                            settings put secure enabled_accessibility_services "$volume_bar_merged" ||
+                                fail 'Android did not keep the volume bar service, and the other accessibility services could not be put back'
+                        fi
+                        fail 'Android did not keep the volume bar service'
+                    fi
+                    if [ "$VOLUME_BAR_OTHERS" != "$volume_bar_merged" ]; then
+                        settings put secure enabled_accessibility_services "$volume_bar_merged:$VOLUME_BAR_COMPONENT" ||
+                            fail 'Cannot keep the other accessibility services'
+                    fi
+                fi;;
+            off) volume_bar_remove || fail 'Cannot switch the volume bar off';;
+        esac
+        kv volume_bar "$VOLUME_BAR_ON"; kv success 1;;
     spectrum-tap)
         # Spectrum bars from the speaker DSP's echo reference: the DSP's copy of what goes to the
         # speaker, every path (ULL included) with the EQ in it. Read by EchoTap from this app's own
@@ -1763,9 +1911,15 @@ case "$command" in
                 # Measured 2026-12-13: music at steps 2 and 8 and a ULL game; the firmware curve is
                 # loud here too (-7.9 dB at step 8), and the level equals the ACE's.
                 fitelite:fitelite0409) SPECTRUM_TAP_GAIN=12;;
+                # Measured 2026-12-14: music on the Media path at steps 2 and 8 of a custom curve
+                # (-33 and -10.75 dB); the level is within about 2 dB of the FIT Elite's.
+                s2pro:s2pro1126) SPECTRUM_TAP_GAIN=12;;
             esac
             [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != ace:ace0728 ] || SPECTRUM_VOLUME_REFERENCE=-9
             [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != fitelite:fitelite0409 ] || SPECTRUM_VOLUME_REFERENCE=-8
+            # Measured 2026-12-14 (custom curve, music, steps 2 and 8 within 1 dB). The FIT Elite's
+            # value: the two read alike, from one piece of music.
+            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != s2pro:s2pro1126 ] || SPECTRUM_VOLUME_REFERENCE=-8
             # The lift of 20 with -14 puts the same sample about where the ACE shows it.
             [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != dmg:0708 ] || SPECTRUM_VOLUME_REFERENCE=-14
             # Measured 2026-12-14 (its firmware curve, the app's Media sample, steps 3, 8 and 12 within
@@ -1890,6 +2044,7 @@ case "$command" in
         [ "$#" = 1 ] || fail 'Unexpected arguments'
         is_root || fail 'Root permission is required'
         restore_stock
+        volume_bar_restore
         report; kv reboot_required 1; kv success 1
         [ "$MEDIA_MUTED_FOR_GAIN_RETURN" = 0 ] || kv gain_return_note 'Media was muted before scheduling the return to stock speaker gain.'
         if [ "$MEDIA_MUTED_FOR_GAIN_RETURN" = 1 ]; then
@@ -1907,6 +2062,7 @@ case "$command" in
                 fail 'Refusing to remove an unknown module'
         done
         [ ! -L "$UPDATE_DIR" ] || fail 'Refusing to remove an unknown update folder'
+        volume_bar_restore
         # The mixer hashes of the quiet speaker profile differ by device (the S mini has its own).
         select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" || :
         if [ -e "$BASE" ] || [ -L "$BASE" ]; then

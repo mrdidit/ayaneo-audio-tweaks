@@ -1,4 +1,4 @@
-/* Experimental root-only speaker EQ for EVO 0708, DMG 0708/0303, S mini 0123, FIT Elite 0409 and ACE 0728. No route ownership or playback API.
+/* Experimental root-only speaker EQ for EVO 0708, DMG 0708/0303, S mini 0123, FIT Elite 0409, ACE 0728 and S2 Pro 1126. No route ownership or playback API.
  * Only recognized active stereo speaker graphs on the 48 kHz speaker device
  * (48 or 44.1 kHz PCM or music-codec streams, plus hi-res and mono on direct
  * PCM and compressed offload; see eq_discovery.h), exact
@@ -10,8 +10,8 @@
 static const char *eq_error="none";
 static u32 active_count,changed_count,unknown_count,modified_count,pilot_active,failed_count,paths_mask,restore_pending_count;
 static int support_guard(void){
- int fw0708=property_is("ro.build.display.id","01.00_20250708_private_user"),fw0303=property_is("ro.build.display.id","01.00_20260303_private_user"),fwsmini=property_is("ro.build.display.id","01.00_20260123_private_user"),fwfit=property_is("ro.build.display.id","01.00_20260409_private_user"),fwace=property_is("ro.build.display.id","01.00_20250728_private_user");
- if(getuid()!=0 || (!fw0708 && !fw0303 && !fwsmini && !fwfit && !fwace))return 0;
+ int fw0708=property_is("ro.build.display.id","01.00_20250708_private_user"),fw0303=property_is("ro.build.display.id","01.00_20260303_private_user"),fwsmini=property_is("ro.build.display.id","01.00_20260123_private_user"),fwfit=property_is("ro.build.display.id","01.00_20260409_private_user"),fwace=property_is("ro.build.display.id","01.00_20250728_private_user"),fws2pro=property_is("ro.build.display.id","01.00_20251126_private_user");
+ if(getuid()!=0 || (!fw0708 && !fw0303 && !fwsmini && !fwfit && !fwace && !fws2pro))return 0;
  /* Pocket FIT Elite 0409: its own platform, libraries and calibration path; nothing below is shared with the kalama devices. */
  if(fwfit){
   if(!property_is("ro.product.model","Pocket FIT Elite") || !property_is("ro.product.device.type","") || !select_eq_device(EQ_DEVICE_FITELITE0409))return 0;
@@ -19,6 +19,14 @@ static int support_guard(void){
   static const char *fit_hashes[]={"a1b7e7e9045be9c3d9999c150997f3e695d221921b830f24ae7d003b830c0d37","33606803f91c30485919b2684cd593c60d2bbbb919480702db1f9be08fa7befa","4da4f07af25431624ab7a7fedf34a7158a969ce2714de6d5e38e958b742f9050","c9a82064597778882ae4af970be97e3d792cbdc16693234fd2326965bd749051","4ba5c9d0216f89de7e68f8b9e1625037b5ea172c96deda2ab36aae864350ff46"};char fit_actual[65];
   for(int i=0;i<5;i++)if(!file_hash(fit_commands[i],fit_actual) || strcmp(fit_actual,fit_hashes[i]))return 0;
   if(!file_hash("/system/bin/sha256sum /vendor/etc/acdbdata/sun_qrd_sku2/QRD_sun_sku2_acdb_cal.acdb",fit_actual))return 0;return select_eq_factory_hash(fit_actual);
+ }
+ /* Pocket S2 Pro 1126: its own platform, libraries and calibration path; nothing below is shared with the kalama devices. */
+ if(fws2pro){
+  if(!property_is("ro.product.model","Pocket S2 Pro") || !property_is("ro.product.device.type","") || !select_eq_device(EQ_DEVICE_S2PRO1126))return 0;
+  static const char *s2pro_commands[]={"/system/bin/sha256sum /vendor/lib64/libagmclient.so","/system/bin/sha256sum /vendor/lib64/libagm.so","/system/bin/sha256sum /vendor/lib64/libar-gsl.so","/system/bin/sha256sum /vendor/lib64/vendor.qti.hardware.AGMIPC@1.0-impl.so"};
+  static const char *s2pro_hashes[]={"b64bcb27fc26d8c5f4688ce00ae0850fde59019f697882013527b7155071d9d6","6dcbe98d127d22dc1b94d74656ecb6adea10e81f4667eb6640b29b08989beefd","ac1c76711622b9388b72e50d19731e3f4edbddfec8b10eca160772121af8aee1","e40e31fc1f2432dbf9be42472b8fbad49af84ed2d7c4520baa48f820c0b1b391"};char s2pro_actual[65];
+  for(int i=0;i<4;i++)if(!file_hash(s2pro_commands[i],s2pro_actual) || strcmp(s2pro_actual,s2pro_hashes[i]))return 0;
+  if(!file_hash("/system/bin/sha256sum /vendor/etc/acdbdata/pineapple_qrd/QRD_acdb_cal.acdb",s2pro_actual))return 0;return select_eq_factory_hash(s2pro_actual);
  }
  /* The libraries below are the same files on DMG 0303, S mini 0123 and ACE 0728 as on 0708; EVO has 0708 only. */
  u32 candidate=property_is("ro.product.model","Pocket EVO") && property_is("ro.product.device.type","AR07")?(fw0708?EQ_DEVICE_EVO0708:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket DMG") && property_is("ro.product.device.type","AR02")?(fw0708?EQ_DEVICE_DMG0708:fw0303?EQ_DEVICE_DMG0303:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket S mini") && property_is("ro.product.device.type","AR16") && fwsmini?EQ_DEVICE_SMINI0123:property_is("ro.product.model","Pocket ACE") && property_is("ro.product.device.type","AR06") && fwace?EQ_DEVICE_ACE0728:EQ_DEVICE_UNSELECTED;

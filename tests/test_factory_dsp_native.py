@@ -42,7 +42,9 @@ int main(void){
   * model, type and firmware only (test_system_eq_ace_native.py). */
  /* 0.8.1: each of the five kalama profiles also has its 32 images with mask bit 32 (the ULL volume
   * stage without its unkeyed rows); the flags of such an image are those of mask - 32. */
- CHECK(accepted==192 && rejected==160);test_build="01.00_20250708_private_user";
+ /* The S2 Pro's 64 images are refused on these identities as well; the S2 Pro accepts them on its
+  * own model and firmware only (test_system_eq_s2pro_native.py). */
+ CHECK(accepted==192 && rejected==224);test_build="01.00_20250708_private_user";
  eq_device=EQ_DEVICE_UNSELECTED;test_model="Pocket EVO";test_type="AR07";
  test_hashes[4]=dmg_eq_supported_acdb_sha256[0];CHECK(support_guard());
  for(u32 i=0;i<DMG_EQ_ACDB_HASH_COUNT;i++){test_hashes[4]=dmg_eq_supported_acdb_sha256[i];CHECK(support_guard() && !eq_factory_flags);}
@@ -52,7 +54,7 @@ int main(void){
  manual.headroom_mode=1;manual.preamp_half_db=-7;
  struct eq_state original,baseline,expected;u32 remaining;
  for(u32 profile=0;profile<EQ_PROFILE_COUNT;profile++){
-  eq_device=profile<EQ_DMG_PROFILE_BASE?EQ_DEVICE_EVO0708:profile<EQ_SMINI_PROFILE_BASE?EQ_DEVICE_DMG0708:profile<EQ_FITELITE_PROFILE_BASE?EQ_DEVICE_SMINI0123:profile<EQ_ACE_PROFILE_BASE?EQ_DEVICE_FITELITE0409:EQ_DEVICE_ACE0728;
+  eq_device=profile<EQ_DMG_PROFILE_BASE?EQ_DEVICE_EVO0708:profile<EQ_SMINI_PROFILE_BASE?EQ_DEVICE_DMG0708:profile<EQ_FITELITE_PROFILE_BASE?EQ_DEVICE_SMINI0123:profile<EQ_ACE_PROFILE_BASE?EQ_DEVICE_FITELITE0409:profile<EQ_S2PRO_PROFILE_BASE?EQ_DEVICE_ACE0728:EQ_DEVICE_S2PRO1126;
   eq_factory_flags=0;CHECK(build_state(profile,&flat,&original));
   for(u32 flags=0;flags<=24;flags+=8){
    eq_factory_flags=flags;reset(profile);baseline=actual;
@@ -69,6 +71,14 @@ int main(void){
     if(fpg)CHECK(get32(baseline.param[2].data+12)==134217728U);
     CHECK(get32(original.param[2].data+12)==67243082U);
     spc|=fpc;spg|=fpg;
+   }
+   /* S2 Pro Primary: bit 8 loads its one factory stage (a bass shelf) as the unity stage; unity pregain always. */
+   int s2p=profile==EQ_S2PRO_PRIMARY_PROFILE;
+   if(s2p){
+    if(flags&8)CHECK(baseline.param[3].size==40 && !memcmp(baseline.param[3].data,eq_factory_smini_primary_bypass_config,40));
+    else CHECK(value_equal(&baseline.param[3],&original.param[3]));
+    CHECK(original.param[3].size==40 && get32(original.param[2].data+12)==134217728U);
+    spc|=(flags&8)!=0;
    }
    for(u32 k=0;k<3;k++)if(k!=2 || (!unity && !spg))CHECK(value_equal(&baseline.param[k],&original.param[k]));
    if(sp){

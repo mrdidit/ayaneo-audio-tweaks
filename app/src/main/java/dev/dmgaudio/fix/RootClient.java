@@ -211,6 +211,17 @@ public final class RootClient {
         } finally { COMMAND_LOCK.unlock(); }
     }
 
+    /** Themed volume bar (S2 Pro): "on", "off" or "status". Only this app's own service entry changes. */
+    public Result volumeBar(String action) {
+        if (!"on".equals(action) && !"off".equals(action) && !"status".equals(action)) {
+            throw new IllegalArgumentException("Invalid volume bar action");
+        }
+        COMMAND_LOCK.lock();
+        try {
+            return executeLocked("dmgaudio.sh", "volume-bar " + action, 20);
+        } finally { COMMAND_LOCK.unlock(); }
+    }
+
     /** Spectrum bars: whether this device's profile reads them from the DSP's echo reference. */
     public Result spectrumTap() {
         COMMAND_LOCK.lock();
@@ -509,7 +520,8 @@ public final class RootClient {
                         "config/audio_policy_volumes.original.xml", "probe.dex", "module/post-fs-data.sh",
                         "module/service.sh"};
             }
-            if ("overlay-grant".equals(arguments) || arguments.startsWith("spectrum-tap ")) {
+            if ("overlay-grant".equals(arguments) || arguments.startsWith("spectrum-tap ")
+                    || arguments.startsWith("volume-bar ")) {
                 return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh"};
             }
             if ("inspect".equals(arguments) || "restore".equals(arguments) || "reboot".equals(arguments)

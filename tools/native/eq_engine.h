@@ -18,9 +18,9 @@ struct eq_apm {u32 miid,pid,size,error;};
 union eq_packet {u64 align;unsigned char data[976];};
 static int eq_io_fatal;
 static int route_profile(const struct eq_keys *keys){
- int evo=eq_device==EQ_DEVICE_EVO0708,smini=eq_device==EQ_DEVICE_SMINI0123,fit=eq_device==EQ_DEVICE_FITELITE0409,ace=eq_device==EQ_DEVICE_ACE0728;
- const struct dmg_eq_graph_pattern *patterns=evo?dmg_eq_graph_patterns:ace?ace0728_eq_graph_patterns:smini?smini0123_eq_graph_patterns:fit?fitelite0409_eq_graph_patterns:dmg0708_eq_graph_patterns;
- u32 count=evo?DMG_EQ_GRAPH_PATTERN_COUNT:ace?ACE0728_EQ_GRAPH_PATTERN_COUNT:smini?SMINI0123_EQ_GRAPH_PATTERN_COUNT:fit?FITELITE0409_EQ_GRAPH_PATTERN_COUNT:DMG0708_EQ_GRAPH_PATTERN_COUNT,base=evo?0:ace?EQ_ACE_PROFILE_BASE:smini?EQ_SMINI_PROFILE_BASE:fit?EQ_FITELITE_PROFILE_BASE:EQ_DMG_PROFILE_BASE;
+ int evo=eq_device==EQ_DEVICE_EVO0708,smini=eq_device==EQ_DEVICE_SMINI0123,fit=eq_device==EQ_DEVICE_FITELITE0409,ace=eq_device==EQ_DEVICE_ACE0728,s2pro=eq_device==EQ_DEVICE_S2PRO1126;
+ const struct dmg_eq_graph_pattern *patterns=s2pro?s2pro1126_eq_graph_patterns:evo?dmg_eq_graph_patterns:ace?ace0728_eq_graph_patterns:smini?smini0123_eq_graph_patterns:fit?fitelite0409_eq_graph_patterns:dmg0708_eq_graph_patterns;
+ u32 count=s2pro?S2PRO1126_EQ_GRAPH_PATTERN_COUNT:evo?DMG_EQ_GRAPH_PATTERN_COUNT:ace?ACE0728_EQ_GRAPH_PATTERN_COUNT:smini?SMINI0123_EQ_GRAPH_PATTERN_COUNT:fit?FITELITE0409_EQ_GRAPH_PATTERN_COUNT:DMG0708_EQ_GRAPH_PATTERN_COUNT,base=s2pro?EQ_S2PRO_PROFILE_BASE:evo?0:ace?EQ_ACE_PROFILE_BASE:smini?EQ_SMINI_PROFILE_BASE:fit?EQ_FITELITE_PROFILE_BASE:EQ_DMG_PROFILE_BASE;
  int found=-1;for(u32 i=0;i<count;i++){const struct dmg_eq_graph_pattern *p=&patterns[i];u32 profile=base+p->profile;if(!eq_profile_allowed(profile) || keys->n!=p->keycount)continue;int ok=1;for(u32 j=0;j<p->keycount;j++)if(!key_equals(keys,p->key[j],p->value[j]))ok=0;if(ok){if(found>=0 && found!=(int)profile)return -1;found=(int)profile;}}return found;
 }
 static int spec_valid(const struct eq_spec *s){
@@ -51,8 +51,9 @@ static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *o
  /* The ACE's ULL bass shelf has its own coefficients, so its bypass payload is its own. */
  if(bass_bypass){if(eq_device==EQ_DEVICE_ACE0728)value_set(&out->param[3],eq_factory_ace_ull_bypass_config,sizeof(eq_factory_ace_ull_bypass_config));else value_set(&out->param[3],eq_factory_ull_bypass_config,sizeof(eq_factory_ull_bypass_config));}
  /* S mini Primary: the ULL bass flag also loads its bass cut as one unity stage. */
- int smini_primary=profile==EQ_SMINI_PRIMARY_PROFILE || profile==EQ_FITELITE_PRIMARY_PROFILE;
- if(profile==EQ_SMINI_PRIMARY_PROFILE && (eq_factory_flags&EQ_FACTORY_ULL_BASS_BYPASS))value_set(&out->param[3],eq_factory_smini_primary_bypass_config,sizeof(eq_factory_smini_primary_bypass_config));
+ int smini_primary=profile==EQ_SMINI_PRIMARY_PROFILE || profile==EQ_FITELITE_PRIMARY_PROFILE || profile==EQ_S2PRO_PRIMARY_PROFILE;
+ /* S2 Pro Primary: its one factory stage (a bass shelf) is loaded as the same unity stage. */
+ if((profile==EQ_SMINI_PRIMARY_PROFILE || profile==EQ_S2PRO_PRIMARY_PROFILE) && (eq_factory_flags&EQ_FACTORY_ULL_BASS_BYPASS))value_set(&out->param[3],eq_factory_smini_primary_bypass_config,sizeof(eq_factory_smini_primary_bypass_config));
  /* FIT Elite Primary: the bass cut flag makes the first of its four factory stages unity. */
  if(profile==EQ_FITELITE_PRIMARY_PROFILE && (eq_factory_flags&EQ_FACTORY_ULL_BASS_BYPASS))value_set(&out->param[3],fitelite0409_eq_primary_bypass_config,sizeof(fitelite0409_eq_primary_bypass_config));
  if(!spec->kind)return 1;
@@ -84,9 +85,9 @@ static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *o
   * floor(2^57 / 67243082) fits signed Q30; its exact product with Q27 pregain
   * is <= unity. Flooring again while combining cannot introduce extra gain.
   * The S mini Media stage has the same disabled shape and the same pregain,
-  * and so do the ACE's three Media stages. */
- int ace_media=profile>EQ_ACE_ULL2_PROFILE && profile<EQ_PROFILE_COUNT;
- if(profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_MEDIA_PROFILE || profile==EQ_FITELITE_MEDIA_PROFILE || ace_media){
+  * and so do the ACE's three Media stages and the S2 Pro Media stage. */
+ int ace_media=profile>EQ_ACE_ULL2_PROFILE && profile<EQ_S2PRO_PROFILE_BASE;
+ if(profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_MEDIA_PROFILE || profile==EQ_FITELITE_MEDIA_PROFILE || ace_media || profile==EQ_S2PRO_MEDIA_PROFILE){
   if(p->baseline_size[2]!=16 || get32(p->baseline[2]+12)!=67243082U)return 0;
   stages[preamp_index].coeff[0]=(int)(((u64)(u32)stages[preamp_index].coeff[0]*2143197244U)>>30);
  }
@@ -133,6 +134,9 @@ static int get_state(const struct eq_identity *id,const struct eq_route *r,eq_ge
 static int mbdrc_expander_state(const unsigned char *b,u32 n){
  if(n<20)return -1;u32 bands=get32(b),channels=get32(b+16);int fit=eq_device==EQ_DEVICE_FITELITE0409;
  if(fit){if((bands!=5 && bands!=10) || get32(b+4)>1 || channels<1 || channels>2)return -1;}
+ /* The S2 Pro (pineapple_qrd): a 1-band Primary expander and 10-band ULL and Media
+  * expanders whose second header word is 0 (tools/patch_mbdrc_expander_s2pro.py). */
+ else if(eq_device==EQ_DEVICE_S2PRO1126){if(!((bands==1 && get32(b+4)==1) || (bands==10 && !get32(b+4))) || channels<1 || channels>2)return -1;}
  else if((bands!=1 && bands!=4 && bands!=10) || get32(b+4)!=1 || channels<1 || channels>3)return -1;
  u32 start=20+4*bands,stride=108*bands-4;if(n!=start+stride*channels)return -1;
  int checked=0,negative=0;
@@ -152,14 +156,23 @@ static int read_module(const struct eq_identity *id,const struct eq_route *r,eq_
 #define EQ_FACTORY_GAIN_VALUE 0x08001006
 /* One line per route: the expander verdict (1 neutral, 0 factory, -1 not read) and the
  * Media Gain value in Q13 (-1 not read or no Gain module on this path). */
+#define EQ_FACTORY_MSIIR_CONFIG 0x08001022
+#define EQ_S2PRO_MEDIA_TUNING 0x434f
 static void print_factory_modules(const struct eq_identity *id,const struct eq_route *r,eq_get_fn get){
  u32 expander,gain;eq_factory_modules(r->profile,&expander,&gain);if(!expander && !gain)return;
+ /* S2 Pro Media: the factory tuning filter the bass flag flattens. 1 all unity, 0 the factory
+  * stages, -1 not read or neither. Printed on that path only, as a third field. */
+ int tuning=-2;
+ if(r->profile==EQ_S2PRO_MEDIA_PROFILE){const unsigned char *t;u32 n;tuning=-1;
+  if(read_module(id,r,get,EQ_S2PRO_MEDIA_TUNING,EQ_FACTORY_MSIIR_CONFIG,908,&t,&n) && n==128)tuning=!memcmp(t,eq_factory_s2pro_media_tuning_flat,128)?1:!memcmp(t,eq_factory_s2pro_media_tuning_stock,128)?0:-1;
+  if(eq_io_fatal)return;}
  const unsigned char *data;u32 size;int expander_state=-1;long gain_value=-1;
  if(expander && read_module(id,r,get,expander,EQ_FACTORY_MBDRC_CONFIG,4096,&data,&size))expander_state=mbdrc_expander_state(data,size);
  if(eq_io_fatal)return;
  if(gain && read_module(id,r,get,gain,EQ_FACTORY_GAIN_VALUE,4,&data,&size) && size==4)gain_value=get32(data);
  if(eq_io_fatal)return;
- printf("json={\"op\":\"factory\",\"session\":%u,\"path\":\"%s\",\"expander\":%d,\"gain_q13\":%ld}\n",r->session_id,eq_profile(r->profile)->name,expander_state,gain_value);fflush(0);
+ printf("json={\"op\":\"factory\",\"session\":%u,\"path\":\"%s\",\"expander\":%d,\"gain_q13\":%ld",r->session_id,eq_profile(r->profile)->name,expander_state,gain_value);
+ if(tuning>-2)printf(",\"tuning\":%d",tuning);printf("}\n");fflush(0);
 }
 static int make_plan(const struct eq_state *source,const struct eq_state *target,int restore,struct eq_plan *p){
  memset(p,0,sizeof(*p));p->state[0]=*source;if(!value_equal(&source->param[2],&target->param[2]))return 0;u32 order[3]={3,1,0};if(restore && get32(target->param[0].data)==0){order[0]=0;order[1]=3;order[2]=1;}

@@ -32,12 +32,20 @@ static int eq_fit(void){return eq_device==EQ_DEVICE_FITELITE0409;}
 static const char *eq_hal_pid_property(void){return eq_fit()?"init.svc_debug_pid.vendor.audio-hal-aidl":"init.svc_debug_pid.vendor.audio-hal";}
 static const char *eq_hal_state_property(void){return eq_fit()?"init.svc.vendor.audio-hal-aidl":"init.svc.vendor.audio-hal";}
 static const char *eq_hal_command(void){return eq_fit()?"/vendor/bin/hw/audiohalservice.qti":"/vendor/bin/hw/android.hardware.audio.service_64";}
-static u64 eq_session_pool_offset(void){return eq_fit()?0x34368:0x2ac88;}
+/* Pocket S2 Pro 1126: the kalama HAL names; its libagm (pinned by support_guard, a CFI
+ * build with no sess_pool symbol) keeps its session pool pointer at 0x2deb8 (read on the
+ * device 2026-12-14: 27 idle sessions walk with matching back pointers). */
+static int eq_s2pro(void){return eq_device==EQ_DEVICE_S2PRO1126;}
+static u64 eq_session_pool_offset(void){return eq_device==EQ_DEVICE_FITELITE0409?0x34368:eq_device==EQ_DEVICE_S2PRO1126?0x2deb8:0x2ac88;}
 /* The speaker backend: kalama WSA codec DMA (AIF 7, one device calibration key), FIT
  * Elite secondary MI2S to its smart amplifiers (AIF 16, no device calibration key). */
 static int eq_speaker_device(const char *name,u32 aif,const struct eq_keys *dg,const struct eq_keys *dc){
  if(dg->n!=1 || !key_equals(dg,0xa2000000,0xa2000001))return 0;
  if(eq_fit())return !strcmp(name,"MI2S-LPAIF-RX-SECONDARY") && aif==16 && dc->n==0;
+ /* S2 Pro: the same backend name as AIF 11 with no device calibration key (read on the
+  * device 2026-12-14 on a playing direct-PCM Media route; session, graph, AIF and device
+  * fields all sat at the kalama offsets). */
+ if(eq_s2pro())return !strcmp(name,"CODEC_DMA-LPAIF_WSA-RX-0") && aif==11 && dc->n==0;
  return !strcmp(name,"CODEC_DMA-LPAIF_WSA-RX-0") && aif==7 && dc->n==1 && key_equals(dc,0xa9000000,2);
 }
 static int identity_read(struct eq_identity *id){

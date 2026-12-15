@@ -43,7 +43,7 @@ final class LiveDsp {
             "^json=\\{\"op\":\"get\",\"session\":[0-9]{1,10},\"profile\":\"([a-z0-9_]{1,32})\",");
     private static final Pattern FACTORY = Pattern.compile(
             "^json=\\{\"op\":\"factory\",\"session\":[0-9]{1,10},\"path\":\"([a-z0-9_]{1,32})\","
-                    + "\"expander\":(-1|0|1),\"gain_q13\":(-1|[0-9]{1,10})\\}$");
+                    + "\"expander\":(-1|0|1),\"gain_q13\":(-1|[0-9]{1,10})(?:,\"tuning\":(-1|0|1))?\\}$");
 
     final String device;
     final int flags;
@@ -150,6 +150,8 @@ final class LiveDsp {
         int[] expander = {-1, -1, -1};
         int gain = -1;
         boolean mediaFactoryLine = false;
+        // S2 Pro Media tuning filter: -2 no such field, -1 not read, 0 factory, 1 flat.
+        int tuning = -2;
         for (String line : output.split("\\r?\\n")) {
             Matcher state = STATE.matcher(line);
             if (state.find()) { known.add(state.group(1)); continue; }
@@ -163,6 +165,10 @@ final class LiveDsp {
                 // One route with the factory expander outweighs any neutral one of the same group.
                 if (group >= 0 && verdict >= 0) expander[group] = expander[group] < 0 ? verdict : Math.min(expander[group], verdict);
                 long value = Long.parseLong(factory.group(3));
+                if (group == EXPANDER_MEDIA && factory.group(4) != null) {
+                    int flat = Integer.parseInt(factory.group(4));
+                    tuning = tuning < -1 ? flat : Math.min(tuning, flat);
+                }
                 if (group == EXPANDER_MEDIA && value >= 0) {
                     int unity = value == UNITY_Q13 ? 1 : 0;
                     gain = gain < 0 ? unity : Math.min(gain, unity);
@@ -181,7 +187,8 @@ final class LiveDsp {
         String device = fields.get("eq_device_profile");
         if (!"1".equals(fields.get("eq_supported")) || device == null
                 || !("evo0708".equals(device) || "dmg0708".equals(device) || "dmg0303".equals(device)
-                || "smini0123".equals(device) || "fitelite0409".equals(device) || "ace0728".equals(device))) {
+                || "smini0123".equals(device) || "fitelite0409".equals(device) || "ace0728".equals(device)
+                || "s2pro1126".equals(device))) {
             return failed("0".equals(fields.get("eq_supported")) ? Why.UNSUPPORTED : Why.FAILED);
         }
         int flags;
@@ -203,9 +210,19 @@ final class LiveDsp {
         // The FIT Elite has no bass cut on ULL: its ULL stage is the one the module adds, so only
         // a Primary read shows the bass switch there.
         boolean fit = "fitelite0409".equals(device);
-        boolean ull = !fit && (known.contains("ull1") || known.contains("ull2")) || smini && known.contains("primary");
-        Why ullWhy = !fit && (read.contains("ull1") || read.contains("ull2")) || smini && read.contains("primary")
+        // The S2 Pro's bass switch is on the ULL stages and the game (Primary) stage, like the S mini's;
+        // its Media level switch is a Gain block only, like the ACE's.
+        boolean gameBass = smini || "s2pro1126".equals(device);
+        boolean ull = !fit && (known.contains("ull1") || known.contains("ull2")) || gameBass && known.contains("primary");
+        Why ullWhy = !fit && (read.contains("ull1") || read.contains("ull2")) || gameBass && read.contains("primary")
                 ? Why.FAILED : Why.NO_PLAYBACK;
+        // S2 Pro: the cut switch also flattens the Media tuning filter. A Media read that agrees with
+        // the calibration's flag counts as a read of the switch; one that disagrees fails it.
+        if ("s2pro1126".equals(device) && tuning > -2) {
+            boolean agrees = tuning == ((flags & ULL_BASS_BYPASS) != 0 ? 1 : 0);
+            if (agrees) ull = true;
+            else { ull = false; ullWhy = Why.FAILED; }
+        }
         String pregainPath = smini ? "primary" : "media_shared";
         boolean pregain = (dmg || smini) && known.contains(pregainPath);
         boolean mediaRouteRead = false;
@@ -287,7 +304,9 @@ final class LiveDsp {
     String summary() {
         boolean smini = "smini0123".equals(device) || "fitelite0409".equals(device);
         StringBuilder line = new StringBuilder("fitelite0409".equals(device) ? "Primary bass cut: " : "ULL bass cut: ")
-                .append(describe(ullBass(), ullWhy, "fitelite0409".equals(device) ? "Primary" : smini ? "ULL or game" : "ULL", "bypass"))
+                .append(describe(ullBass(), ullWhy, "fitelite0409".equals(device) ? "Primary"
+                        : "s2pro1126".equals(device) ? "ULL, game or Media"
+                        : smini ? "ULL or game" : "ULL", "bypass"))
                 .append(" · Media gain: ").append(describe(mediaGain(), mediaWhy, smini ? "Media or game" : "Media",
                         "0 dB" + (mediaGainPartial() && mediaGain() != Reading.NOT_READ ? " (part read)" : "")));
         for (int group = 0; group < 3; group++) {

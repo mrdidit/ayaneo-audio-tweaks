@@ -47,6 +47,72 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
+In short: this version adds the Pocket S2 Pro and, on that device only, a
+volume bar in the app's own look. The sound of the other devices does not
+change. The small helper program behind the Speaker EQ is new on every
+device, because it had to learn the S2 Pro; on the others it does the same
+as before.
+
+Pocket S2 Pro (testing), firmware 01.00_20251126_private_user
+- Speaker EQ for games and for music, with the spectrum bars.
+- The Tweaks page: the three software expander switches, the volume curve,
+  Exact volume, Game audio path, 24-bit output and the speaker idle
+  detector.
+- Disable factory cuts. The S2 Pro's speakers are tuned thin at the
+  factory, with bass cuts for games and a tuning filter for music. This one
+  switch removes them all, so you start from a flat sound and shape it
+  yourself with the Speaker EQ.
+- Remove Media volume reduction takes away the factory -4.5 dB on music and
+  video.
+Support is marked "testing", like the S mini, FIT Elite and ACE: it was
+tested on one device.
+
+Themed volume bar (Pocket S2 Pro only, experimental)
+Press a volume key and, instead of Android's volume panel, you get a slim
+bar in the colours of your theme, with one block per volume step and the
+step number in the current block.
+- It is off until you switch it on: Tweaks page, "Volume bar", Themed
+  volume bar.
+- Position puts it at the top, bottom, left or right of the screen.
+- Holding a volume key keeps stepping.
+- It only replaces the panel for media volume. Calls and other volume types
+  still show Android's panel.
+Three things to know:
+- How it works. Android only lets an app see the volume keys through an
+  "accessibility service". The app's service gets every key press, acts on
+  volume up and volume down, passes every other key on unchanged, and
+  stores nothing.
+- Updating from a file. If you install a new version from an APK file while
+  the bar is on, switch the bar off first and on again afterwards. Updating
+  from inside the app (Settings, Updates) needs nothing.
+- If the switch asks for a restart, restart once and switch it on again.
+  Android sometimes only notices the service after a restart.
+
+On all devices
+- "Ayaneo Audio Tweaks volume bar" is listed in Android's Accessibility
+  settings on every device. Outside the Pocket S2 Pro it has no use. The
+  service is built to switch itself off there, and on a Pocket DMG Android
+  did not let it be switched on at all.
+- "Restore original settings" and "Remove everything" also switch the
+  volume bar off.
+
+Tested
+- Pocket S2 Pro: all tweaks applied and verified after a restart, Speaker
+  EQ on and off, the spectrum bars, a game returning from the background
+  with no pop, switching the game audio path from Ultra low latency to
+  Primary, low volume steps, the volume bar in all four positions, and
+  Restore original settings, Remove everything and a fresh install.
+- Pocket DMG (0708 and 0303), Pocket EVO, Pocket S mini, Pocket FIT Elite
+  and Pocket ACE: 0.9.0 installed over 0.8.1 on each, and everything works
+  as before.
+- On a Pocket DMG the Accessibility entry was tried by hand: Android
+  refused to switch it on as a restricted setting, also after "Allow
+  restricted settings".
+
+After the update, press Apply selections once and restart, as the Overview
+page will tell you.
+
+From 0.8.1
 - Fixed: with "Exact volume for low latency games" on, a game coming back
   from the background popped on the speakers of the Pocket DMG, EVO, S mini
   and ACE. The switch now also loads a speaker calibration whose low latency
@@ -462,6 +528,8 @@ Supported device profiles (exact model, type and firmware required):
 - Pocket EVO / AR07: 01.00_20250708_private_user (0708)
 - Pocket S mini / AR16: 01.00_20260123_private_user (0123, Testing; GameWindow 1.5.106)
 - Pocket FIT Elite: 01.00_20260409_private_user (0409, Testing)
+- Pocket ACE / AR06: 01.00_20250728_private_user (0728, Testing)
+- Pocket S2 Pro: 01.00_20251126_private_user (1126, Testing)
 The app verifies each profile's own audio files and the inspected AYA GameWindow
 APK before applying fixes. Files mixed between devices or builds are rejected.
 

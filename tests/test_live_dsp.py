@@ -200,6 +200,39 @@ public final class LiveDspHarness {
         later = answer(device='smini0123', flags=24, active=0)
         self.assertIn('Media expander: off, read from DSP', self.read(first, later)[1])
 
+    def test_s2pro_cut_switch_is_read_on_games_and_on_the_media_tuning_filter(self):
+        def factory(session, path, expander, gain=-1, tuning=None):
+            extra = '' if tuning is None else f',"tuning":{tuning}'
+            return (f'json={{"op":"factory","session":{session},"path":"{path}","expander":{expander},'
+                    f'"gain_q13":{gain}{extra}}}\n')
+        def media(tuning, gain=8192):
+            return get(126, 'media_shared') + state(126, 'media_shared', 4) + factory(126, 'media_shared', 1, gain, tuning)
+        # Switch on, Media filter flat: the switch is read from the Media path alone.
+        reading, summary = self.read(answer(media(1), device='s2pro1126', flags=24))
+        self.assertEqual(reading[0], 'ACTIVE')
+        self.assertIn('ULL bass cut: bypass, read from DSP', summary)
+        self.assertIn('Media gain: 0 dB, read from DSP', summary)
+        # Switch off, factory filter: read as factory.
+        self.assertEqual(self.read(answer(media(0, 4879), device='s2pro1126', flags=0))[0][0], 'FACTORY')
+        # The filter disagrees with the calibration's flag, either way, or is neither: not read, failed.
+        for flags, tuning in ((24, 0), (0, 1), (24, -1), (0, -1)):
+            reading, summary = self.read(answer(media(tuning), device='s2pro1126', flags=flags))
+            self.assertEqual(reading[0], 'NOT_READ', (flags, tuning))
+            self.assertIn('ULL bass cut: not read, the last check failed', summary)
+        # A disagreeing Media filter outweighs a game path read in the same answer.
+        both = get(5, 'primary') + state(5, 'primary') + media(0)
+        self.assertEqual(self.read(answer(both, device='s2pro1126', flags=8))[0][0], 'NOT_READ')
+        # Games alone read the switch too: the game (Primary) path or a ULL path.
+        for path in ('primary', 'ull1', 'ull2'):
+            game = get(5, path) + state(5, path) + factory(5, path, 1)
+            self.assertEqual(self.read(answer(game, device='s2pro1126', flags=8))[0][0], 'ACTIVE', path)
+        # No playback at all: named with all three paths.
+        _, summary = self.read(answer(device='s2pro1126', flags=8, active=0))
+        self.assertIn('ULL bass cut: not read, no ULL, game or Media playback', summary)
+        # The field means nothing on another device.
+        reading, _ = self.read(answer(media(1), device='smini0123', flags=8))
+        self.assertEqual(reading[0], 'NOT_READ')
+
     def test_a_later_step_on_another_path_keeps_the_reason_of_the_step_that_read_a_path(self):
         def factory(session, path, expander):
             return (f'json={{"op":"factory","session":{session},"path":"{path}","expander":{expander},'

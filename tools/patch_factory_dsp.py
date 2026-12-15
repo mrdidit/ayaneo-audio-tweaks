@@ -22,6 +22,7 @@ import patch_mbdrc_expander_0303 as dmg0303
 import patch_mbdrc_expander_evo as evo0708
 import patch_mbdrc_expander_smini as smini0123
 import patch_mbdrc_expander_ace as ace0728
+import patch_mbdrc_expander_s2pro as s2pro1126
 import patch_ull_open_level as ull_open
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,6 +74,21 @@ STOCK_SMINI_PRIMARY_CONFIG = bytes.fromhex(
 UNITY_STAGE_CONFIG = (struct.pack('<IIIHH', 1, 6, 0, 0, 1) + struct.pack('<5i', 1 << 30, 0, 0, 0, 0)
                       + struct.pack('<hh', 2, 0))
 PRIMARY_STREAMS = ((0xa100000e, 1), (0xa100000e, 2), (0xa1000018, 1))
+# Pocket S2 Pro Primary (game, low latency) filter stage: switched on with unity pregain and
+# one factory stage on L+R, a bass shelf of about -8 dB below 250 Hz (-6.6 dB at 500 Hz).
+STOCK_S2PRO_PRIMARY_CONFIG = bytes.fromhex(
+    '010000000600000000000000000001006658f53dde64f58a36e97137b16e3b8b714bad3502000000')
+# Pocket S2 Pro Media tuning filter 0x434f: switched on, unity pregain, five factory stages on
+# every channel: a bass shelf of -8 dB below 250 Hz, dips near 500 Hz and 1 kHz, -8 dB above
+# 8 kHz and a -6 dB notch at 4 kHz. The bass flag makes all five stages unity (decided
+# 2026-12-14: no factory cut stays on the S2 Pro; the Speaker EQ does the shaping).
+STOCK_S2PRO_MEDIA_TUNING_CONFIG = bytes.fromhex(
+    '01000000feffffff0700ffff00000500da2ef83e0daa8e856456913b52f2a08584cd9b3a8d5d873f31e48f83'
+    '1a863e3d31e48f83a8e3c53c6b818f3f0e34058580922a3c0e340585eb13ba3bcdc74d3f4e467fc901b05b13'
+    '1c78e7b0f2e62c1d5721393fd19fd893557fa93dd19fd893ada0e23c020002000200010002000000')
+S2PRO_MEDIA_TUNING_BYPASS = (STOCK_S2PRO_MEDIA_TUNING_CONFIG[:16] + struct.pack('<5i', 1 << 30, 0, 0, 0, 0) * 5
+                             + struct.pack('<6h', 2, 2, 2, 2, 2, 0))
+assert len(S2PRO_MEDIA_TUNING_BYPASS) == len(STOCK_S2PRO_MEDIA_TUNING_CONFIG) == 128
 PROFILES = {
     '0708': {
         'legacy': dmg0708, 'max_mask': 31, 'asset_dir': PAYLOAD / 'config',
@@ -126,6 +142,23 @@ PROFILES = {
         'media_gain_only': (0x42e6, 0x19716, 0xed3fc, 0x16a7),
         # Primary filter stage: instance, CONFIG slot, CONFIG POOL offset, pregain slot.
         'primary_stage': (0x40e6, 0x1a4b2, 0x225be8, 0x1a4ae),
+    },
+    # Pocket S2 Pro: its own platform (pineapple) and calibration file, speaker graphs laid out
+    # like the S mini's with other module instances. The two ULL filter stages hold the very
+    # payload of the DMG's (STOCK_ULL) through two CDDO slots.
+    's2pro1126': {
+        'legacy': s2pro1126, 'max_mask': 31, 'asset_dir': PAYLOAD / 'config/s2pro1126',
+        'source': ROOT / 'diagnostics/pocket-s2-pro-20261214/QRD_acdb_cal.acdb',
+        'ull': ((0xb000004c, 0x433c, 0x1c652), (0xb000004d, 0x433e, 0x1c686)),
+        'ull_pool': 0x250f50,
+        # One Media Gain block (-4.5 dB) on every speaker Media graph: instance, CDDO slot,
+        # POOL offset, Q13 stock value. The Primary Gain block is unity; the two ULL Gain
+        # blocks hold -2 dB and keep it.
+        'gain_block': (0x4337, 0x1a9fa, 0x254de8, 0x130f),
+        # Primary filter stage: instance, CONFIG slot, CONFIG POOL offset.
+        'primary_shelf': (0x433b, 0x1b986, 0x25818c),
+        # Media tuning filter stage: instance, CONFIG slot, CONFIG POOL offset.
+        'media_shelf': (0x434f, 0x1aa0a, 0x24c5a0),
     },
 }
 MEDIA_GAINS = (
@@ -255,6 +288,76 @@ def validate_source(source, profile):
                     for stream, inst in PRIMARY_STREAMS}
         require({tuple(sorted(keys)) for keys, sgs in graphs if sg in sgs} == expected,
                 'Unexpected S mini Primary graph scope')
+    if 'gain_block' in spec:
+        sg = MEDIA_SUBGRAPH
+        instance, slot, pool, gain = spec['gain_block']
+        require([m for m in inventory if (m[0], m[3]) == (sg, instance)] ==
+                [(sg, 2, 0x07001002, instance)], 'Unexpected S2 Pro Media Gain module identity')
+        rows = [r for r in refs if (r.subgraph, r.instance) == (sg, instance)]
+        require(len(rows) == 2 and all(r.keys == () for r in rows) and
+                {r.parameter: r.payload for r in rows} == {
+                    GAIN_VALUE: struct.pack('<I', gain), GLOBAL_ENABLE: struct.pack('<I', 1)},
+                'Unexpected S2 Pro Media Gain parameters/calibration keys')
+        row, = [r for r in rows if r.parameter == GAIN_VALUE]
+        require((row.pointer_offset, row.pool_offset) == (slot, pool), 'Unexpected S2 Pro Media Gain reference')
+        require(offset_occurrences(source, pool) == [slot], 'Unexpected S2 Pro Media Gain payload consumers')
+        # Media has two filter stages: 0x40e5 is off at the factory (its -6 dB pregain is
+        # inactive); 0x434f is the factory's speaker tuning, on (see 'media_shelf').
+        stage = {r.parameter: r.payload for r in refs if (r.subgraph, r.instance) == (sg, 0x40e5)}
+        require(stage.get(GLOBAL_ENABLE) == struct.pack('<I', 0) and stage.get(PREGAIN) == STOCK_MEDIA_PREGAIN,
+                'Unexpected S2 Pro Media filter stage state')
+        tuning = {r.parameter: r.payload for r in refs if (r.subgraph, r.instance) == (sg, 0x434f)}
+        require(tuning == {GLOBAL_ENABLE: struct.pack('<I', 1),
+                           CHANNEL_ENABLE: struct.pack('<4I', 1, 0xfffffffe, 0xffff0007, 1),
+                           PREGAIN: struct.pack('<4I', 1, 0xfffffffe, 0xffff0007, 1 << 27),
+                           MSIIR_CONFIG: STOCK_S2PRO_MEDIA_TUNING_CONFIG},
+                'Unexpected S2 Pro Media tuning stage state')
+        t_instance, t_slot, t_pool = spec['media_shelf']
+        require([m for m in inventory if (m[0], m[3]) == (sg, t_instance)] ==
+                [(sg, 2, 0x07001014, t_instance)], 'Unexpected S2 Pro Media tuning module identity')
+        t_rows = [r for r in refs if (r.subgraph, r.instance) == (sg, t_instance)]
+        require(len(t_rows) == 4 and all(r.keys == () for r in t_rows), 'Unexpected S2 Pro Media tuning rows')
+        t_config, = [r for r in t_rows if r.parameter == MSIIR_CONFIG]
+        require((t_config.pointer_offset, t_config.pool_offset) == (t_slot, t_pool),
+                'Unexpected S2 Pro Media tuning references')
+        require(offset_occurrences(source, t_pool) == [t_slot], 'Unexpected S2 Pro Media tuning consumers')
+        speaker = {sgid for keys, sgs in graphs for sgid in sgs
+                   if 0xa1000000 in dict(keys) and dict(keys).get(0xa2000000) == 0xa2000001
+                   and dict(keys).get(0xac000000, 0xac000002) == 0xac000002}
+        gains = {(m[0], m[3]) for m in inventory if m[2] == 0x07001002 and m[0] in speaker}
+        require(gains == {(sg, instance), (0xb0000025, 0x433a), (0xb000004c, 0x41f3), (0xb000004d, 0x433d)},
+                'Unexpected S2 Pro speaker Gain modules')
+        require({r.parameter: r.payload for r in refs if (r.subgraph, r.instance) == (0xb0000025, 0x433a)} ==
+                {GAIN_VALUE: UNITY_GAIN, GLOBAL_ENABLE: struct.pack('<I', 1)}, 'Unexpected S2 Pro LL Gain block')
+        for owner in ((0xb000004c, 0x41f3), (0xb000004d, 0x433d)):
+            require({r.parameter: r.payload for r in refs if (r.subgraph, r.instance) == owner} ==
+                    {GAIN_VALUE: struct.pack('<I', 0x196b), GLOBAL_ENABLE: struct.pack('<I', 1)},
+                    'Unexpected S2 Pro ULL Gain block')
+        expected = {tuple(sorted(((0xa1000000, stream), (0xa2000000, 0xa2000001),
+                                  (0xab000000, inst), (0xac000000, 0xac000002))))
+                    for stream, inst in ((0xa1000001, 1), (0xa1000001, 2), (0xa100000a, 1), (0xa100000f, 1))}
+        require({tuple(sorted(keys)) for keys, sgs in graphs if sg in sgs} == expected,
+                'Unexpected S2 Pro Media graph scope')
+    if 'primary_shelf' in spec:
+        sg = PRIMARY_SUBGRAPH
+        instance, config_slot, config_pool = spec['primary_shelf']
+        require([m for m in inventory if (m[0], m[3]) == (sg, instance)] ==
+                [(sg, 2, 0x07001014, instance)], 'Unexpected S2 Pro Primary MSIIR module identity')
+        rows = [r for r in refs if (r.subgraph, r.instance) == (sg, instance)]
+        require(len(rows) == 4 and all(r.keys == () for r in rows) and
+                {r.parameter: r.payload for r in rows} == {
+                    GLOBAL_ENABLE: struct.pack('<I', 1), CHANNEL_ENABLE: struct.pack('<4I', 1, 6, 0, 1),
+                    PREGAIN: UNITY_MEDIA_PREGAIN, MSIIR_CONFIG: STOCK_S2PRO_PRIMARY_CONFIG},
+                'Unexpected S2 Pro Primary MSIIR parameters/calibration keys')
+        config, = [r for r in rows if r.parameter == MSIIR_CONFIG]
+        require((config.pointer_offset, config.pool_offset) == (config_slot, config_pool),
+                'Unexpected S2 Pro Primary references')
+        require(offset_occurrences(source, config_pool) == [config_slot], 'Unexpected S2 Pro Primary filter consumers')
+        expected = {tuple(sorted(((0xa1000000, stream), (0xa2000000, 0xa2000001),
+                                  (0xab000000, inst), (0xac000000, 0xac000002))))
+                    for stream, inst in PRIMARY_STREAMS}
+        require({tuple(sorted(keys)) for keys, sgs in graphs if sg in sgs} == expected,
+                'Unexpected S2 Pro Primary graph scope')
     if media_gains(profile):
         for name, sg, instance, slot, pool, gain in media_gains(profile):
             require([m for m in inventory if (m[0], m[3]) == (sg, instance)] ==
@@ -287,6 +390,20 @@ def replacement(row, profile, mask):
         if mask & MEDIA_GAIN_UNITY and row.parameter == PREGAIN:
             require(row.payload == STOCK_MEDIA_PREGAIN, 'Unexpected S mini Primary pregain payload')
             return UNITY_MEDIA_PREGAIN
+    if 'primary_shelf' in PROFILES[profile] and mask & ULL_BASS_BYPASS and (
+            row.subgraph, row.instance, row.parameter) == (
+            PRIMARY_SUBGRAPH, PROFILES[profile]['primary_shelf'][0], MSIIR_CONFIG):
+        require(row.payload == STOCK_S2PRO_PRIMARY_CONFIG, 'Unexpected S2 Pro Primary filter payload')
+        return UNITY_STAGE_CONFIG
+    if 'media_shelf' in PROFILES[profile] and mask & ULL_BASS_BYPASS and (
+            row.subgraph, row.instance, row.parameter) == (
+            MEDIA_SUBGRAPH, PROFILES[profile]['media_shelf'][0], MSIIR_CONFIG):
+        require(row.payload == STOCK_S2PRO_MEDIA_TUNING_CONFIG, 'Unexpected S2 Pro Media tuning payload')
+        return S2PRO_MEDIA_TUNING_BYPASS
+    if mask & MEDIA_GAIN_UNITY and 'gain_block' in PROFILES[profile] and (
+            row.subgraph, row.instance, row.parameter) == (
+            MEDIA_SUBGRAPH, PROFILES[profile]['gain_block'][0], GAIN_VALUE):
+        return UNITY_GAIN
     if mask & ULL_BASS_BYPASS and row.parameter == MSIIR_CONFIG:
         if (row.subgraph, row.instance) in {(s, i) for s, i, _ in PROFILES[profile]['ull']}:
             stock = PROFILES[profile].get('ull_stock', STOCK_ULL)
@@ -378,8 +495,10 @@ def make_variant(source, profile, mask):
         'ull_bass_bypass': bool(mask & ULL_BASS_BYPASS),
         'media_gain_unity': bool(mask & MEDIA_GAIN_UNITY),
         'media_pregain_unity': bool(mask & MEDIA_GAIN_UNITY) and 'media_pregain' in spec,
-        'primary_bass_cut_bypass': bool(mask & ULL_BASS_BYPASS) and 'primary_stage' in spec,
+        'primary_bass_cut_bypass': bool(mask & ULL_BASS_BYPASS) and ('primary_stage' in spec or 'primary_shelf' in spec),
         'primary_pregain_unity': bool(mask & MEDIA_GAIN_UNITY) and 'primary_stage' in spec,
+        # Only where a Media tuning stage exists, so the other devices' manifests keep their bytes.
+        **({'media_tuning_filter_bypass': bool(mask & ULL_BASS_BYPASS)} if 'media_shelf' in spec else {}),
         'factory_changes': edits, 'appended_pool_bytes': len(appended),
         'audit': {'calibration_references': len(refs), 'all_unselected_payloads_identical': True,
                   'all_original_pool_bytes_preserved_from_expander_base': True,
@@ -505,6 +624,9 @@ def render_native(manifests):
               'static const unsigned char eq_factory_dmg_media_unity_pregain[16] = {' + ','.join(map(str, UNITY_MEDIA_PREGAIN)) + '};',
               '/* S mini Primary: the ULL bass flag loads one unity stage; the Media gain flag loads unity pregain. */',
               'static const unsigned char eq_factory_smini_primary_bypass_config[40] = {' + ','.join(map(str, UNITY_STAGE_CONFIG)) + '};',
+              '/* S2 Pro Media tuning filter 0x434f, read only: the factory stages, and all unity under the bass flag. */',
+              'static const unsigned char eq_factory_s2pro_media_tuning_stock[128] = {' + ','.join(map(str, STOCK_S2PRO_MEDIA_TUNING_CONFIG)) + '};',
+              'static const unsigned char eq_factory_s2pro_media_tuning_flat[128] = {' + ','.join(map(str, S2PRO_MEDIA_TUNING_BYPASS)) + '};',
               '#endif', '']
     return '\n'.join(lines)
 

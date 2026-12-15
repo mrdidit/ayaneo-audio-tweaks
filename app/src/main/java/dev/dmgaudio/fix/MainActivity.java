@@ -153,6 +153,19 @@ public final class MainActivity extends Activity implements Help.Shower {
     private Segmented gamePathControl;
     private TextView gamePathDescription;
     private TextView gamePathNote;
+    private LinearLayout volumeBarCard;
+    private Switch volumeBarSwitch;
+    private TextView volumeBarNote;
+    private Segmented volumeBarPosition;
+    // The themed volume bar's switch shows what Android has: read once, then after each change.
+    static final String VOLUME_BAR_REFUSED = "Android refused the volume bar service. Open this app's "
+            + "info in Android's settings, choose \"Allow restricted settings\" in the menu at the top right, "
+            + "then switch the bar on again.";
+    static final String VOLUME_BAR_UNKNOWN = "Android does not know the volume bar service yet. "
+            + "Nothing was changed. Restart the device once, then switch the bar on.";
+    private boolean volumeBarKnown, volumeBarBusy, volumeBarSetting;
+    // After an update Android may have taken the service out of its list: switched on again once.
+    private boolean volumeBarRetried, volumeBarAutomatic;
     private TextView exactVolumeNote;
     private Segmented eqModeControl;
     private Segmented volumeModeControl;
@@ -1064,6 +1077,39 @@ public final class MainActivity extends Activity implements Help.Shower {
         gamePathControl.setListener(position -> updateControls());
         gamePathCard.setVisibility(View.GONE);
 
+        // Themed volume bar: its own switch, in effect at once, no Apply and no restart.
+        volumeBarCard = Ui.card(this);
+        Ui.add(body, volumeBarCard, 12);
+        volumeBarCard.addView(Ui.caption(this, "Volume bar · Experimental"));
+        volumeBarSwitch = option(volumeBarCard, "Themed volume bar",
+                Ui.label(this, "Optional · Shows the volume in the app's theme instead of Android's panel.", 13,
+                        Ui.MUTED), 8);
+        Ui.add(volumeBarCard, Ui.label(this, "Position", 13, Ui.MUTED), 10);
+        volumeBarPosition = new Segmented(this, VolumeBar.POSITION_LABELS);
+        volumeBarPosition.setContentDescription("Volume bar position");
+        Ui.add(volumeBarCard, volumeBarPosition, 4);
+        String savedPosition = VolumeBar.validPosition(getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE)
+                .getString(VolumeBar.POSITION, null));
+        for (int index = 0; index < VolumeBar.POSITIONS.length; index++) {
+            if (VolumeBar.POSITIONS[index].equals(savedPosition)) volumeBarPosition.setSelection(index);
+        }
+        // The service reads the place at each showing: in effect at the next key press.
+        volumeBarPosition.setListener(position -> getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE).edit()
+                .putString(VolumeBar.POSITION, VolumeBar.POSITIONS[position]).apply());
+        Help.set(volumeBarPosition, "Volume bar position", "Where the bar appears. Top and Bottom show it lying "
+                + "flat, Left and Right upright and just as slim on that edge. In effect at the next volume key press.");
+        volumeBarNote = Ui.label(this, "", 12, Ui.ACCENT);
+        LinearLayout.LayoutParams volumeBarNoteParams = new LinearLayout.LayoutParams(-1, -2);
+        volumeBarNoteParams.topMargin = dp(8);
+        volumeBarNoteParams.setMarginStart(dp(8));
+        volumeBarCard.addView(volumeBarNote, volumeBarNoteParams);
+        volumeBarNote.setVisibility(View.GONE);
+        Help.set(volumeBarSwitch, "Themed volume bar", VOLUME_BAR_HELP);
+        volumeBarSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (!volumeBarSetting) volumeBar(checked ? "on" : "off");
+        });
+        volumeBarCard.setVisibility(View.GONE);
+
         LinearLayout volume = Ui.card(this);
         Ui.add(body, volume, 12);
         volume.addView(Ui.caption(this, "Volume"));
@@ -1493,13 +1539,116 @@ public final class MainActivity extends Activity implements Help.Shower {
             + "default. Experimental. Needs Apply and a restart, also to change it back.";
 
     /** "ull" or "primary": what the device ships, from the backend, or null before a check. */
+    static final String VOLUME_BAR_HELP = "Replaces Android's volume panel with a bar in the app's theme: one block "
+            + "for each step, with the current step's number in its block. For this the app runs a small Android "
+            + "accessibility service. Android hands that service every key press; it acts on volume up and "
+            + "volume down only, passes every other key on unchanged and stores nothing. It reads no screen "
+            + "content. AYA GameWindow's own service stays as it is. With the screen off, during calls and when "
+            + "the switch is off, the keys work the stock way. Works at once, without Apply or a restart. "
+            + "Restore and Remove everything switch it off. Before installing an update from a file, switch "
+            + "the bar off.";
+
+    /** Pocket S2 Pro only for now: the one device whose volume panel and key handling were read. */
+    static boolean volumeBarOffered(Map<String, String> status) {
+        return "1".equals(status.get("supported")) && "1".equals(status.get("root"))
+                && "s2pro".equals(status.get("device_profile"));
+    }
+
+    /**
+     * Not while the volume bar is being switched: a switch-on still running would put the bar
+     * back after Restore or Remove everything had taken it out.
+     */
+    private void updateRecoveryButtons() {
+        restoreButton.setEnabled(!busy && !volumeBarBusy && "1".equals(status.get("root"))
+                && "1".equals(status.get("can_restore")));
+        removeAllButton.setEnabled(!busy && !volumeBarBusy && "1".equals(status.get("root")));
+    }
+
+    /** The device alone, root or not: what the service itself goes by. */
+    static boolean volumeBarDevice(Map<String, String> status) {
+        return "1".equals(status.get("supported")) && "s2pro".equals(status.get("device_profile"));
+    }
+
+    /** Shown where it is offered, and anywhere the service is still switched on, so it can go off. */
+    static boolean volumeBarShown(boolean offered, boolean listed) {
+        return offered || listed;
+    }
+
+    /**
+     * Reads or changes the switch. On: the component is enabled, then root adds it to Android's list.
+     * Off: the component is disabled first, which needs no root and stops the service on any device
+     * and firmware; root then takes the entry out of the list. The switch shows what Android has.
+     */
+    private void volumeBar(String action) {
+        volumeBarBusy = true;
+        volumeBarSwitch.setEnabled(false);
+        updateRecoveryButtons();
+        final boolean automatic = volumeBarAutomatic;
+        volumeBarAutomatic = false;
+        final android.content.SharedPreferences prefs = getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE);
+        VolumeBarService.restoreComponent(this);
+        if ("off".equals(action)) {
+            // Stops the service before root is asked, so off works without root too.
+            VolumeBarService.stopRunning();
+            prefs.edit().putBoolean(VolumeBar.WANTED, false).apply();
+        }
+        new Thread(() -> {
+            // The entry is written only once Android knows the service; before that Android removes it.
+            final boolean unknown = "on".equals(action) && !VolumeBarService.awaitKnown(MainActivity.this);
+            RootClient.Result result = unknown ? null : root.volumeBar(action);
+            Map<String, String> answer = unknown ? new LinkedHashMap<String, String>() : parseStatus(result.output);
+            boolean ok = !unknown && result.exitCode == 0 && "1".equals(answer.get("success"));
+            boolean listed = ok && "1".equals(answer.get("volume_bar"));
+            // Root worked and Android said no: a different advice than for missing root.
+            String error = answer.get("error");
+            final boolean refused = !ok && error != null && error.startsWith("Android ");
+            runOnUiThread(() -> {
+                volumeBarBusy = false;
+                if (isFinishing() || isDestroyed()) return;
+                updateRecoveryButtons();
+                if (ok && "status".equals(action) && !listed && !volumeBarRetried
+                        && prefs.getBoolean(VolumeBar.WANTED, false) && volumeBarOffered(status)) {
+                    // The bar was on and Android dropped it (an update installed from a file does
+                    // that on Android 14). Once per opening of the app; a refusal then shows as off.
+                    volumeBarRetried = true;
+                    volumeBarAutomatic = true;
+                    volumeBar("on");
+                    return;
+                }
+                // The automatic try was refused: it is not made again at the next opening. Every
+                // refused try is another entry Android removes. The switch brings it back.
+                if (automatic && !(ok && listed)) prefs.edit().putBoolean(VolumeBar.WANTED, false).apply();
+                if (ok) {
+                    if ("on".equals(action) && listed) prefs.edit().putBoolean(VolumeBar.WANTED, true).apply();
+                    volumeBarNote.setVisibility(View.GONE);
+                } else if ("off".equals(action) && !VolumeBarService.listed(this)) {
+                    // Root did not answer, but the service took its own entry out: nothing is left over.
+                    volumeBarNote.setVisibility(View.GONE);
+                } else {
+                    volumeBarNote.setText("off".equals(action)
+                            ? "The bar is off. Its entry in Android's list could not be removed; check that root is allowed."
+                            : unknown ? VOLUME_BAR_UNKNOWN
+                            : refused ? VOLUME_BAR_REFUSED
+                            : "The volume bar could not be switched. Check that root is allowed.");
+                    volumeBarNote.setVisibility(View.VISIBLE);
+                }
+                volumeBarKnown = ok || !"status".equals(action);
+                volumeBarSetting = true;
+                volumeBarSwitch.setChecked(ok ? listed
+                        : "status".equals(action) && volumeBarSwitch.isChecked());
+                volumeBarSetting = false;
+                if (ok || !"status".equals(action)) updateControls();
+            });
+        }, "volume-bar").start();
+    }
+
     static String gamePathFactory(Map<String, String> status) {
         String factory = status.get("game_path_factory");
         return "ull".equals(factory) || "primary".equals(factory) ? factory : null;
     }
 
     static String gamePathSummary(String factory, String device) {
-        if ("fitelite".equals(device)) {
+        if ("fitelite".equals(device) || "s2pro".equals(device)) {
             return "ull".equals(factory)
                     ? "Native Android games, GameNative, RetroArch · This firmware: Ultra low latency."
                     : "Native Android games, GameNative, RetroArch · This firmware: Low latency (Primary).";
@@ -1944,7 +2093,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         return recommendedVolumeCurve(status.get("device_profile"));
     }
 
-    /** The S mini's, FIT Elite's and ACE's are the curves their firmware already ships; the app does not replace them. */
+    /** The S mini's, FIT Elite's, ACE's and S2 Pro's are the curves their firmware already ships; the app does not replace them. */
     static String recommendedVolumeCurve(String device) {
         return "evo".equals(device)
                 ? "-56,-52,-48,-44,-40,-36,-32,-28,-24,-20,-16,-12,-8,-4,0"
@@ -1954,6 +2103,8 @@ public final class MainActivity extends Activity implements Help.Shower {
                 ? "-46,-32,-25.14,-20,-15.92,-12.29,-9.83,-7.93,-6.01,-4.53,-3.47,-2.34,-1.2,-0.5,0"
                 : "ace".equals(device)
                 ? "-45,-38.5,-28.57,-20,-13.67,-10.43,-8.57,-7.21,-5.66,-4.53,-3.53,-2.56,-1.6,-0.8,0"
+                : "s2pro".equals(device)
+                ? "-46,-32,-25.14,-20,-15.92,-12.29,-9.83,-7.93,-6.01,-4.53,-3.53,-2.56,-1.6,-0.8,0"
                 : "-53.26,-46.63,-40,-36.55,-32.53,-28.5,-25.05,-21.03,-17,-14.45,-11.48,-8.5,-5.95,-2.98,0";
     }
 
@@ -2625,6 +2776,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         Ui.add(body, dialogActions(restore, cancel), 16);
         final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
         restore.setOnClickListener(v -> {
+            if (volumeBarBusy) return;
             dialog.dismiss();
             perform("restore");
         });
@@ -2645,6 +2797,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         Ui.add(body, dialogActions(remove, cancel), 16);
         final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
         remove.setOnClickListener(v -> {
+            if (volumeBarBusy) return;
             dialog.dismiss();
             stopSample("Stopped to remove everything.");
             stopService(new Intent(this, RouteOverlayService.class));
@@ -2893,6 +3046,15 @@ public final class MainActivity extends Activity implements Help.Shower {
                     readRequestedSelections(action);
                 }
                 if (succeeded && restoring) {
+                    // The themed volume bar goes off with the rest: the backend took its entry out of
+                    // Android's list, and a service still running is stopped here (no root needed).
+                    VolumeBarService.stopRunning();
+                    getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE).edit()
+                            .putBoolean(VolumeBar.WANTED, false).apply();
+                    volumeBarKnown = false;
+                    volumeBarSetting = true;
+                    volumeBarSwitch.setChecked(false);
+                    volumeBarSetting = false;
                     // Original settings include no speaker EQ after the next restart.
                     getSharedPreferences(EqPrefs.FILE, 0).edit().putBoolean(EqPrefs.ON_INTENT, false).apply();
                 }
@@ -3168,12 +3330,15 @@ public final class MainActivity extends Activity implements Help.Shower {
     /** The devices the app has calibration files for. */
     static boolean knownDevice(String device) {
         return "evo".equals(device) || "dmg".equals(device) || "smini".equals(device) || "fitelite".equals(device)
-                || "ace".equals(device);
+                || "ace".equals(device) || "s2pro".equals(device);
     }
 
     /** On the S mini the bass switch also takes the factory bass cut off the game (Primary) path. */
     static String ullBassSummary(String device) {
         if ("fitelite".equals(device)) return "Removes the factory bass cut of the low latency (Primary) path.";
+        if ("s2pro".equals(device)) {
+            return "Removes the factory bass cut for games and the whole factory tuning filter of the Media path.";
+        }
         return "smini".equals(device)
                 ? "Removes the factory bass cut on ultra-low-latency audio and on the game path."
                 : "Removes the factory bass cut on both speakers for ultra-low-latency audio.";
@@ -3181,6 +3346,7 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     /** On the FIT Elite the switch removes the Primary high-pass: ULL has no filter there. */
     static String ullBassTitle(String device) {
+        if ("s2pro".equals(device)) return "Disable factory cuts";
         return "fitelite".equals(device) ? "Disable Primary bass cut" : "Disable ULL bass cut";
     }
 
@@ -3196,10 +3362,12 @@ public final class MainActivity extends Activity implements Help.Shower {
     }
 
     static String ullBassTileName(String device) {
+        if ("s2pro".equals(device)) return "Factory cuts";
         return "fitelite".equals(device) ? "Primary bass cut" : TILE_NAMES[TILE_ULL_BASS];
     }
 
     static String ullBassTileHelp(String device) {
+        if ("s2pro".equals(device)) return "The factory bass cuts for games and the tuning filter of the Media path.";
         return "fitelite".equals(device) ? "The factory bass cut on the low latency (Primary) path."
                 : TILE_HELP[TILE_ULL_BASS];
     }
@@ -3211,6 +3379,14 @@ public final class MainActivity extends Activity implements Help.Shower {
                     + "Primary, has a factory high-pass filter: about −12 dB at 200 Hz and −35 dB at 30 Hz. On takes "
                     + "it away. Experimental: start at a low volume. Needs Apply and a restart, also to switch it "
                     + "off again.";
+        }
+        if ("s2pro".equals(device)) {
+            return "The factory tuning removes bass on ultra-low-latency audio, which games use, cuts about 8 dB "
+                    + "below 250 Hz on the low latency (Primary) path, and runs the Media path, which music and "
+                    + "video players use, through a tuning filter: about 8 dB less below 250 Hz, dips near 500 Hz "
+                    + "and 1 kHz, a 6 dB notch at 4 kHz and 8 dB less above 8 kHz. On takes all of it away, so the "
+                    + "speakers play flat and the Speaker EQ does the shaping. Experimental: much more bass and "
+                    + "treble, so start at a low volume. Needs Apply and a restart, also to switch it off again.";
         }
         return "smini".equals(device)
                 ? "The factory tuning removes bass on ultra-low-latency audio, and on the game path (native "
@@ -3227,6 +3403,7 @@ public final class MainActivity extends Activity implements Help.Shower {
             return "Removes the factory −3.5 dB reduction of the Media path and −6 dB of the low latency path.";
         }
         if ("ace".equals(device)) return "Removes the factory −1 dB reduction of the Media paths.";
+        if ("s2pro".equals(device)) return "Removes the factory −4.5 dB reduction of the Media path.";
         return "smini".equals(device)
                 ? "Removes the factory −3 dB reduction of the Media path and −6 dB of the game path."
                 : mediaGainSummary("dmg".equals(device));
@@ -3244,6 +3421,12 @@ public final class MainActivity extends Activity implements Help.Shower {
             return "The factory tuning plays the Media paths, which music and video players use, through a −1 dB "
                     + "gain block. On sets it to 0 dB, so music is slightly louder at the same volume step. "
                     + "Experimental. Needs Apply and a restart, also to switch it off again.";
+        }
+        if ("s2pro".equals(device)) {
+            return "The factory tuning plays the Media path, which music and video players use, through a −4.5 dB "
+                    + "gain block. On sets it to 0 dB, so music is louder at the same volume step. Games are not "
+                    + "changed. Experimental: it is there to be listened to, at high volume as well. Needs Apply "
+                    + "and a restart, also to switch it off again.";
         }
         return "smini".equals(device)
                 ? "The factory tuning plays the Media path, which music and video players use, through a −3 dB "
@@ -3388,14 +3571,14 @@ public final class MainActivity extends Activity implements Help.Shower {
         verifyButton.setEnabled(verifyRunning || (!busy && "1".equals(status.get("root"))));
         // Only with the saved selections read: otherwise Apply would send the switches' defaults.
         applyButton.setEnabled(!busy && eligible && configurationLoaded);
-        restoreButton.setEnabled(!busy && "1".equals(status.get("root"))
-                && "1".equals(status.get("can_restore")));
-        removeAllButton.setEnabled(!busy && "1".equals(status.get("root")));
+        updateRecoveryButtons();
         boolean firmwareVolumeCurve = "1".equals(status.get("volume_builtin"));
         boolean customCurve = "custom".equals(volumeMode);
         boolean evo = "evo".equals(status.get("device_profile"));
         boolean smini = "smini".equals(status.get("device_profile"));
         boolean fit = "fitelite".equals(status.get("device_profile"));
+        // S2 Pro: games open the ultra-low-latency path at the factory, as on the FIT Elite.
+        boolean ullGames = fit || "s2pro".equals(status.get("device_profile"));
         if (customCurve && customVolumeCurve.isEmpty() && knownDevice(status.get("device_profile"))) {
             customVolumeCurve = recommendedVolumeCurve();
         }
@@ -3418,12 +3601,12 @@ public final class MainActivity extends Activity implements Help.Shower {
                         + curveLevels[14].replace('-', '−') + " dB"
                         + (firmwareVolumeCurve && !customCurve ? " · built into this firmware" : "")
                 : "Choose Edit custom curve to set your levels.");
-        expanderLlDescription.setText(fit
+        expanderLlDescription.setText(ullGames
                 ? "System sounds and apps using low latency output."
                 : evo || smini
                 ? "Native Android games, RetroArch. Covers fallback processing; volume profiles already disable it."
                 : "Recommended · Native Android games, RetroArch.");
-        expanderUllDescription.setText(fit
+        expanderUllDescription.setText(ullGames
                 ? "Recommended · Native Android games, GameNative, RetroArch."
                 : "0303".equals(status.get("firmware_profile")) || smini
                 ? "For apps using ultra-low-latency output."
@@ -3471,6 +3654,27 @@ public final class MainActivity extends Activity implements Help.Shower {
         String exactNote = exactVolumeNote(status, exactMusicSwitch.isChecked(), exactUllSwitch.isChecked());
         exactVolumeNote.setText(exactNote);
         exactVolumeNote.setVisibility(exactNote.isEmpty() ? View.GONE : View.VISIBLE);
+        // Offered on the S2 Pro. Anywhere else the card shows only while the service is switched on
+        // (after a firmware or GameWindow update, say), and then only to switch it off.
+        boolean volumeBarOffered = volumeBarOffered(status);
+        boolean volumeBarListed = VolumeBarService.listed(this);
+        // The service works only where the app has seen a device the bar is offered on.
+        if (status.get("device_profile") != null) {
+            android.content.SharedPreferences bar = getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE);
+            boolean device = volumeBarDevice(status);
+            if (bar.getBoolean(VolumeBar.OFFERED, false) != device) bar.edit().putBoolean(VolumeBar.OFFERED, device).apply();
+        }
+        volumeBarCard.setVisibility(volumeBarShown(volumeBarOffered, volumeBarListed) ? View.VISIBLE : View.GONE);
+        volumeBarSwitch.setEnabled(!busy && !volumeBarBusy
+                && (volumeBarOffered ? volumeBarKnown : volumeBarSwitch.isChecked()));
+        volumeBarPosition.setEnabled(volumeBarOffered);
+        if (!volumeBarOffered && !volumeBarBusy) {
+            volumeBarSetting = true;
+            volumeBarSwitch.setChecked(volumeBarListed);
+            volumeBarSetting = false;
+        }
+        if (volumeBarOffered && !volumeBarKnown && !volumeBarBusy && !busy
+                && volumeBarNote.getVisibility() != View.VISIBLE) volumeBar("status");
         String gameFactory = gamePathFactory(status);
         gamePathCard.setVisibility(gameFactory != null ? View.VISIBLE : View.GONE);
         if (gameFactory != null) gamePathDescription.setText(gamePathSummary(gameFactory, status.get("device_profile")));

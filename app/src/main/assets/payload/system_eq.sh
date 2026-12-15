@@ -285,7 +285,9 @@ eq_supported() {
         fitelite0409) return 0;;
         # Testing: Primary, both ULL stages and the three Media stages, like the EVO.
         ace0728) return 0;;
-        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303, Pocket EVO 0708, Pocket S mini 0123, Pocket FIT Elite 0409 and Pocket ACE 0728'; return 1;;
+        # Testing: both ULL stages, Media and Primary (game), like the S mini.
+        s2pro1126) return 0;;
+        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303, Pocket EVO 0708, Pocket S mini 0123, Pocket FIT Elite 0409, Pocket ACE 0728 and Pocket S2 Pro 1126'; return 1;;
     esac
 }
 

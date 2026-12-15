@@ -6,13 +6,15 @@
 #include "eq_smini_profiles.h"
 #include "eq_fitelite_profiles.h"
 #include "eq_ace_profiles.h"
+#include "eq_s2pro_profiles.h"
 #include "eq_factory_dsp_profiles.h"
 /* Released EVO profile IDs 0..5 are journal ABI. Append DMG IDs, never remap. */
 #define EQ_DMG_PROFILE_BASE DMG_EQ_PROFILE_COUNT
 #define EQ_SMINI_PROFILE_BASE (EQ_DMG_PROFILE_BASE+DMG0708_EQ_PROFILE_COUNT)
 #define EQ_FITELITE_PROFILE_BASE (EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_PROFILE_COUNT)
 #define EQ_ACE_PROFILE_BASE (EQ_FITELITE_PROFILE_BASE+FITELITE0409_EQ_PROFILE_COUNT)
-#define EQ_PROFILE_COUNT (EQ_ACE_PROFILE_BASE+ACE0728_EQ_PROFILE_COUNT)
+#define EQ_S2PRO_PROFILE_BASE (EQ_ACE_PROFILE_BASE+ACE0728_EQ_PROFILE_COUNT)
+#define EQ_PROFILE_COUNT (EQ_S2PRO_PROFILE_BASE+S2PRO1126_EQ_PROFILE_COUNT)
 #define EQ_SMINI_MEDIA_PROFILE (EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_MEDIA_PROFILE)
 #define EQ_SMINI_PRIMARY_PROFILE (EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_PRIMARY_PROFILE)
 #define EQ_FITELITE_ULL1_PROFILE (EQ_FITELITE_PROFILE_BASE+FITELITE0409_EQ_ULL1_PROFILE)
@@ -22,7 +24,11 @@
 #define EQ_ACE_PRIMARY_PROFILE (EQ_ACE_PROFILE_BASE+ACE0728_EQ_PRIMARY_PROFILE)
 #define EQ_ACE_ULL1_PROFILE (EQ_ACE_PROFILE_BASE+ACE0728_EQ_ULL1_PROFILE)
 #define EQ_ACE_ULL2_PROFILE (EQ_ACE_PROFILE_BASE+ACE0728_EQ_ULL2_PROFILE)
-enum {EQ_DEVICE_UNSELECTED,EQ_DEVICE_EVO0708,EQ_DEVICE_DMG0708,EQ_DEVICE_DMG0303,EQ_DEVICE_SMINI0123,EQ_DEVICE_FITELITE0409,EQ_DEVICE_ACE0728};
+#define EQ_S2PRO_ULL1_PROFILE (EQ_S2PRO_PROFILE_BASE+S2PRO1126_EQ_ULL1_PROFILE)
+#define EQ_S2PRO_ULL2_PROFILE (EQ_S2PRO_PROFILE_BASE+S2PRO1126_EQ_ULL2_PROFILE)
+#define EQ_S2PRO_MEDIA_PROFILE (EQ_S2PRO_PROFILE_BASE+S2PRO1126_EQ_MEDIA_PROFILE)
+#define EQ_S2PRO_PRIMARY_PROFILE (EQ_S2PRO_PROFILE_BASE+S2PRO1126_EQ_PRIMARY_PROFILE)
+enum {EQ_DEVICE_UNSELECTED,EQ_DEVICE_EVO0708,EQ_DEVICE_DMG0708,EQ_DEVICE_DMG0303,EQ_DEVICE_SMINI0123,EQ_DEVICE_FITELITE0409,EQ_DEVICE_ACE0728,EQ_DEVICE_S2PRO1126};
 /* Pocket DMG firmware 0303 carries the same four AGM libraries as 0708 (their
  * hashes are pinned by support_guard) and a calibration whose filter
  * parameters, graphs and module identities equal 0708's for every factory DSP
@@ -41,6 +47,11 @@ static int eq_device_is_dmg(u32 device){return device==EQ_DEVICE_DMG0708 || devi
  * (pinned by support_guard) and its own calibration, laid out like the EVO's.
  * Its IDs 18..23 cover the Primary stage, the two ULL stages and the three
  * Media stages. No other device can select them. */
+/* Pocket S2 Pro 1126 is a different platform (SG8350P, Android 14, its own AGM
+ * libraries, pinned by support_guard) with the kalama HIDL HAL shape. Its IDs
+ * 24..27 cover the two ULL stages, the Media stage and the Primary stage. The
+ * Media level flag changes a Gain module only there. No other device can
+ * select them. */
 #ifdef DMG_EQ_HOST_TEST
 static u32 eq_device=EQ_DEVICE_EVO0708;
 #else
@@ -55,15 +66,15 @@ static u32 eq_factory_flags;
 static int eq_factory_profile_selected;
 static int eq_factory_flags_valid(u32 flags){
  if(flags&~(EQ_FACTORY_ULL_BASS_BYPASS|EQ_FACTORY_MEDIA_GAIN_UNITY))return 0;
- return !(flags&EQ_FACTORY_MEDIA_GAIN_UNITY) || eq_device==EQ_DEVICE_EVO0708 || eq_device_is_dmg(eq_device) || eq_device==EQ_DEVICE_SMINI0123 || eq_device==EQ_DEVICE_FITELITE0409 || eq_device==EQ_DEVICE_ACE0728;
+ return !(flags&EQ_FACTORY_MEDIA_GAIN_UNITY) || eq_device==EQ_DEVICE_EVO0708 || eq_device_is_dmg(eq_device) || eq_device==EQ_DEVICE_SMINI0123 || eq_device==EQ_DEVICE_FITELITE0409 || eq_device==EQ_DEVICE_ACE0728 || eq_device==EQ_DEVICE_S2PRO1126;
 }
 static int select_eq_device(u32 candidate){
- if(candidate!=EQ_DEVICE_EVO0708 && !eq_device_is_dmg(candidate) && candidate!=EQ_DEVICE_SMINI0123 && candidate!=EQ_DEVICE_FITELITE0409 && candidate!=EQ_DEVICE_ACE0728)return 0;
+ if(candidate!=EQ_DEVICE_EVO0708 && !eq_device_is_dmg(candidate) && candidate!=EQ_DEVICE_SMINI0123 && candidate!=EQ_DEVICE_FITELITE0409 && candidate!=EQ_DEVICE_ACE0728 && candidate!=EQ_DEVICE_S2PRO1126)return 0;
  if(eq_device!=EQ_DEVICE_UNSELECTED)return eq_device==candidate;
  eq_device=candidate;eq_factory_flags=0;eq_factory_profile_selected=0;return 1;
 }
 static int select_eq_factory_hash(const char *sha256){
- const char *profile=eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"0708":eq_device==EQ_DEVICE_DMG0303?"0303":eq_device==EQ_DEVICE_SMINI0123?"smini0123":eq_device==EQ_DEVICE_FITELITE0409?"fitelite0409":eq_device==EQ_DEVICE_ACE0728?"ace0728":"";
+ const char *profile=eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"0708":eq_device==EQ_DEVICE_DMG0303?"0303":eq_device==EQ_DEVICE_SMINI0123?"smini0123":eq_device==EQ_DEVICE_FITELITE0409?"fitelite0409":eq_device==EQ_DEVICE_ACE0728?"ace0728":eq_device==EQ_DEVICE_S2PRO1126?"s2pro1126":"";
  for(u32 i=0;i<EQ_FACTORY_DSP_HASH_COUNT;i++){
   const struct eq_factory_dsp_hash *entry=&eq_factory_dsp_hashes[i];
   if(strcmp(entry->profile,profile) || strcmp(entry->sha256,sha256))continue;
@@ -81,28 +92,31 @@ static const struct dmg_eq_profile *eq_profile(u32 profile){
  profile-=SMINI0123_EQ_PROFILE_COUNT;
  if(profile<FITELITE0409_EQ_PROFILE_COUNT)return &fitelite0409_eq_profiles[profile];
  profile-=FITELITE0409_EQ_PROFILE_COUNT;
- return profile<ACE0728_EQ_PROFILE_COUNT?&ace0728_eq_profiles[profile]:0;
+ if(profile<ACE0728_EQ_PROFILE_COUNT)return &ace0728_eq_profiles[profile];
+ profile-=ACE0728_EQ_PROFILE_COUNT;
+ return profile<S2PRO1126_EQ_PROFILE_COUNT?&s2pro1126_eq_profiles[profile]:0;
 }
 static int eq_profile_allowed(u32 profile){
  if(eq_device==EQ_DEVICE_EVO0708)return profile<DMG_EQ_PROFILE_COUNT;
  if(eq_device_is_dmg(eq_device))return profile>=EQ_DMG_PROFILE_BASE && profile<EQ_SMINI_PROFILE_BASE;
  if(eq_device==EQ_DEVICE_SMINI0123)return profile>=EQ_SMINI_PROFILE_BASE && profile<EQ_FITELITE_PROFILE_BASE;
  if(eq_device==EQ_DEVICE_FITELITE0409)return profile>=EQ_FITELITE_PROFILE_BASE && profile<EQ_ACE_PROFILE_BASE;
- if(eq_device==EQ_DEVICE_ACE0728)return profile>=EQ_ACE_PROFILE_BASE && profile<EQ_PROFILE_COUNT;
+ if(eq_device==EQ_DEVICE_ACE0728)return profile>=EQ_ACE_PROFILE_BASE && profile<EQ_S2PRO_PROFILE_BASE;
+ if(eq_device==EQ_DEVICE_S2PRO1126)return profile>=EQ_S2PRO_PROFILE_BASE && profile<EQ_PROFILE_COUNT;
  return 0;
 }
 static int eq_profile_is_ull(u32 profile){
- return profile==1 || profile==2 || profile==EQ_DMG_PROFILE_BASE+1 || profile==EQ_DMG_PROFILE_BASE+2 || profile==EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_ULL1_PROFILE || profile==EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_ULL2_PROFILE || profile==EQ_FITELITE_ULL1_PROFILE || profile==EQ_FITELITE_ULL2_PROFILE || profile==EQ_ACE_ULL1_PROFILE || profile==EQ_ACE_ULL2_PROFILE;
+ return profile==1 || profile==2 || profile==EQ_DMG_PROFILE_BASE+1 || profile==EQ_DMG_PROFILE_BASE+2 || profile==EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_ULL1_PROFILE || profile==EQ_SMINI_PROFILE_BASE+SMINI0123_EQ_ULL2_PROFILE || profile==EQ_FITELITE_ULL1_PROFILE || profile==EQ_FITELITE_ULL2_PROFILE || profile==EQ_ACE_ULL1_PROFILE || profile==EQ_ACE_ULL2_PROFILE || profile==EQ_S2PRO_ULL1_PROFILE || profile==EQ_S2PRO_ULL2_PROFILE;
 }
 /* Per-path settings (--apply-v3) address routes by audio path group: the
  * primary low-latency path, both ULL instances, and every media path (shared,
  * offload, deep buffer). The mapping is fixed for the released profile IDs; a
  * profile outside both tables has no group and can never receive a setting. */
 enum {EQ_GROUP_PRIMARY,EQ_GROUP_ULL,EQ_GROUP_MEDIA,EQ_GROUP_COUNT};
-_Static_assert(DMG_EQ_PROFILE_COUNT==6 && DMG0708_EQ_PROFILE_COUNT==4 && SMINI0123_EQ_PROFILE_COUNT==4 && FITELITE0409_EQ_PROFILE_COUNT==4 && ACE0728_EQ_PROFILE_COUNT==6 && EQ_PROFILE_COUNT==24,"path groups enumerate the released profile tables");
+_Static_assert(DMG_EQ_PROFILE_COUNT==6 && DMG0708_EQ_PROFILE_COUNT==4 && SMINI0123_EQ_PROFILE_COUNT==4 && FITELITE0409_EQ_PROFILE_COUNT==4 && ACE0728_EQ_PROFILE_COUNT==6 && S2PRO1126_EQ_PROFILE_COUNT==4 && EQ_PROFILE_COUNT==28,"path groups enumerate the released profile tables");
 static u32 eq_profile_group(u32 profile){
  if(profile>=EQ_PROFILE_COUNT)return EQ_GROUP_COUNT;
- if(profile==0 || profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_PRIMARY_PROFILE || profile==EQ_FITELITE_PRIMARY_PROFILE || profile==EQ_ACE_PRIMARY_PROFILE)return EQ_GROUP_PRIMARY;
+ if(profile==0 || profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_PRIMARY_PROFILE || profile==EQ_FITELITE_PRIMARY_PROFILE || profile==EQ_ACE_PRIMARY_PROFILE || profile==EQ_S2PRO_PRIMARY_PROFILE)return EQ_GROUP_PRIMARY;
  return eq_profile_is_ull(profile)?EQ_GROUP_ULL:EQ_GROUP_MEDIA;
 }
 /* The pregain a profile is loaded with under the selected factory flags. The
@@ -144,6 +158,11 @@ static void eq_factory_modules(u32 profile,u32 *expander,u32 *gain){
   else if(!strcmp(n,"media_offload")){*expander=0x42f8;*gain=0x4300;}
   else if(!strcmp(n,"media_deep_buffer")){*expander=0x4304;*gain=0x430c;}return;
  }
+ if(eq_device==EQ_DEVICE_S2PRO1126){
+  /* tools/patch_mbdrc_expander_s2pro.py and the s2pro1126 entry of tools/patch_factory_dsp.py. */
+  if(!strcmp(n,"primary"))*expander=0x40cc;else if(!strcmp(n,"ull1"))*expander=0x411d;else if(!strcmp(n,"ull2"))*expander=0x4343;
+  else if(!strcmp(n,"media_shared")){*expander=0x4350;*gain=0x4337;}return;
+ }
  if(!evo && !smini && !dmg)return;
  if(!strcmp(n,"primary"))*expander=0x40cc;
  else if(!strcmp(n,"ull1"))*expander=evo?0x4310:smini?0x42f7:0x42f5;
@@ -152,5 +171,5 @@ static void eq_factory_modules(u32 profile,u32 *expander,u32 *gain){
  else if(evo && !strcmp(n,"media_offload")){*expander=0x42f8;*gain=0x4300;}
  else if(evo && !strcmp(n,"media_deep_buffer")){*expander=0x4304;*gain=0x430c;}
 }
-static const char *eq_device_name(void){return eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"dmg0708":eq_device==EQ_DEVICE_DMG0303?"dmg0303":eq_device==EQ_DEVICE_SMINI0123?"smini0123":eq_device==EQ_DEVICE_FITELITE0409?"fitelite0409":eq_device==EQ_DEVICE_ACE0728?"ace0728":"unknown";}
+static const char *eq_device_name(void){return eq_device==EQ_DEVICE_EVO0708?"evo0708":eq_device==EQ_DEVICE_DMG0708?"dmg0708":eq_device==EQ_DEVICE_DMG0303?"dmg0303":eq_device==EQ_DEVICE_SMINI0123?"smini0123":eq_device==EQ_DEVICE_FITELITE0409?"fitelite0409":eq_device==EQ_DEVICE_ACE0728?"ace0728":eq_device==EQ_DEVICE_S2PRO1126?"s2pro1126":"unknown";}
 #endif

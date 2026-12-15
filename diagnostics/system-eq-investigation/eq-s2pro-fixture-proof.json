@@ -1,0 +1,718 @@
+{
+  "scope": "Offline source-bound S2 Pro fixtures. No live DSP writes or acoustic verification.",
+  "profile": "Pocket S2 Pro / (no device type) / 01.00_20251126_private_user",
+  "source": "diagnostics/pocket-s2-pro-20261214/QRD_acdb_cal.acdb",
+  "source_sha256": "8aa692b1dafad6bec25b1ff8b4ac21a984b49c24e3ac23b9d1896cb13c2c7b5e",
+  "expected_global_profile_indexes": [
+    24,
+    25,
+    26,
+    27
+  ],
+  "primary_stage": "0xb0000025/0x433b is enabled at the factory with 1 factory stage and unity pregain; the EQ keeps the factory stages of the selected calibration ahead of its own.",
+  "profiles": [
+    {
+      "local_index": 0,
+      "name": "ull1",
+      "sg": "0xb000004c",
+      "miid": "0x433c",
+      "module": "0x07001014",
+      "domain": 2,
+      "module_enabled": 1,
+      "ull": true,
+      "parameters": [
+        {
+          "pid": "0x8001026",
+          "bytes": 4,
+          "payload_hex": "01000000"
+        },
+        {
+          "pid": "0x8001020",
+          "bytes": 16,
+          "payload_hex": "01000000feffffff0700ffff01000000"
+        },
+        {
+          "pid": "0x8001021",
+          "bytes": 16,
+          "payload_hex": "01000000feffffff0700ffff00000008"
+        },
+        {
+          "pid": "0x8001022",
+          "bytes": 40,
+          "payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000"
+        }
+      ]
+    },
+    {
+      "local_index": 1,
+      "name": "ull2",
+      "sg": "0xb000004d",
+      "miid": "0x433e",
+      "module": "0x07001014",
+      "domain": 2,
+      "module_enabled": 1,
+      "ull": true,
+      "parameters": [
+        {
+          "pid": "0x8001026",
+          "bytes": 4,
+          "payload_hex": "01000000"
+        },
+        {
+          "pid": "0x8001020",
+          "bytes": 16,
+          "payload_hex": "01000000feffffff0700ffff01000000"
+        },
+        {
+          "pid": "0x8001021",
+          "bytes": 16,
+          "payload_hex": "01000000feffffff0700ffff00000008"
+        },
+        {
+          "pid": "0x8001022",
+          "bytes": 40,
+          "payload_hex": "01000000feffffff0700ffff0000010079679c3d95e93288ab58483a459d6988d5731b3802000000"
+        }
+      ]
+    },
+    {
+      "local_index": 2,
+      "name": "media_shared",
+      "sg": "0xb0000008",
+      "miid": "0x40e5",
+      "module": "0x07001014",
+      "domain": 2,
+      "module_enabled": 0,
+      "ull": false,
+      "parameters": [
+        {
+          "pid": "0x8001026",
+          "bytes": 4,
+          "payload_hex": "00000000"
+        },
+        {
+          "pid": "0x8001020",
+          "bytes": 16,
+          "payload_hex": "01000000060000000000000001000000"
+        },
+        {
+          "pid": "0x8001021",
+          "bytes": 16,
+          "payload_hex": "0100000006000000000000004a0c0204"
+        },
+        {
+          "pid": "0x8001022",
+          "bytes": 104,
+          "payload_hex": "01000000060000000000000000000400d104fa3d3ad19e8424d7673d5ad2b38416dd763b0000004000000000000000000000000000000000000000400000000000000000000000000000000000000040000000000000000000000000000000000200020002000200"
+        }
+      ]
+    },
+    {
+      "local_index": 3,
+      "name": "primary",
+      "sg": "0xb0000025",
+      "miid": "0x433b",
+      "module": "0x07001014",
+      "domain": 2,
+      "module_enabled": 1,
+      "ull": false,
+      "parameters": [
+        {
+          "pid": "0x8001026",
+          "bytes": 4,
+          "payload_hex": "01000000"
+        },
+        {
+          "pid": "0x8001020",
+          "bytes": 16,
+          "payload_hex": "01000000060000000000000001000000"
+        },
+        {
+          "pid": "0x8001021",
+          "bytes": 16,
+          "payload_hex": "01000000060000000000000000000008"
+        },
+        {
+          "pid": "0x8001022",
+          "bytes": 40,
+          "payload_hex": "010000000600000000000000000001006658f53dde64f58a36e97137b16e3b8b714bad3502000000"
+        }
+      ]
+    }
+  ],
+  "exact_graph_patterns": [
+    {
+      "profile": 0,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000011"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ]
+      ]
+    },
+    {
+      "profile": 1,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000011"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x2"
+        ]
+      ]
+    },
+    {
+      "profile": 2,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000001"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 2,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000001"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x2"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 2,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa100000a"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 2,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa100000f"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 3,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa100000e"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 3,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa100000e"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x2"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    },
+    {
+      "profile": 3,
+      "keys": [
+        [
+          "0xa1000000",
+          "0xa1000018"
+        ],
+        [
+          "0xa2000000",
+          "0xa2000001"
+        ],
+        [
+          "0xab000000",
+          "0x1"
+        ],
+        [
+          "0xac000000",
+          "0xac000002"
+        ]
+      ]
+    }
+  ],
+  "accepted_calibrations": [
+    {
+      "mask": 0,
+      "sha256": "8aa692b1dafad6bec25b1ff8b4ac21a984b49c24e3ac23b9d1896cb13c2c7b5e",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 1,
+      "sha256": "91cfb18b7ad1fe821e655919e57bebb3ab5da08fe954f8094e29ada06bb407e3",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 2,
+      "sha256": "b8cfbd9f83c04f2c2445802b343df137321aec4617666b3cb3bfe5f4b955fe1e",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 3,
+      "sha256": "afb80598d14ea132974281bcad957a9b69a17b53b6a49e1c23231fa4ae026776",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 4,
+      "sha256": "393ee3296f9fc36f057f23b7e1629d9e56e3db782ce6af3fe1f0b563fa2046aa",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 5,
+      "sha256": "814dd48b3bf5c0cba4b595b0efc859e2e3a0a64e6cb4e98d4690e95a13763640",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 6,
+      "sha256": "8d2a99a409ef4a6f7a464c3be41f19bf789fa963cc2549b32711f1cb4efb7640",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 7,
+      "sha256": "4cf2a741ee0e2542157f1800793ce917acbd5b646a4fd3c983b49a3d30615581",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 8,
+      "sha256": "42697d296bbc224bba4970bb852d0476585721b53a83a5b373514ad7c48b2848",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 9,
+      "sha256": "55ec6f65218f47cc28c965f776c9c4779953c12cbd8a33e5057087ba7ab37d39",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 10,
+      "sha256": "a486c14896376fde550c71a0f3d0b484ccd081c879a69bad15c31374877e4068",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 11,
+      "sha256": "498d6f7342ae106935cf5f1aed222e4a385dcdbdd6155d37c495bafedb139546",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 12,
+      "sha256": "28420e117787bbe95bd1304513f8dcd9e5ccdd09d9ec6a5d17c35846d1d58137",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 13,
+      "sha256": "9245bbab196058030fbbb81187f2e9429a0b9bc91e776db6ea147c336341c329",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 14,
+      "sha256": "1b5fc28709d11907d16fa60e0ba04f13399de82346f241bfeb97b6c61f50cb1c",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 15,
+      "sha256": "fa58d238140c31ca7ab33ddf57888a1e08651f085d9e05033a6896b2f51c94af",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 16,
+      "sha256": "a7bbb209971a6892d988a7ee48887bf981e28d655fcb329b7074fa0f7a30a197",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 17,
+      "sha256": "439ab69eaa3620b961aa3739a1c50b12588ba362340c644e1b7616bda2e7aa84",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 18,
+      "sha256": "c26b5803d76d2e0ee48ee8257fe94bbd203d5b73bd7490c497f3db03c4281ecc",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 19,
+      "sha256": "6168b7de80a071ce91772a14cbc11dbe3713da3dfe0ea62faf669e13a62eb479",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 20,
+      "sha256": "6899d943a4be6f3fdf3af9a176b710806e4ed8d755c2ecb311a4614d89e0bc12",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 21,
+      "sha256": "cd32e8237260f5b33e892fb997f66548fc6551401565a162da3f019cf397966c",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 22,
+      "sha256": "e64b990cffa07c288005125220df8b742ce203733e365faf86da6c1bb831109f",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 23,
+      "sha256": "152af2da7dd6c66690f9b554b23bdc6676787ad4fd3dea4c3992b2c7b86dcb48",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 24,
+      "sha256": "a7e6c2d625849ec0b1327c4327cf03448cae411014a6e17cc77539fa80555096",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 25,
+      "sha256": "9395118b3469f5c82e2ab7e1d40ea951f43477218982d57c95f9ec146fca743d",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 26,
+      "sha256": "3c3c132d2b42f1ef771bb00d6a6e016d9a9203f8aac54e08382d65fdee6d71f3",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 27,
+      "sha256": "ef79c112c02ac038489747a31f112e8e0995a99691e6d4175f6c906b0a932e7b",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 28,
+      "sha256": "b88bc62cd32ca53d0bca327f6a02e648578e3376e80b81c1436809156fda2d2f",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 29,
+      "sha256": "42bf901af87e417a3ddda4222e60954ed1cbd9e7443c13e9c072079c5308f067",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 30,
+      "sha256": "ef29c84abdf1b126e395a2add07217a97ef554f6eff0686f074b6599e96636c4",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 31,
+      "sha256": "e118cf5879cf53e34fd1ed66a862149a296a0016f0d46c42c7ededffec25afb3",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 32,
+      "sha256": "2cb860e2893e8cb38d3510bdfb4cff7f2a6c08e773aef158c3db38048ed62a36",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 33,
+      "sha256": "787eb9fa5e5035d1eccb76a5b44dc518ddcc82b535489d0884896227aa913a4c",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 34,
+      "sha256": "64ebf66753514d039fcdca7ea57d6853662f69ef8f4923b23df9ed2d4f305e66",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 35,
+      "sha256": "48bac6c7d87ec457b2d95d687870b482c1539be90df1b3efc7b44ef21d0de319",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 36,
+      "sha256": "eb7624ed2de5b133f618083f7f2bd123fe2d484633cedbde672b931c83167a2e",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 37,
+      "sha256": "27feb9c52bbd3efee5504aad11e790e2d8fd1b277fcecb0717996398e8f99c49",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 38,
+      "sha256": "831d7003ab91119ef4718c45152a56a530b1a3e76762f8acfafaaf5298168dc3",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 39,
+      "sha256": "271b57e1fa1647278394d18a8af5a153259370ebcb82253e96d5562d8504b45b",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 40,
+      "sha256": "6fd7a529cd1fb3a4f6e9bd7eeb8a396c0dc14d8bff137667edd2d703e14169e4",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 41,
+      "sha256": "4485b6ada28e5256a4b80c62883b3d62107dcf90f7b63197941590b5cf396473",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 42,
+      "sha256": "da35887da4f339414ead63d7dac77233779cd5ba7a046a9f9059dd96d6300d51",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 43,
+      "sha256": "a26a28358f4c37a849b28c638a54f089bf46df335212e427abf12710d3469f8c",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 44,
+      "sha256": "1f2bf92f7574b0f24ad29cd0f2abf259432e2197bd67f286173b9fd52b6340e4",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 45,
+      "sha256": "56a7d3e58f09627d8ce2ed6739d271ffa3095b866ca4e76632920cfb482f536f",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 46,
+      "sha256": "6ae4d1fa13623b7f445d5630643c43627202b35e0a190b62997c99021801df89",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 47,
+      "sha256": "7c366e100eacdb01e0f1c112b3d4325a00321698fb488270563ef2664809f5d5",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 48,
+      "sha256": "563b3b57e95bf317c39544fd42adcbde795c61c61866b2692a53a49d44e20ef2",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 49,
+      "sha256": "dee40e8e05c0241f4a1b6e13e5b2780b665f9102ab386b255bdcf6c6be3be3ca",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 50,
+      "sha256": "f0a8974cbe8d8da2042d8421768100eeeca4385af266cdd2be3b4f977449b9dc",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 51,
+      "sha256": "b160a28ddc96dba5b4891234ae2106ce7254ef1761a0774279dbe3df2adc7d2a",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 52,
+      "sha256": "d6a1aa213c0375917130509f5dbf7c74df54854aea4530e459eae949b763aec0",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 53,
+      "sha256": "5811f95c3f7fdc3397564324b5c01d404fec7b5e64f0493b2a0809d50ef9e427",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 54,
+      "sha256": "18b8e51567e866d537811df6a4b3ffe771a36935dc7b0a2e60d04c88404bda33",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 55,
+      "sha256": "b07e36654607029ac81bbe48b1bf9724efd7281d87b946efa3587755d4cbe637",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "stock"
+    },
+    {
+      "mask": 56,
+      "sha256": "6e78c1bd0692ef187082fae82f257f0fd1af3bf647c2a026164e539bbb755c73",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 57,
+      "sha256": "d81b0cfe80c0bfb435ac63847bb53b7eec3619e2336aca964785b91229ffc8a5",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 58,
+      "sha256": "5121972ac57037fb2ad4fe4b97621791b728ca54c22822b2b55efcc226f02f7f",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 59,
+      "sha256": "7d0a3cc34f5a8cb3c50c335d711c89def27f8ebba9b6300f6cdd1408c7e8a3dd",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 60,
+      "sha256": "3645d1d9b783bc56700ff8cffc48eaef1c17e818d34885c6a963e69f41796074",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 61,
+      "sha256": "ff181890fc6d074fb128be5da5de8f32581f16d0bf9b7409238ec535d3aeeba1",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 62,
+      "sha256": "a6fb5ccc3f0ef03d07c1e15cc256c7d636642beedfa0da466363f33b7f205362",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    },
+    {
+      "mask": 63,
+      "sha256": "6ea130b5e362af593897291b5021b525ddc245b19f5c05b72341650eb9127e1f",
+      "eq_parameters_as_expected": true,
+      "ull_and_primary_configuration": "bypass"
+    }
+  ],
+  "media_dormant_pregain": {
+    "q27": 67243082,
+    "db": -6.003245447520438,
+    "media_globally_disabled": true,
+    "compensation_q30": 2143197244
+  }
+}

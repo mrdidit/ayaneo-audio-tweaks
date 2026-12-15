@@ -30,7 +30,7 @@ static FILE *fit_popen(const char *command,const char *mode){
 MAIN = r'''
 static int keys_for(const struct dmg_eq_graph_pattern *p,struct eq_keys *keys){memset(keys,0,sizeof(*keys));keys->n=p->keycount;for(u32 k=0;k<keys->n;k++){keys->key[k]=p->key[k];keys->value[k]=p->value[k];}return 1;}
 int main(void){
- CHECK(EQ_FITELITE_PROFILE_BASE==14 && EQ_FITELITE_ULL1_PROFILE==14 && EQ_FITELITE_ULL2_PROFILE==15 && EQ_FITELITE_MEDIA_PROFILE==16 && EQ_FITELITE_PRIMARY_PROFILE==17 && EQ_ACE_PROFILE_BASE==18 && EQ_PROFILE_COUNT==24);
+ CHECK(EQ_FITELITE_PROFILE_BASE==14 && EQ_FITELITE_ULL1_PROFILE==14 && EQ_FITELITE_ULL2_PROFILE==15 && EQ_FITELITE_MEDIA_PROFILE==16 && EQ_FITELITE_PRIMARY_PROFILE==17 && EQ_ACE_PROFILE_BASE==18 && EQ_S2PRO_PROFILE_BASE==24 && EQ_PROFILE_COUNT==28);
  CHECK(sizeof(struct eq_journal)==118288 && sizeof(struct eq_journal_v1)==114704);
  /* Guard: only the FIT Elite firmware, model, empty device type, its five libraries and its calibrations. */
  fit_mode=1;test_model="Pocket FIT Elite";test_type="";test_build="01.00_20260409_private_user";u32 files=0;

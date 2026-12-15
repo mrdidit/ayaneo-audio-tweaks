@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ayaneo Audio Tweaks</string>
+    <string name="volume_bar_label">Ayaneo Audio Tweaks volume bar</string>
+    <string name="volume_bar_description">Shows the volume in the app\'s theme. Android hands this service every key press; it acts on volume up and volume down only, passes every other key on unchanged and stores nothing. It reads no screen content.</string>
 </resources>

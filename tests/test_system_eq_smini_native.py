@@ -21,7 +21,7 @@ import eq_generate_smini_fixtures as smini  # noqa: E402
 MAIN = r'''
 static int keys_for(const struct dmg_eq_graph_pattern *p,struct eq_keys *keys){memset(keys,0,sizeof(*keys));keys->n=p->keycount;for(u32 k=0;k<keys->n;k++){keys->key[k]=p->key[k];keys->value[k]=p->value[k];}return 1;}
 int main(void){
- CHECK(EQ_SMINI_PROFILE_BASE==10 && EQ_SMINI_MEDIA_PROFILE==12 && EQ_SMINI_PRIMARY_PROFILE==13 && EQ_FITELITE_PROFILE_BASE==14 && EQ_ACE_PROFILE_BASE==18 && EQ_PROFILE_COUNT==24);
+ CHECK(EQ_SMINI_PROFILE_BASE==10 && EQ_SMINI_MEDIA_PROFILE==12 && EQ_SMINI_PRIMARY_PROFILE==13 && EQ_FITELITE_PROFILE_BASE==14 && EQ_ACE_PROFILE_BASE==18 && EQ_S2PRO_PROFILE_BASE==24 && EQ_PROFILE_COUNT==28);
  test_hashes[0]="211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb";
  test_hashes[1]="e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374";
  test_hashes[2]="04ff78634b6c8b20a1284265638d046a03935fb7e63fa882370634f7ce686611";

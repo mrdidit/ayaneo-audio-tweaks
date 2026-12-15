@@ -18,7 +18,7 @@ import eq_generate_ace_fixtures as ace  # noqa: E402
 MAIN = r'''
 static int keys_for(const struct dmg_eq_graph_pattern *p,struct eq_keys *keys){memset(keys,0,sizeof(*keys));keys->n=p->keycount;for(u32 k=0;k<keys->n;k++){keys->key[k]=p->key[k];keys->value[k]=p->value[k];}return 1;}
 int main(void){
- CHECK(EQ_FITELITE_PROFILE_BASE==14 && EQ_ACE_PROFILE_BASE==18 && EQ_ACE_PRIMARY_PROFILE==18 && EQ_ACE_ULL1_PROFILE==19 && EQ_ACE_ULL2_PROFILE==20 && EQ_PROFILE_COUNT==24);
+ CHECK(EQ_FITELITE_PROFILE_BASE==14 && EQ_ACE_PROFILE_BASE==18 && EQ_ACE_PRIMARY_PROFILE==18 && EQ_ACE_ULL1_PROFILE==19 && EQ_ACE_ULL2_PROFILE==20 && EQ_S2PRO_PROFILE_BASE==24 && EQ_PROFILE_COUNT==28);
  test_hashes[0]="211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb";
  test_hashes[1]="e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374";
  test_hashes[2]="04ff78634b6c8b20a1284265638d046a03935fb7e63fa882370634f7ce686611";
@@ -30,7 +30,7 @@ int main(void){
   if(strcmp(e->profile,"ace0728")){CHECK(!support_guard());continue;}
   files++;CHECK(support_guard() && eq_device==EQ_DEVICE_ACE0728 && eq_factory_flags==(e->mask&24u));
   CHECK(!strcmp(eq_device_name(),"ace0728"));
-  for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_ACE_PROFILE_BASE));
+  for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_ACE_PROFILE_BASE && p<EQ_S2PRO_PROFILE_BASE));
   /* Same image, other firmware, model or type: refused. */
   test_build="01.00_20250708_private_user";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());
   test_build="01.00_20260303_private_user";eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());test_build="01.00_20250728_private_user";
@@ -53,10 +53,10 @@ int main(void){
   CHECK(route_profile(&keys)==(int)(EQ_ACE_PROFILE_BASE+p->profile));CHECK(!strcmp(eq_profile(EQ_ACE_PROFILE_BASE+p->profile)->name,eq_profile(p->profile)->name));}
  CHECK(!eq_profile_is_ull(18) && eq_profile_is_ull(19) && eq_profile_is_ull(20) && !eq_profile_is_ull(21) && !eq_profile_is_ull(22) && !eq_profile_is_ull(23));
  CHECK(eq_profile_group(18)==EQ_GROUP_PRIMARY && eq_profile_group(19)==EQ_GROUP_ULL && eq_profile_group(20)==EQ_GROUP_ULL);
- CHECK(eq_profile_group(21)==EQ_GROUP_MEDIA && eq_profile_group(22)==EQ_GROUP_MEDIA && eq_profile_group(23)==EQ_GROUP_MEDIA && eq_profile_group(24)==EQ_GROUP_COUNT);
+ CHECK(eq_profile_group(21)==EQ_GROUP_MEDIA && eq_profile_group(22)==EQ_GROUP_MEDIA && eq_profile_group(23)==EQ_GROUP_MEDIA && eq_profile_group(24)==EQ_GROUP_ULL && eq_profile_group(28)==EQ_GROUP_COUNT);
  CHECK(eq_profile(18)->miid==0x40e6 && eq_profile(18)->sg==0xb0000025 && !eq_profile(18)->expected_enabled);
  CHECK(eq_profile(19)->miid==0x4310 && eq_profile(20)->miid==0x4311 && eq_profile(19)->expected_enabled==1 && eq_profile(20)->expected_enabled==1);
- CHECK(eq_profile(21)->miid==0x40e5 && eq_profile(22)->miid==0x42fc && eq_profile(23)->miid==0x4308 && !eq_profile(24));
+ CHECK(eq_profile(21)->miid==0x40e5 && eq_profile(22)->miid==0x42fc && eq_profile(23)->miid==0x4308 && eq_profile(24)->miid==0x433c && !eq_profile(28));
  /* The modules the helper only reads. */
  static const u32 expanders[6]={0x40cc,0x4312,0x4313,0x4017,0x42f8,0x4304},gains[6]={0,0,0,0x42e6,0x4300,0x430c};
  for(u32 p=0;p<6;p++){u32 expander,gain;eq_factory_modules(EQ_ACE_PROFILE_BASE+p,&expander,&gain);CHECK(expander==expanders[p] && gain==gains[p]);}

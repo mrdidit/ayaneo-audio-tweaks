@@ -27,7 +27,14 @@ SLOTS = {
                   'primary_pregain': (0x1a4ae,)},
     # Pocket ACE: two ULL filter slots, three Media Gain slots; its Media stages are off.
     'ace0728': {'ull': (0x1b6a6, 0x1b6de), 'gain': (0x19d6e, 0x1c4da, 0x1c596), 'pregain': ()},
+    # Pocket S2 Pro: two ULL filter slots, one Media Gain slot, the Primary filter (0x433B) and
+    # the active Media tuning filter (0x434F). The bass flag flattens all four filters.
+    's2pro1126': {'ull': (0x1c652, 0x1c686), 'gain': (0x1a9fa,), 'pregain': (), 'primary_config': (0x1b986,),
+                  'media_config': (0x1aa0a,)},
 }
+# S2 Pro Media tuning filter with the bass flag: its five stages on every channel, all unity.
+FLAT_MEDIA_TUNING = bytes.fromhex('01000000feffffff0700ffff00000500' + '0000004000000000000000000000000000000000' * 5
+                                  + '020002000200020002000000')
 # S mini Primary filter: one unity stage, Q30, shift 2 (the S mini's own stock Media filter bytes).
 UNITY_STAGE = bytes.fromhex(
     '01000000060000000000000000000100000000400000000000000000000000000000000002000000')
@@ -63,6 +70,7 @@ def independent_expected(base, profile, mask):
     if mask & 8:
         payloads.update({slot: BYPASSES.get(profile, BYPASS) for slot in SLOTS[profile]['ull']})
         payloads.update({slot: UNITY_STAGE for slot in SLOTS[profile].get('primary_config', ())})
+        payloads.update({slot: FLAT_MEDIA_TUNING for slot in SLOTS[profile].get('media_config', ())})
     if mask & 16:
         payloads.update(media_payloads(profile))
     suffix = bytearray()
@@ -91,14 +99,14 @@ class FactoryDspCalibrationTests(unittest.TestCase):
             for mask in range(1, spec['max_mask'] + 1):
                 cls.assets[profile][mask] = (spec['asset_dir'] / f'QRD_DVT_acdb_cal.expander_{mask}.acdb').read_bytes()
 
-    def test_all_160_assets_match_independent_exact_byte_plan(self):
+    def test_all_192_assets_match_independent_exact_byte_plan(self):
         count = 0
         for profile, variants in self.assets.items():
             for mask, data in variants.items():
                 with self.subTest(profile=profile, mask=mask):
                     self.assertEqual(data, independent_expected(variants[mask & 7], profile, mask))
                     count += 1
-        self.assertEqual(count, 160)
+        self.assertEqual(count, 192)
 
     def test_released_variants_zero_through_seven_unchanged(self):
         for profile, spec in factory.PROFILES.items():
@@ -118,6 +126,7 @@ class FactoryDspCalibrationTests(unittest.TestCase):
                     selected = ({slot: BYPASSES.get(profile, BYPASS) for slot in SLOTS[profile]['ull']} if mask & 8 else {})
                     if mask & 8:
                         selected.update({slot: UNITY_STAGE for slot in SLOTS[profile].get('primary_config', ())})
+                        selected.update({slot: FLAT_MEDIA_TUNING for slot in SLOTS[profile].get('media_config', ())})
                     if mask & 16:
                         selected.update(media_payloads(profile))
                     changed = 0
@@ -126,7 +135,7 @@ class FactoryDspCalibrationTests(unittest.TestCase):
                         self.assertEqual(new.payload, selected.get(old.pointer_offset, old.payload))
                         if old.payload != new.payload:
                             changed += 1
-                    self.assertEqual(changed, (2 + len(SLOTS[profile].get('primary_config', ())) if mask & 8 else 0) + (len(media_payloads(profile)) if mask & 16 else 0))
+                    self.assertEqual(changed, (2 + len(SLOTS[profile].get('primary_config', ())) + len(SLOTS[profile].get('media_config', ())) if mask & 8 else 0) + (len(media_payloads(profile)) if mask & 16 else 0))
                     self.assertEqual(base.graphs(), out.graphs())
 
     def test_bypass_is_exact_tested_stereo_payload_and_preserves_other_channels(self):
@@ -219,8 +228,8 @@ class FactoryDspCalibrationTests(unittest.TestCase):
         self.assertEqual(shell.read_text(), factory.render_shell(manifests))
         self.assertEqual(native.read_text(), factory.render_native(manifests))
         native_rows = re.findall(r'\{"([^"]+)", "([0-9a-f]{64})", (\d+)u\}', native.read_text())
-        # Five profiles here plus the FIT Elite, and since 0.8.1 the 32 open-level images of each of the five.
-        self.assertEqual(len(native_rows), 192 + 160)
+        # Six profiles here plus the FIT Elite, and since 0.8.1 the 32 open-level images of each of the six.
+        self.assertEqual(len(native_rows), 224 + 192)
         lines = []
         for profile, manifest in self.manifests.items():
             self.assertEqual(manifest['factory_options_default'],
@@ -239,6 +248,7 @@ class FactoryDspCalibrationTests(unittest.TestCase):
             expected_masks = ' '.join(map(str, self.assets[profile]))
             lines.append(f'test "$(factory_dsp_masks {profile})" = "{expected_masks}" || exit 3')
         for profile, value in (('0708', '64'), ('0303', '64'), ('evo0708', '64'), ('smini0123', '64'), ('ace0728', '64'),
+                               ('s2pro1126', '64'),
                                ('fitelite0409', '32'), ('fitelite0409', '63'),
                                ('unknown', '0'), ('0708', '-1'), ('0708', '08')):
             lines.append(f'! factory_dsp_profile_hash {profile} {value} || exit 4')
@@ -255,7 +265,7 @@ class FactoryDspCalibrationTests(unittest.TestCase):
         stage = 'stage_calibration() {' + backend.split('\nstage_calibration() {', 1)[1].split('\n}\n', 1)[0] + '\n}\n'
         native_rows = re.findall(r'\{"([^"]+)", "([0-9a-f]{64})", (\d+)u\}',
                                  (ROOT / 'tools/native/eq_factory_dsp_profiles.h').read_text())
-        self.assertEqual(set(self.manifests), {'0708', '0303', 'evo0708', 'smini0123', 'ace0728'})
+        self.assertEqual(set(self.manifests), {'0708', '0303', 'evo0708', 'smini0123', 'ace0728', 's2pro1126'})
         # The file that was heard and recorded on the Pocket DMG 0708 is mask 63 of that profile.
         self.assertEqual(self.manifests['0708']['ull_open']['variants']['63'],
                          '06a5315f5960b0608fd9a04b13b5fde2326ee5b234a7920f1bf9e9a9558a664c')
@@ -324,7 +334,7 @@ class FactoryDspCalibrationTests(unittest.TestCase):
                           '! factory_dsp_ull_open_edits fitelite0409 || exit 7', '! factory_dsp_ull_open_edits unknown || exit 7']
                 result = subprocess.run(['sh', '-c', '\n'.join(lines)], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, profile + result.stdout + result.stderr)
-        self.assertEqual(len(seen), 160)
+        self.assertEqual(len(seen), 192)
         # The FIT Elite's file never had the rows: the tool refuses it, and its manifest has no such part.
         elite = json.loads((ROOT / 'app/src/main/assets/payload/config/fitelite0409/factory-dsp-variants.json').read_text())
         self.assertNotIn('ull_open', elite)

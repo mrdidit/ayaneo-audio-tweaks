@@ -1,5 +1,14 @@
 # Ayaneo Audio Tweaks
 
+<p align="center">
+  <a href="https://github.com/mrdidit/ayaneo-audio-tweaks/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mrdidit/ayaneo-audio-tweaks?color=A88BFF"></a>
+  <a href="https://github.com/mrdidit/ayaneo-audio-tweaks/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/mrdidit/ayaneo-audio-tweaks/total?color=A88BFF"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/mrdidit/ayaneo-audio-tweaks"></a>
+  <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white">
+  <img alt="Root through Magisk" src="https://img.shields.io/badge/Root-Magisk-00AF9C">
+  <a href="https://ko-fi.com/mrdidit"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=kofi&logoColor=white"></a>
+</p>
+
 A root Android app that makes the built-in speakers of AYANEO handhelds sound better. It supports the Pocket DMG, Pocket EVO, Pocket S mini, Pocket FIT Elite, Pocket ACE and Pocket S2 Pro.
 
 What it gives you:
@@ -33,6 +42,7 @@ Current version: 0.9.0.
 - [Building from source](#building-from-source)
 - [Verification status](#verification-status)
 - [Development plan](#development-plan)
+- [License](#license)
 
 ## Screenshots
 
@@ -301,6 +311,10 @@ Use at own risk. Speaker protection, limiters and hardware compressors are not d
 ## Development plan
 
 - **More audio paths.** The Media switch and the Media curve of the Speaker EQ cover every Media output: deep buffer, direct PCM (used by the stock Music app, read live on a DMG 0708 on 2026-12-07) and compressed offload. Still outside the app: VoIP calls, the haptics output and headphones.
+
+## License
+
+The app's own code, scripts and tests are under the [MIT License](LICENSE). The licence does not cover the AYANEO factory audio files kept in this repository for the build and the tests (calibration, mixer, policy and volume files under `diagnostics/`, `EVO/` and `app/src/main/assets/payload/config/`, and the files the app derives from them); those remain AYANEO's. The Jersey 15 typeface is under its own licence, see [Credits](#credits).
 
 ## Credits
 

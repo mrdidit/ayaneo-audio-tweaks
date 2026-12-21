@@ -43,6 +43,8 @@ import java.util.concurrent.Executors;
 public final class RouteOverlayService extends Service {
     private static final String CHANNEL = "speaker-route";
     private static final String STOP = "dev.dmgaudio.fix.STOP_ROUTE_OVERLAY";
+    /** From the themed volume bar: open the Speaker EQ panel, with or without the tile on screen. */
+    static final String OPEN_EQ = "dev.dmgaudio.fix.OPEN_EQ_PANEL";
     private static final int NOTIFICATION_ID = 17;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -62,6 +64,10 @@ public final class RouteOverlayService extends Service {
     private int lastEqPath = -1;
     private FrameLayout cover;
     private OverlayEq eqPanel;
+    // Started for the panel alone: no tile, and the service ends when the panel closes.
+    private boolean panelOnly;
+    // The one route read before the panel opens without the tile is still running.
+    private boolean opening;
     /** Failed reads in a row kept off the tile: a single one is retried, a repeated one is shown. */
     private static final int FAIL_LIMIT = 1;
     private static final int TILE_WIDTH = 264;
@@ -113,6 +119,22 @@ public final class RouteOverlayService extends Service {
         if ((intent != null && STOP.equals(intent.getAction())) || !Settings.canDrawOverlays(this)) {
             stopSelf();
             return START_NOT_STICKY;
+        }
+        if (intent != null && OPEN_EQ.equals(intent.getAction())) {
+            if (cover != null || opening) return START_NOT_STICKY;
+            if (tile != null) {
+                // The tile is on screen and knows the path that is playing.
+                openEqPanel();
+                return START_NOT_STICKY;
+            }
+            panelOnly = true;
+            openOnPlayingPath();
+            return START_NOT_STICKY;
+        }
+        if (panelOnly) {
+            // The tile was asked for while the panel alone is open: the panel closes, the tile comes.
+            panelOnly = false;
+            closeEqPanel();
         }
         if (tile == null) {
             try {
@@ -385,6 +407,10 @@ public final class RouteOverlayService extends Service {
         cover.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
         eqPanel = new OverlayEq(overlayContext, root, this::closeEqPanel);
         View panel = eqPanel.build(lastEqPath);
+        // Opened from the volume bar, with no route tile to say what is playing: the panel offers its own "i".
+        if (panelOnly && tile == null) {
+            eqPanel.showRouteInfo(this::lookAtRoute);
+        }
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(dp(560), -2, Gravity.CENTER);
         panelParams.setMargins(dp(12), dp(12), dp(12), dp(12));
         cover.addView(panel, panelParams);
@@ -413,6 +439,39 @@ public final class RouteOverlayService extends Service {
         }
     }
 
+    /**
+     * Without the tile nothing has read the route yet: one read-only look, the same the tile
+     * takes, then the panel opens on the path that is playing. When that look fails or finds no
+     * supported path, the panel opens on the path used last.
+     */
+    /** One read-only look at what is playing: for opening the panel from the bar, and for its "i". */
+    private RouteOverlayStatus lookAtRoute() {
+        RootClient.Result result = root.inspectRouteOverlay();
+        return RouteOverlayStatus.parse(result.exitCode, result.output, result.timedOut);
+    }
+
+    private void openOnPlayingPath() {
+        opening = true;
+        worker.execute(() -> {
+            int path = -1;
+            try {
+                RouteOverlayStatus status = lookAtRoute();
+                if (status.state == RouteOverlayStatus.State.SUPPORTED) path = status.eqPath;
+            } catch (RuntimeException failed) {
+                // The panel opens on the path used last.
+            }
+            final int playing = path;
+            handler.post(() -> {
+                opening = false;
+                if (stopped) return;
+                // A tile started meanwhile keeps its own answer.
+                if (tile == null) lastEqPath = playing;
+                openEqPanel();
+                if (cover == null && panelOnly && tile == null) stopSelf();
+            });
+        });
+    }
+
     private static boolean pressesIntoPanel(int code) {
         switch (code) {
             case android.view.KeyEvent.KEYCODE_DPAD_UP: case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
@@ -431,6 +490,7 @@ public final class RouteOverlayService extends Service {
         if (cover.isAttachedToWindow()) windows.removeView(cover);
         cover = null;
         Sfx.mute(false);
+        if (panelOnly && tile == null) stopSelf();
     }
 
     private void render(RouteOverlayStatus status) {

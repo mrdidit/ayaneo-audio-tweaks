@@ -5,8 +5,38 @@ final class VolumeBar {
     static final int IGNORE = 0, RAISE = 1, LOWER = 2, SWALLOW = 3;
     // android.view.KeyEvent's values, written out so this class runs in host tests.
     static final int KEY_VOLUME_UP = 24, KEY_VOLUME_DOWN = 25, KEY_DOWN = 0, KEY_UP = 1;
-    /** The bar stays this long after the last step. */
-    static final long SHOWN_MS = 1500;
+    /** The bar stays this long after the last step: long enough to reach its EQ block. */
+    static final long SHOWN_MS = 3000;
+    /**
+     * Both volume keys together open the Speaker EQ panel: the second key has to go down within
+     * this of the first, and before the first has repeated. Later than that it is an ordinary press.
+     */
+    static final long COMBO_MS = 300;
+
+    static boolean combo(boolean otherKeyHeld, long sinceOtherPressMs, int repeatsSoFar) {
+        return otherKeyHeld && repeatsSoFar == 0 && sinceOtherPressMs >= 0 && sinceOtherPressMs <= COMBO_MS;
+    }
+
+    /**
+     * The bar and its EQ block sit centred as one piece: bar, gap, block. These are how far each
+     * one's centre is from the centre of the screen along the bar; the bar moves towards its first
+     * step, the block sits after the last. The block is a window of its own, so only it takes a touch.
+     */
+    static int barOffset(int gap, int blockLong) {
+        return -(gap + blockLong) / 2;
+    }
+
+    static int eqOffset(int barLong, int gap, int blockLong) {
+        return barOffset(gap, blockLong) + barLong / 2 + gap + blockLong / 2;
+    }
+
+    /**
+     * The bar's wanted long side, shortened where the screen is too small for bar, gap and block
+     * with a little room at both ends, so the block never lands on the bar.
+     */
+    static int fitLong(int wanted, int available, int gap, int blockLong, int room) {
+        return Math.max(blockLong, Math.min(wanted, available - 2 * room - gap - blockLong));
+    }
     /** A held key: Android hands the service one press, so the steps while holding are the bar's own. */
     static final long REPEAT_FIRST_MS = 400, REPEAT_MS = 110;
     /** A hold never runs on without a release for longer than the whole range twice over. */
@@ -20,6 +50,51 @@ final class VolumeBar {
     // Set by the app once it has seen that this device is one the bar is offered on. Without it
     // the service switches itself off when Android starts it.
     static final String OFFERED = "offered";
+    /** Stored by the app beside OFFERED: the device changes its volume with a dial, not with volume keys. */
+    static final String DIAL = "dial";
+
+    /**
+     * The Pocket DMG has no volume keys: its dial is GameWindow's, which sets the media volume
+     * itself and draws its own indicator, a strip on the right edge (134 x 604 px at 17 px from
+     * the edge on the 1240 x 1080 screen, read on 2026-12-20; gone 2 s after the last step).
+     * There the bar is shown when the media volume changes, always on the right, and thick and
+     * close enough to the edge to cover that strip. Nowhere else.
+     */
+    static boolean dial(String deviceProfile) {
+        return "dmg".equals(deviceProfile);
+    }
+
+    /**
+     * The dial device's bar: 62 dp at 5 dp from the edge. Its solid part (all but the shadow, one
+     * 2 dp unit on the far side) then covers the strip exactly: 1089..1224 px over 1089..1223.
+     */
+    static final int DIAL_THICK_DP = 62, DIAL_EDGE_DP = 5;
+
+    /** One block of a bar of this long side, as exactLength laid it out. */
+    static int blockSize(int longSide, int unit, int max) {
+        int blocks = Math.max(1, max);
+        return Math.max(unit, (longSide - EDGES * unit - unit * (blocks - 1)) / blocks);
+    }
+
+    /** The dial device's EQ block: its face as tall as one block of the bar, plus frame and shadow. */
+    static int dialBlockLong(int longSide, int unit, int max) {
+        return blockSize(longSide, unit, max) + 3 * unit;
+    }
+    static final String VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
+    static final String VOLUME_STREAM = "android.media.EXTRA_VOLUME_STREAM_TYPE";
+
+    /**
+     * The devices the bar is offered on, by the backend's device profile: the Pocket S2 Pro, and
+     * the Pocket S mini since its key handling was read on 2026-12-15. The root script holds the
+     * same, each with its one firmware. The Pocket ACE since 2026-12-20: Android 13 and the same
+     * key handling as the S mini. The Pocket DMG on both its firmwares since 2026-12-20; its 0303
+     * had GameWindow 1.5.66 then, whose key service leaves the volume keys alone. The Pocket EVO and
+     * the Pocket FIT Elite (Android 16) since 2026-12-20 too: every supported device.
+     */
+    static boolean offeredOn(String deviceProfile) {
+        return "s2pro".equals(deviceProfile) || "smini".equals(deviceProfile) || "ace".equals(deviceProfile)
+                || "dmg".equals(deviceProfile) || "evo".equals(deviceProfile) || "fitelite".equals(deviceProfile);
+    }
 
     static final String PREFS = "volume_bar", POSITION = "position", WANTED = "wanted";
     static final String[] POSITIONS = {"top", "bottom", "left", "right"};

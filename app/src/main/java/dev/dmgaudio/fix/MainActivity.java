@@ -157,6 +157,7 @@ public final class MainActivity extends Activity implements Help.Shower {
     private Switch volumeBarSwitch;
     private TextView volumeBarNote;
     private Segmented volumeBarPosition;
+    private TextView volumeBarPositionLabel;
     // The themed volume bar's switch shows what Android has: read once, then after each change.
     static final String VOLUME_BAR_REFUSED = "Android refused the volume bar service. Open this app's "
             + "info in Android's settings, choose \"Allow restricted settings\" in the menu at the top right, "
@@ -1084,7 +1085,8 @@ public final class MainActivity extends Activity implements Help.Shower {
         volumeBarSwitch = option(volumeBarCard, "Themed volume bar",
                 Ui.label(this, "Optional · Shows the volume in the app's theme instead of Android's panel.", 13,
                         Ui.MUTED), 8);
-        Ui.add(volumeBarCard, Ui.label(this, "Position", 13, Ui.MUTED), 10);
+        volumeBarPositionLabel = Ui.label(this, "Position", 13, Ui.MUTED);
+        Ui.add(volumeBarCard, volumeBarPositionLabel, 10);
         volumeBarPosition = new Segmented(this, VolumeBar.POSITION_LABELS);
         volumeBarPosition.setContentDescription("Volume bar position");
         Ui.add(volumeBarCard, volumeBarPosition, 4);
@@ -1544,14 +1546,18 @@ public final class MainActivity extends Activity implements Help.Shower {
             + "accessibility service. Android hands that service every key press; it acts on volume up and "
             + "volume down only, passes every other key on unchanged and stores nothing. It reads no screen "
             + "content. AYA GameWindow's own service stays as it is. With the screen off, during calls and when "
-            + "the switch is off, the keys work the stock way. Works at once, without Apply or a restart. "
+            + "the switch is off, the keys work the stock way. A tap on the EQ block at the end of the bar, "
+            + "or both volume keys pressed together, opens the Speaker EQ panel over what is on screen. There, a tap on i beside On shows what is playing. "
+            + "On the Pocket DMG the dial is GameWindow's and not a volume key: the bar shows whenever the volume "
+            + "changes, always on the right over GameWindow's own indicator, and the EQ block is the way to the panel. "
+            + "Works at once, without Apply or a restart. "
             + "Restore and Remove everything switch it off. Before installing an update from a file, switch "
             + "the bar off.";
 
-    /** Pocket S2 Pro only for now: the one device whose volume panel and key handling were read. */
+    /** Only the devices whose volume panel and key handling were read: VolumeBar.offeredOn. */
     static boolean volumeBarOffered(Map<String, String> status) {
         return "1".equals(status.get("supported")) && "1".equals(status.get("root"))
-                && "s2pro".equals(status.get("device_profile"));
+                && VolumeBar.offeredOn(status.get("device_profile"));
     }
 
     /**
@@ -1566,7 +1572,7 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     /** The device alone, root or not: what the service itself goes by. */
     static boolean volumeBarDevice(Map<String, String> status) {
-        return "1".equals(status.get("supported")) && "s2pro".equals(status.get("device_profile"));
+        return "1".equals(status.get("supported")) && VolumeBar.offeredOn(status.get("device_profile"));
     }
 
     /** Shown where it is offered, and anywhere the service is still switched on, so it can go off. */
@@ -3654,7 +3660,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         String exactNote = exactVolumeNote(status, exactMusicSwitch.isChecked(), exactUllSwitch.isChecked());
         exactVolumeNote.setText(exactNote);
         exactVolumeNote.setVisibility(exactNote.isEmpty() ? View.GONE : View.VISIBLE);
-        // Offered on the S2 Pro. Anywhere else the card shows only while the service is switched on
+        // Offered on the S2 Pro and the S mini. Anywhere else the card shows only while the service is switched on
         // (after a firmware or GameWindow update, say), and then only to switch it off.
         boolean volumeBarOffered = volumeBarOffered(status);
         boolean volumeBarListed = VolumeBarService.listed(this);
@@ -3663,6 +3669,11 @@ public final class MainActivity extends Activity implements Help.Shower {
             android.content.SharedPreferences bar = getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE);
             boolean device = volumeBarDevice(status);
             if (bar.getBoolean(VolumeBar.OFFERED, false) != device) bar.edit().putBoolean(VolumeBar.OFFERED, device).apply();
+            // The Pocket DMG's dial: the service follows the volume there and keeps the bar on the right.
+            boolean dial = device && VolumeBar.dial(status.get("device_profile"));
+            if (bar.getBoolean(VolumeBar.DIAL, false) != dial) bar.edit().putBoolean(VolumeBar.DIAL, dial).apply();
+            volumeBarPosition.setVisibility(dial ? View.GONE : View.VISIBLE);
+            volumeBarPositionLabel.setVisibility(dial ? View.GONE : View.VISIBLE);
         }
         volumeBarCard.setVisibility(volumeBarShown(volumeBarOffered, volumeBarListed) ? View.VISIBLE : View.GONE);
         volumeBarSwitch.setEnabled(!busy && !volumeBarBusy

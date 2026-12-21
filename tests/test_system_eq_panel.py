@@ -364,6 +364,21 @@ public class PanelHarness {
   }
   // A read that was refused changes nothing: the faders stay usable and Restore filters is not offered.
   try(Fixture f=new Fixture()){
+   f.initial("ten","manual",-7,stored);
+   // An update of GameWindow while the EQ was on: the device is unsupported, the backend marks the filters
+   // for restoring, and Restore filters would be refused. No restore notice; the state line names the restart.
+   f.r.replies.add(new RootClient.Result(1,"eq_supported=0\neq_status=unsupported\neq_enabled=0\neq_restore_required=1\neq_restore_waiting=0\nerror=Unknown AYA GameWindow version; EQ repair requires the inspected APK\nsuccess=0\n",false));f.p.refresh();f.settle();
+   check((Boolean)field(f.p,"restoreRequired")&&!f.p.needsRestore(),"unsupported: the filters are marked, but the user is not asked to restore them");
+   check(((android.view.View)field(f.p,"restoreRow")).getVisibility()==android.view.View.GONE,"unsupported: no Restore filters row");
+   check(!"Speaker EQ needs restoring".equals(f.p.attention()),"unsupported: the Overview page is not told to restore");
+   check(f.p.stateText().endsWith(" Restart the device to put the original speaker filters back."),"unsupported: the state line names the restart: "+f.p.stateText());
+   // Supported again (the app learned the new GameWindow): the same mark asks for the restore as before.
+   f.r.replies.add(result("ten",0,"manual",-7,stored,1,0,false));f.p.refresh();f.settle();
+   check(f.p.needsRestore()&&"Speaker EQ needs restoring".equals(f.p.attention())&&!f.p.stateText().contains("Restart the device"),"supported again: the restore notice is back");
+   f.r.replies.add(result("ten",1,"manual",-7,stored,0,0,false));f.p.refresh();f.settle();
+   check(!(Boolean)field(f.p,"restoreRequired")&&f.p.attention()==null,"and gone once restored");
+  }
+  try(Fixture f=new Fixture()){
    f.initial("ten","manual",-7,stored);f.r.replies.add(new RootClient.Result(1,"success=0\r\nerror=process_memory_unavailable\r\n",false));f.p.refresh();f.settle();
    check(!(Boolean)field(f.p,"restoreRequired")&&f.s[0].isEnabled(),"a refused read is not a failed change");
    check(((Switch)field(f.p,"enabled")).isChecked(),"and the switch keeps what the device last reported");

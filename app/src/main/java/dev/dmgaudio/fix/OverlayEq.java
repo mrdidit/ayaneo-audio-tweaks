@@ -81,6 +81,14 @@ final class OverlayEq {
     /** The write count this panel has seen; -1 until its first read, so it always reads first. */
     private long seenWrites = -1;
     private final Runnable submit = this::write;
+    /** The "i" beside On and the lines it shows; only in a panel opened without the route tile. */
+    private Button infoChip;
+    private TextView routeInfo;
+    private boolean routeReading;
+    /** The host's one look at what is playing: the panel's own root calls stay the EQ's. */
+    private java.util.function.Supplier<RouteOverlayStatus> routeReader;
+    static final String ROUTE_READING = "Checking speaker route…";
+    static final String ROUTE_UNREAD = "The speaker route could not be read. Tap i to try again.";
 
     OverlayEq(Context context, RootClient root, Host host) {
         this.context = context;
@@ -117,6 +125,13 @@ final class OverlayEq {
             showPower();
             queue(0);
         });
+        infoChip = quiet(Ui.chip(context, "i"));
+        infoChip.setContentDescription("Show what is playing on the speakers");
+        infoChip.setOnClickListener(view -> toggleRouteInfo());
+        infoChip.setVisibility(View.GONE);
+        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(-2, -2);
+        infoParams.setMarginEnd(dp(8));
+        header.addView(infoChip, infoParams);
         header.addView(power, new LinearLayout.LayoutParams(-2, -2));
         TextView close = Ui.title(context, "×", 24);
         close.setGravity(Gravity.CENTER);
@@ -127,6 +142,10 @@ final class OverlayEq {
         close.setFocusable(false);
         header.addView(close, new LinearLayout.LayoutParams(dp(44), dp(40)));
         panel.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        routeInfo = Ui.label(context, "", 14, Ui.MUTED);
+        routeInfo.setVisibility(View.GONE);
+        routeInfo.setPadding(0, dp(2), 0, dp(6));
+        panel.addView(routeInfo, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout paths = Ui.row(context);
         for (int index = 0; index < pathChips.length; index++) {
@@ -367,6 +386,50 @@ final class OverlayEq {
         if (!closing || pending && usable) return false;
         dispose();
         return true;
+    }
+
+    /**
+     * Offers the "i" beside On. For a panel opened from the volume bar: there is no route tile
+     * beside it to say what is playing.
+     */
+    void showRouteInfo(java.util.function.Supplier<RouteOverlayStatus> reader) {
+        routeReader = reader;
+        if (infoChip != null && reader != null) infoChip.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * A tap on "i": one read-only look at what is playing, shown as the route tile's two lines.
+     * A second tap hides them. Nothing repeats by itself. The look runs on a thread of its own,
+     * so an EQ change never waits behind it.
+     */
+    private void toggleRouteInfo() {
+        if (routeInfo.getVisibility() == View.VISIBLE) {
+            routeInfo.setVisibility(View.GONE);
+            return;
+        }
+        routeInfo.setVisibility(View.VISIBLE);
+        if (routeReading || routeReader == null) return;
+        routeReading = true;
+        routeInfo.setText(ROUTE_READING);
+        new Thread(() -> {
+            String said;
+            try {
+                said = routeSaid(routeReader.get());
+            } catch (RuntimeException failed) {
+                said = ROUTE_UNREAD;
+            }
+            final String shown = said;
+            handler.post(() -> {
+                routeReading = false;
+                if (!disposed) routeInfo.setText(shown);
+            });
+        }, "eq-panel-route").start();
+    }
+
+    /** The route tile's title and detail, as the panel shows them. */
+    static String routeSaid(RouteOverlayStatus status) {
+        if (status == null || status.title == null) return ROUTE_UNREAD;
+        return status.detail == null || status.detail.isEmpty() ? status.title : status.title + "\n" + status.detail;
     }
 
     void dispose() {

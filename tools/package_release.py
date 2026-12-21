@@ -47,9 +47,60 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
-In short: this version adds the Pocket S2 Pro and, on that device only, a
-volume bar in the app's own look. The sound of the other devices does not
-change. The small helper program behind the Speaker EQ is new on every
+In short: the themed volume bar now works on every supported device, it can
+open the Speaker EQ, and the app works again after Ayaneo's December update.
+
+Works again after Ayaneo's AYASettings 1.1.118 update
+That update installs a new GameWindow on the Pocket DMG, EVO, S mini, S2 Pro
+and ACE. Version 0.9.0 does not know that file, so it shows the device as
+"not supported" after the update. This version accepts it. After updating
+the app, open it once; if the Equalizer page says the speaker filters need
+restoring, press Restore filters.
+
+Themed volume bar on every supported device (experimental)
+The bar was on the Pocket S2 Pro only. It is now offered on the Pocket S
+mini, ACE, EVO, FIT Elite and both Pocket DMG firmwares too. It is still off
+until you switch it on: Tweaks page, "Volume bar", Themed volume bar.
+
+Speaker EQ from the volume bar
+- The bar has a small EQ block at its end. Tap it and the Speaker EQ panel
+  opens over the game or player, without the floating tile.
+- Pressing volume up and volume down together does the same.
+- The panel opens on the path that is playing. A tap on i, beside "On",
+  shows what is playing.
+- The bar now stays for 3 seconds, so there is time to reach the block.
+- The bar and the EQ block are centred together, and the bar is shortened
+  on a low screen so both fit.
+
+Pocket DMG: the bar works differently
+The DMG has no volume keys. Its dial belongs to Ayaneo's GameWindow, which
+changes the volume itself and always draws its own volume strip on the right
+edge. GameWindow has no setting to switch that strip off, and Android gives
+the dial's presses to GameWindow whatever the app does. So on the DMG:
+- The bar appears whenever the volume changes, and always sits on the right,
+  exactly over GameWindow's strip to hide it. There is no Position choice.
+- GameWindow's strip can flash for a moment at the first step, before the
+  bar covers it.
+- When the dial is set to something other than volume (brightness, for
+  example), you see GameWindow's own strip.
+- The Speaker EQ panel opens by tapping the EQ block. The two-key shortcut
+  does not exist on the DMG.
+- If the bar was already on before you update the app, switch it off and on
+  once, or restart.
+
+Fixed
+- A device that had become "not supported" could show "Speaker EQ needs
+  restoring" with a button that could not do anything. The app now says to
+  restart the device to get the original speaker filters back, and offers
+  the button only where it works.
+
+After the update, press Apply selections once and restart, as the Overview
+page will tell you.
+
+From 0.9.0
+In short: 0.9.0 added the Pocket S2 Pro and, on that device only, a
+volume bar in the app's own look. The sound of the other devices did not
+change. The small helper program behind the Speaker EQ was new on every
 device, because it had to learn the S2 Pro; on the others it does the same
 as before.
 
@@ -108,9 +159,6 @@ Tested
 - On a Pocket DMG the Accessibility entry was tried by hand: Android
   refused to switch it on as a restricted setting, also after "Allow
   restricted settings".
-
-After the update, press Apply selections once and restart, as the Overview
-page will tell you.
 
 From 0.8.1
 - Fixed: with "Exact volume for low latency games" on, a game coming back
@@ -526,7 +574,8 @@ Supported device profiles (exact model, type and firmware required):
 - Pocket DMG / AR02: 01.00_20250708_private_user (0708)
 - Pocket DMG / AR02: 01.00_20260303_private_user (0303, March 2026)
 - Pocket EVO / AR07: 01.00_20250708_private_user (0708)
-- Pocket S mini / AR16: 01.00_20260123_private_user (0123, Testing; GameWindow 1.5.106)
+- Pocket S mini / AR16: 01.00_20260123_private_user (0123, Testing; GameWindow 1.5.106, or
+  the 1.5.110 from AYASettings 1.1.118)
 - Pocket FIT Elite: 01.00_20260409_private_user (0409, Testing)
 - Pocket ACE / AR06: 01.00_20250728_private_user (0728, Testing)
 - Pocket S2 Pro: 01.00_20251126_private_user (1126, Testing)

@@ -21,7 +21,7 @@ What it gives you:
 
 The project is unofficial and is not affiliated with AYANEO. Formerly released as "DMG Audio Fix"; the package name (`dev.dmgaudio.fix`) and the Magisk module (`dmg_audio_fix`) are unchanged, so newer releases install over older ones and keep saved selections.
 
-Current version: 0.9.0.
+Current version: 0.10.0.
 
 ## Contents
 
@@ -89,10 +89,11 @@ The app changes anything only when the model, the firmware build and the device'
 
 Notes per device:
 
-- **Pocket DMG and EVO.** They need the GameWindow system app in version 1.5.66 (code 186), or the 1.5.110 (code 230) that came with the AYASettings 1.1.117 update.
-- **Pocket S mini.** It needs GameWindow 1.5.106 (code 226). The Ayaneo Equalizer start-up bug was not seen there (its GameWindow reads the switch correctly at start); keeping the Ayaneo Equalizer off is still recommended. The Speaker EQ covers all three paths, Primary, ULL and Media, as on the DMG and EVO (testing). Its game (Primary) path has a factory bass cut and a −6 dB pregain that the DMG and EVO do not have; the two Factory DSP switches remove them (see [Tweaks](#tweaks)).
+- **Pocket DMG and EVO.** They need the GameWindow system app in version 1.5.66 (code 186), or the 1.5.110 (code 230) that came with the AYASettings 1.1.117 or 1.1.118 update.
+- **Pocket S mini.** It needs GameWindow 1.5.106 (code 226), or the 1.5.110 (code 230) that came with the AYASettings 1.1.118 update. The Ayaneo Equalizer start-up bug was not seen there (its GameWindow reads the switch correctly at start); keeping the Ayaneo Equalizer off is still recommended. The Speaker EQ covers all three paths, Primary, ULL and Media, as on the DMG and EVO (testing). Its game (Primary) path has a factory bass cut and a −6 dB pregain that the DMG and EVO do not have; the two Factory DSP switches remove them (see [Tweaks](#tweaks)).
 - **Pocket FIT Elite.** The speaker idle detector and 24-bit output do not exist there, and the bass cut is on the Primary path, so the switch reads Disable Primary bass cut. Its game (ULL) path has no filter stage at the factory; the app adds one in its calibration file. **Speaker EQ on games (the ULL path) therefore works on the FIT Elite only while at least one calibration tweak is applied**: one of the three Software expanders switches, Disable Primary bass cut, or Remove Media volume reduction. With none of them on, the untouched factory calibration is loaded and the EQ reaches Primary and Media only. The volume curve, Exact volume and Game audio path do not count, because they do not change the calibration.
-- **Pocket S2 Pro.** The factory tuning cuts bass on both game paths and filters the Media path, so the bass switch there reads Disable factory cuts and removes all of them at once; the Speaker EQ then does the shaping. Remove Media volume reduction takes away its −4.5 dB on the Media path. The themed volume bar is offered on this device only.
+- **Pocket S2 Pro and ACE.** The GameWindow 1.5.110 (code 230) that came with the AYASettings 1.1.118 update is accepted on both, beside the version each had before.
+- **Pocket S2 Pro.** The factory tuning cuts bass on both game paths and filters the Media path, so the bass switch there reads Disable factory cuts and removes all of them at once; the Speaker EQ then does the shaping. Remove Media volume reduction takes away its −4.5 dB on the Media path.
 
 On other firmware and on other devices the app can still export a compatibility report (see [Diagnostics](#diagnostics)).
 
@@ -183,13 +184,16 @@ Both act immediately on Apply and are checked once per start-up. **Check EQ peri
 
 ### Themed volume bar
 
-Pocket S2 Pro only, experimental, off by default. The switch is on the Tweaks page.
+On every supported device, experimental, off by default. The switch is on the Tweaks page.
 
-With it on, a volume key shows a slim bar in the theme's colours instead of Android's volume panel: one block per volume step, the current step marked with its number, nothing lit at mute. **Position** places it at the top, bottom, left or right. Holding a key keeps stepping. Only media volume is handled; during a call Android's own panel appears.
+With it on, a volume key shows a slim bar in the theme's colours instead of Android's volume panel: one block per volume step, the current step marked with its number, nothing lit at mute. **Position** places it at the top, bottom, left or right. Holding a key keeps stepping. Only media volume is handled; during a call Android's own panel appears. The bar stays for 3 seconds.
+
+- **Speaker EQ from the bar.** A small **EQ** block sits at the end of the bar. A tap on it, or volume up and volume down pressed together, opens the Speaker EQ panel over the game or player, without the floating tile. The panel opens on the path that is playing, and a tap on **i** beside "On" shows what is playing.
+- **Pocket DMG.** The DMG has no volume keys. Its dial belongs to Ayaneo's GameWindow, which changes the volume itself and always draws its own volume strip on the right edge; GameWindow has no setting to switch that strip off, and Android gives the dial's presses to GameWindow whatever the app does. So on the DMG the bar appears whenever the volume changes and always sits on the right, exactly over GameWindow's strip, with no Position choice. The strip can flash for a moment at the first step, and it shows alone when the dial is set to something other than volume. The panel opens by a tap on the EQ block; there is no two-key shortcut. If the bar was on before an update, switch it off and on once, or restart.
 
 - **Why an accessibility service.** Android hands key presses only to an accessibility service. The app's service receives every key press, acts on volume up and volume down, passes every other key on unchanged and stores nothing. It cannot read the screen.
-- **Listed on every device.** "Ayaneo Audio Tweaks volume bar" is listed in Android's Accessibility settings on every device, because Android only learns of such a service when the app is installed. Outside the Pocket S2 Pro it has no use. The service is built to switch itself off there, and on a Pocket DMG Android did not let it be switched on at all.
-- **Android's block for apps installed from a file.** Android 14 does not let an app installed from an APK file run an accessibility service until "Allow restricted settings" is given. The app gives itself that permission through root when the bar is switched on.
+- **Listed on every device.** "Ayaneo Audio Tweaks volume bar" is listed in Android's Accessibility settings on every device, because Android only learns of such a service when the app is installed. On a device the app does not support it has no use, and the service is built to switch itself off there.
+- **Android's block for apps installed from a file.** Android 13 and later do not let an app installed from an APK file run an accessibility service until "Allow restricted settings" is given. The app gives itself that permission through root when the bar is switched on.
 - **Updates.** Before installing an update from an APK file, switch the bar off, and on again afterwards. An update from inside the app needs nothing. If the bar was on and an update switched it off, the app switches it on again the next time the Tweaks page is opened.
 - **If Android does not know the service yet,** the switch says so and asks for one restart.
 - **Restore original settings** and **Remove everything** switch the bar off.
@@ -266,7 +270,7 @@ The app has no storage permission. Files are written only through Android's file
 | Internet, network state | The update check on GitHub only |
 | Install packages | Android's own installer, used for an update only when the root install fails |
 
-The app also declares one accessibility service, used only for the themed volume bar on the Pocket S2 Pro. It asks Android for key presses only; it cannot read window content, perform gestures or take screenshots, and it sends and stores nothing. On other devices it has no use and is built to switch itself off.
+The app also declares one accessibility service, used only for the themed volume bar. It asks Android for key presses only; it cannot read window content, perform gestures or take screenshots, and it sends and stores nothing. On a device the app does not support it has no use and is built to switch itself off.
 
 The app's only network connection is the update check. It contacts GitHub only (`api.github.com` and the release downloads of `github.com/mrdidit/ayaneo-audio-tweaks`), only when you tap Check for updates, Download and install, or, with "Notify me about updates" on, once a day at the chosen hour. The request sends no personal or device data: no query, no account, and a fixed user agent (`AyaneoAudioTweaks-update-check`). The only web link is a card at the end of the Settings page, which opens in the browser only after a confirmation.
 

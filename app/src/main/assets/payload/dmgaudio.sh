@@ -94,6 +94,13 @@ GAMEWINDOW_HASH_DMG=$GAMEWINDOW_HASH
 # settings keys, same observer, same DynamicsProcessing construction. Comparison:
 # diagnostics/ayasettings-update-20261210/equalizer-compare.txt.
 GAMEWINDOW_HASH_DMG_1110=2d0c2b61ed6edfe9081dade4fb1ef7edbcd32024d02d5c29f269cb46f78b2e22
+# GameWindow 1.5.110 (code 230) as AYASettings 1.1.118 installs it over an older GameWindow:
+# one and the same file on the Pocket ACE, DMG 0303, EVO, S mini and S2 Pro, each read on
+# 2026-12-20. Its equalizer code is the accepted 1.5.110's line for line
+# (diagnostics/pocket-ace-update-20261220/findings.txt). The DMG 0708 that was read kept its
+# own 1.5.110; it accepts this file for a unit that is still on 1.5.66. Not the FIT Elite's.
+GAMEWINDOW_HASH_1118=8ed43219929ac65328bc95a0628220154d350b2fef1cec1cd1a22e7c206beb90
+GAMEWINDOW_HASH_ALT2=
 TABLE_0708=$TABLE_ORIGINAL
 PRIMARY_0708=$PRIMARY_ORIGINAL
 PRIMARY_PCM24_0708=$PRIMARY_PCM24
@@ -134,6 +141,7 @@ select_firmware_profile() {
     MIXER_FIXED_QUIET=$MIXER_FIXED_QUIET_DMG
     GAMEWINDOW_HASH=$GAMEWINDOW_HASH_DMG
     GAMEWINDOW_HASH_ALT=$GAMEWINDOW_HASH_DMG_1110
+    GAMEWINDOW_HASH_ALT2=
     TABLE_ORIGINAL=$TABLE_0708
     PRIMARY_ORIGINAL=$PRIMARY_0708
     PRIMARY_PCM24=$PRIMARY_PCM24_0708
@@ -176,9 +184,11 @@ select_firmware_profile() {
     # identity fields; one-argument use keeps the legacy offline DMG interface.
     case "$1:${2-Pocket DMG}:${3-AR02}" in
         '01.00_20250708_private_user:Pocket DMG:AR02')
-            FIRMWARE_PROFILE=0708; DEVICE_PROFILE=dmg; DEVICE_LABEL='Pocket DMG';;
+            FIRMWARE_PROFILE=0708; DEVICE_PROFILE=dmg; DEVICE_LABEL='Pocket DMG'
+            GAMEWINDOW_HASH_ALT2=$GAMEWINDOW_HASH_1118;;
         '01.00_20260303_private_user:Pocket DMG:AR02')
             FIRMWARE_PROFILE=0303
+            GAMEWINDOW_HASH_ALT2=$GAMEWINDOW_HASH_1118
             DEVICE_PROFILE=dmg
             DEVICE_LABEL='Pocket DMG'
             FIRMWARE_TESTING=1
@@ -202,6 +212,7 @@ select_firmware_profile() {
             ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
         '01.00_20250708_private_user:Pocket EVO:AR07')
             FIRMWARE_PROFILE=evo0708
+            GAMEWINDOW_HASH_ALT2=$GAMEWINDOW_HASH_1118
             DEVICE_PROFILE=evo
             DEVICE_LABEL='Pocket EVO'
             FIRMWARE_TESTING=1
@@ -233,8 +244,9 @@ select_firmware_profile() {
             VOLUME_BUILTIN_PROFILE=1
             VOLUME_EXPECTED='-758 -45 -38.5 -28.571428571 -20 -13.666666667 -10.428571429 -8.566666667 -7.214285714 -5.657142857 -4.531428571 -3.528571429 -2.5625 -1.6 -0.8 0'
             TABLE_ORIGINAL=c9787e714ddda4b625e264fed2c850e245eecf96a12c21613e6bfe5dcc7d4698
-            # GameWindow 1.5.66 (code 186), the DMG 0708's file.
-            GAMEWINDOW_HASH_ALT=
+            # GameWindow 1.5.66 (code 186), the DMG 0708's file, or the 1.5.110 (code 230) that
+            # AYASettings 1.1.118 installed on 2026-12-20.
+            GAMEWINDOW_HASH_ALT=$GAMEWINDOW_HASH_1118
             ACDB_ORIGINAL=826e605480e2297db23a9c9799bb2895592f20c37dc168051bc4ba4dcaa477b4
             ACDB_MASK_1=d0baed3d815648a412690df4b3a4eea53d3c5b67d6bdd2f4eba2fb93015d62d5
             ACDB_MASK_2=449cbe85f254e0ef0c721205fb68ded0144e4ac2d1572c6b9ae08dca84ddff00
@@ -273,7 +285,8 @@ select_firmware_profile() {
             # GameWindow 1.5.106 (code 226): at start it reads the share key it
             # observes; the startup defect of 1.5.66 was not seen on this device.
             GAMEWINDOW_HASH=ef5ad78d306ea392e90ca6c1b8d8f0aee33c0ad90bc0dd8d0b61b8545782da80
-            GAMEWINDOW_HASH_ALT=
+            # Or the 1.5.110 that AYASettings 1.1.118 installed over it on 2026-12-20.
+            GAMEWINDOW_HASH_ALT=$GAMEWINDOW_HASH_1118
             ACDB_ORIGINAL=d0784691497210bd506b8ea0d08df85d659bdc090248d66fe45614bfd6be100c
             ACDB_MASK_1=5f241ded4ddc9a2dc23ecc1510a56e9cf76821bb687a1339323903158a9dc0a2
             ACDB_MASK_2=b7126298b0dc99461b91119caed32b4b53b779ccb516502139b203f76fe857c9
@@ -374,7 +387,8 @@ select_firmware_profile() {
             # apart from renamed obfuscated methods; the decompiled comparison is
             # diagnostics/pocket-s2-pro-20261214/gamewindow-equalizer-compare.txt.
             GAMEWINDOW_HASH=cdaf4bde736c014b490309c32d64e50da7a7caf18633708cbaa16a166e1b2c07
-            GAMEWINDOW_HASH_ALT=
+            # Or the 1.5.110 that AYASettings 1.1.118 installed over it on 2026-12-20.
+            GAMEWINDOW_HASH_ALT=$GAMEWINDOW_HASH_1118
             ACDB_ORIGINAL=8aa692b1dafad6bec25b1ff8b4ac21a984b49c24e3ac23b9d1896cb13c2c7b5e
             ACDB_MASK_1=91cfb18b7ad1fe821e655919e57bebb3ab5da08fe954f8094e29ada06bb407e3
             ACDB_MASK_2=b8cfbd9f83c04f2c2445802b343df137321aec4617666b3cb3bfe5f4b955fe1e
@@ -777,7 +791,8 @@ gamewindow_compatible() {
         CHECKED_APK_PATH=$apk_path
     fi
     [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH" ] ||
-        { [ -n "${GAMEWINDOW_HASH_ALT:-}" ] && [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH_ALT" ]; }
+        { [ -n "${GAMEWINDOW_HASH_ALT:-}" ] && [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH_ALT" ]; } ||
+        { [ -n "${GAMEWINDOW_HASH_ALT2:-}" ] && [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH_ALT2" ]; }
 }
 
 release_lock() {
@@ -1821,10 +1836,10 @@ case "$command" in
         fi
         kv success 1;;
     volume-bar)
-        # Themed volume bar (optional, Pocket S2 Pro only for now): this app's own accessibility
+        # Themed volume bar (optional, Pocket S2 Pro and Pocket S mini): this app's own accessibility
         # service, which takes the volume keys and draws the bar. Root adds it to or takes it out of
         # Android's list of enabled services; every other entry (AYA GameWindow's) stays, in order.
-        # Switching on is offered on the S2 Pro only. Reading and switching off work on any device
+        # Switching on is offered on the S2 Pro and the S mini only. Reading and switching off work on any device
         # and firmware, so a firmware or GameWindow update can never leave the bar stuck on.
         [ "$#" = 2 ] || fail 'Usage: volume-bar on|off|status'
         case "$2" in on|off|status) ;; *) fail 'Usage: volume-bar on|off|status';; esac
@@ -1832,7 +1847,10 @@ case "$command" in
         if [ "$2" = on ]; then
             select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" ||
                 fail 'The themed volume bar is only offered on a supported device'
-            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" = s2pro:s2pro1126 ] || fail 'The themed volume bar is not offered on this device yet'
+            case "$DEVICE_PROFILE:$FIRMWARE_PROFILE" in
+                s2pro:s2pro1126|smini:smini0123|ace:ace0728|dmg:0708|dmg:0303|evo:evo0708|fitelite:fitelite0409) ;;
+                *) fail 'The themed volume bar is not offered on this device yet';;
+            esac
         fi
         volume_bar_read || fail "$VOLUME_BAR_ERROR"
         case "$2" in

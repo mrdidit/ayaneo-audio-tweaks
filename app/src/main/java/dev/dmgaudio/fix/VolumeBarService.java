@@ -22,8 +22,9 @@ import android.view.accessibility.AccessibilityEvent;
  * press while the screen is on; it acts on volume up and down only, changes the media volume
  * itself without Android's panel, and draws a bar in the app's theme over whatever is on screen.
  * Every other key is passed on untouched and nothing is stored. It asks for key presses only: no
- * window content and no accessibility events. The component is disabled until the switch in the
- * app enables it, so no other device lists it; switched on and off through root; off by default.
+ * window content and no accessibility events. Switched on and off through root; off by default.
+ * A tap on the bar's EQ block, or both volume keys pressed together, opens the Speaker EQ panel
+ * of {@link RouteOverlayService}; the bar itself never takes a touch.
  */
 public final class VolumeBarService extends AccessibilityService {
     static final String COMPONENT = "dev.dmgaudio.fix/dev.dmgaudio.fix.VolumeBarService";
@@ -34,12 +35,52 @@ public final class VolumeBarService extends AccessibilityService {
     private AudioManager audio;
     private WindowManager windows;
     private BarView bar;
+    private View eqBlock;
     private String barPosition;
+    // The first key of a possible two-key press: when it went down and the step before it.
+    private long pressedAt;
+    private int steppedFrom = -1;
     // Whether the press of volume up / volume down was taken, so its release is taken too.
     private boolean upTaken, downTaken;
     private int held = VolumeBar.IGNORE, repeats;
     // The media step after the bar's own last step; a hold ends when something else changed it.
     private int leftAt = -1;
+
+    // The Pocket DMG: a dial instead of volume keys. The bar then follows the media volume itself.
+    private boolean dial;
+    private android.content.BroadcastReceiver volumeChanged;
+
+    /** The bar's thickness: wider on the dial device, where it covers GameWindow's own indicator. */
+    private int thick() {
+        return Ui.dp(this, dial ? VolumeBar.DIAL_THICK_DP : BarView.THICK_DP);
+    }
+
+    /** On the dial device only: show the bar whenever the media volume changes, whoever changed it. */
+    private void followVolume() {
+        if (!dial || volumeChanged != null) return;
+        volumeChanged = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context context, android.content.Intent intent) {
+                if (audio == null || intent == null) return;
+                if (intent.getIntExtra(VolumeBar.VOLUME_STREAM, -1) != AudioManager.STREAM_MUSIC) return;
+                showBar();
+            }
+        };
+        try {
+            registerReceiver(volumeChanged, new android.content.IntentFilter(VolumeBar.VOLUME_CHANGED));
+        } catch (RuntimeException refused) {
+            volumeChanged = null;
+        }
+    }
+
+    private void stopFollowing() {
+        if (volumeChanged == null) return;
+        try {
+            unregisterReceiver(volumeChanged);
+        } catch (RuntimeException gone) {
+            // Already unregistered.
+        }
+        volumeChanged = null;
+    }
 
     // The running service, in this app's own process: lets the switch stop it without root.
     private static volatile VolumeBarService running;
@@ -128,11 +169,14 @@ public final class VolumeBarService extends AccessibilityService {
         audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         windows = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         running = this;
+        dial = getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE).getBoolean(VolumeBar.DIAL, false);
+        followVolume();
     }
 
     @Override
     public void onDestroy() {
         if (running == this) running = null;
+        stopFollowing();
         handler.removeCallbacksAndMessages(null);
         hideBar();
         super.onDestroy();
@@ -157,7 +201,19 @@ public final class VolumeBarService extends AccessibilityService {
             }
             return true;
         }
+        // Both volume keys together: the first key's step is taken back and the Speaker EQ opens.
+        if (VolumeBar.combo(up ? downTaken : upTaken, event.getEventTime() - pressedAt, repeats)) {
+            stopRepeat();
+            undoStep();
+            pressedAt = 0;
+            if (up) upTaken = true; else downTaken = true;
+            openEq();
+            return true;
+        }
+        int before = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         if (!step(action)) return false; // Refused: this key is Android's, release included.
+        steppedFrom = before;
+        pressedAt = event.getEventTime();
         if (up) upTaken = true; else downTaken = true;
         held = action;
         repeats = 0;
@@ -178,6 +234,38 @@ public final class VolumeBarService extends AccessibilityService {
         leftAt = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         showBar();
         return true;
+    }
+
+    /** Puts the media volume back where it was before the first key of a two-key press. */
+    private void undoStep() {
+        try {
+            if (steppedFrom >= 0 && audio.getStreamVolume(AudioManager.STREAM_MUSIC) == leftAt && leftAt != steppedFrom) {
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, steppedFrom, 0);
+            }
+        } catch (RuntimeException refused) {
+            // Do Not Disturb or a policy refused it: the one step stays.
+        }
+        steppedFrom = -1;
+    }
+
+    /**
+     * Opens the Speaker EQ panel over whatever is on screen. The panel is the route overlay's and
+     * needs Android's "display over other apps" permission; without it the app is opened instead,
+     * where that permission is asked for.
+     */
+    private void openEq() {
+        hideBar();
+        try {
+            if (!Settings.canDrawOverlays(this)) {
+                startActivity(new android.content.Intent(this, MainActivity.class)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                return;
+            }
+            startForegroundService(new android.content.Intent(this, RouteOverlayService.class)
+                    .setAction(RouteOverlayService.OPEN_EQ));
+        } catch (RuntimeException refused) {
+            // Android did not allow it now: the keys and the bar go on as before.
+        }
     }
 
     private void repeatStep() {
@@ -210,6 +298,7 @@ public final class VolumeBarService extends AccessibilityService {
     @Override
     public boolean onUnbind(android.content.Intent intent) {
         stopRepeat();
+        stopFollowing();
         upTaken = false;
         downTaken = false;
         hideBar();
@@ -222,21 +311,31 @@ public final class VolumeBarService extends AccessibilityService {
         // The place chosen in the app, read at each showing: a change needs no restart.
         String position = VolumeBar.validPosition(
                 getSharedPreferences(VolumeBar.PREFS, Context.MODE_PRIVATE).getString(VolumeBar.POSITION, null));
+        // The dial device: always on the right, over GameWindow's own indicator.
+        if (dial) position = "right";
         if (bar != null && !position.equals(barPosition)) hideBar();
         if (bar == null) {
             Ui.loadTheme(this);
             boolean upright = VolumeBar.upright(position);
             BarView view = new BarView(this, upright);
             // Sized to fit the blocks exactly: the same space after the last block as before the first.
-            int longSide = VolumeBar.exactLength(Ui.dp(this, BarView.LONG_DP), Ui.dp(this, 2), max);
+            int gap = Ui.dp(this, BarView.EQ_GAP_DP);
+            // The dial device: no gap, so nothing of the indicator behind shows between bar and block.
+            if (dial) gap = 0;
+            int blockLong = upright ? thick() : Ui.dp(this, BarView.EQ_LONG_DP);
+            int wanted = VolumeBar.fitLong(Ui.dp(this, BarView.LONG_DP), screenLong(upright), gap, blockLong, Ui.dp(this, 8));
+            int longSide = VolumeBar.exactLength(wanted, Ui.dp(this, 2), max);
+            // The dial device: the EQ block is one block of the bar tall, not as tall as the bar is thick.
+            if (dial) blockLong = VolumeBar.dialBlockLong(longSide, Ui.dp(this, 2), max);
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                    upright ? Ui.dp(this, BarView.THICK_DP) : longSide,
-                    upright ? longSide : Ui.dp(this, BarView.THICK_DP),
+                    upright ? thick() : longSide,
+                    upright ? longSide : thick(),
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
             int margin = Ui.dp(this, 24);
+            if (dial) margin = Ui.dp(this, VolumeBar.DIAL_EDGE_DP);
             if ("bottom".equals(position)) {
                 params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
                 params.y = margin;
@@ -250,6 +349,10 @@ public final class VolumeBarService extends AccessibilityService {
                 params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
                 params.y = margin;
             }
+            // Bar and EQ block are centred together, the block after the last step.
+            WindowManager.LayoutParams blockParams = blockParams(upright, longSide, gap, blockLong, params);
+            // Flat: the bar moves left and the block sits right of it. Upright: the bar moves down, the block sits on top.
+            if (upright) params.y = -VolumeBar.barOffset(gap, blockLong); else params.x = VolumeBar.barOffset(gap, blockLong);
             try {
                 windows.addView(view, params);
             } catch (RuntimeException refused) {
@@ -257,14 +360,73 @@ public final class VolumeBarService extends AccessibilityService {
             }
             bar = view;
             barPosition = position;
+            showEqBlock(blockParams);
         }
         bar.set(step, max);
         handler.removeCallbacks(hide);
         handler.postDelayed(hide, VolumeBar.SHOWN_MS);
     }
 
+    /** The screen's size along the bar. Unknown counts as large: the bar keeps its own length. */
+    private int screenLong(boolean upright) {
+        try {
+            android.graphics.Point size = new android.graphics.Point();
+            windows.getDefaultDisplay().getRealSize(size);
+            int along = upright ? size.y : size.x;
+            return along > 0 ? along : Integer.MAX_VALUE / 4;
+        } catch (RuntimeException unknown) {
+            return Integer.MAX_VALUE / 4;
+        }
+    }
+
+    /**
+     * The EQ block's window: as thick as the bar and on the same edge, after the bar's last step
+     * (right of a flat bar, above an upright one, whose first step is the lowest block).
+     */
+    private WindowManager.LayoutParams blockParams(boolean upright, int barLong, int gap, int blockLong,
+                                                   WindowManager.LayoutParams barParams) {
+        int thick = thick();
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                upright ? thick : blockLong, upright ? blockLong : thick,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = barParams.gravity;
+        params.x = barParams.x;
+        params.y = barParams.y;
+        int offset = VolumeBar.eqOffset(barLong, gap, blockLong);
+        // Upright, the last step is the top block: the EQ block sits above it.
+        if (upright) params.y = -offset; else params.x = offset;
+        return params;
+    }
+
+    /**
+     * The EQ block after the end of the bar: a small window of its own, so only it takes a touch
+     * and the bar and everything around it let touches through. It comes and goes with the bar.
+     */
+    private void showEqBlock(WindowManager.LayoutParams params) {
+        EqBlockView block = new EqBlockView(this);
+        block.setContentDescription("Open the Speaker EQ panel");
+        block.setOnClickListener(view -> openEq());
+        try {
+            windows.addView(block, params);
+            eqBlock = block;
+        } catch (RuntimeException refused) {
+            // The bar works without it; both volume keys together still open the panel.
+        }
+    }
+
     private void hideBar() {
         handler.removeCallbacks(hide);
+        if (eqBlock != null) {
+            try {
+                windows.removeViewImmediate(eqBlock);
+            } catch (RuntimeException gone) {
+                // Already removed with the service's window token.
+            }
+            eqBlock = null;
+        }
         if (bar == null) return;
         try {
             windows.removeViewImmediate(bar);
@@ -283,6 +445,7 @@ public final class VolumeBarService extends AccessibilityService {
      */
     private static final class BarView extends View {
         static final int LONG_DP = 330, THICK_DP = 36;
+        static final int EQ_LONG_DP = 52, EQ_GAP_DP = 4;
         private final Paint paint = new Paint();
         private final boolean upright;
         private int step, max = 15;
@@ -340,6 +503,38 @@ public final class VolumeBarService extends AccessibilityService {
                 canvas.drawText(VolumeBar.blockNumber(step, max), (x0 + x1) / 2f,
                         (y0 + y1) / 2f - (metrics.ascent + metrics.descent) / 2f, paint);
             }
+        }
+    }
+
+    /**
+     * The EQ block: the bar's own frame and dark surface with the letters EQ in the theme's accent
+     * colour, and no fill of its own, so it reads as a part of the bar. Pixel look, no anti-aliasing.
+     */
+    private static final class EqBlockView extends View {
+        private final Paint paint = new Paint();
+
+        EqBlockView(Context context) {
+            super(context);
+            paint.setAntiAlias(false);
+            paint.setTypeface(Ui.font(context, false));
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(Ui.dp(context, 15));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            Palette theme = Ui.palette();
+            int width = getWidth(), height = getHeight(), unit = Ui.dp(getContext(), 2);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(theme.shadow);
+            canvas.drawRect(unit, unit, width, height, paint);
+            paint.setColor(theme.stroke);
+            canvas.drawRect(0, 0, width - unit, height - unit, paint);
+            paint.setColor(theme.surface);
+            canvas.drawRect(unit, unit, width - 2 * unit, height - 2 * unit, paint);
+            paint.setColor(theme.accent);
+            Paint.FontMetrics metrics = paint.getFontMetrics();
+            canvas.drawText("EQ", (width - unit) / 2f, (height - unit) / 2f - (metrics.ascent + metrics.descent) / 2f, paint);
         }
     }
 }

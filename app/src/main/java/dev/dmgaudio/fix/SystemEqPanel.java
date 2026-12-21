@@ -928,8 +928,14 @@ final class SystemEqPanel extends LinearLayout {
     static final String NOT_BACK_ON = "Off · could not be switched back on";
     static final String RESTORE_NOTE = "A change did not finish. The original speaker filters need putting back.";
 
-    /** The original filters are waiting for the user's Restore filters, not for playback to resume. */
-    boolean needsRestore() { return restoreRequired && !restoreWaiting; }
+    static final String RESTART_NOTE = " Restart the device to put the original speaker filters back.";
+
+    /**
+     * The original filters are waiting for the user's Restore filters, not for playback to resume.
+     * Not on a device the app does not support right now: every change is refused there, Restore
+     * filters too, so the state line names the restart that puts them back instead.
+     */
+    boolean needsRestore() { return restoreRequired && !restoreWaiting && supported; }
 
     /** What the Overview page and the menu say when the EQ needs the user, or null. */
     String attention() {
@@ -1201,8 +1207,10 @@ final class SystemEqPanel extends LinearLayout {
             if (!failure && (!inspect || draftMatches(data))) unappliedDraft = false;
             reflecting = false;
             String off = notSwitchedBackOn(data, failure, result.timedOut);
+            String restart = !supported && restoreRequired ? RESTART_NOTE : "";
+            if (off != null) off += restart;
             if (off != null) setState(off, LEVEL_ATTENTION);
-            else setState(describe(data, failure, result.timedOut), failure ? LEVEL_ATTENTION
+            else setState(describe(data, failure, result.timedOut) + restart, failure ? LEVEL_ATTENTION
                     : enabled.isChecked() && supported ? LEVEL_ON : LEVEL_IDLE);
             updateValues();
         }

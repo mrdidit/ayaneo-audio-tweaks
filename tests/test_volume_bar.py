@@ -26,6 +26,10 @@ public final class VolumeBarHarness {
         else if (a[0].equals("length")) System.out.println(VolumeBar.exactLength(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])));
         else if (a[0].equals("number")) System.out.println(VolumeBar.numberedBlock(Integer.parseInt(a[1]), Integer.parseInt(a[2])) + ":" + VolumeBar.blockNumber(Integer.parseInt(a[1]), Integer.parseInt(a[2])));
         else if (a[0].equals("repeats")) System.out.println(VolumeBar.repeats(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4]), a[5].equals("1"), a.length > 6 ? Integer.parseInt(a[6]) : Integer.parseInt(a[2])));
+        else if (a[0].equals("combo")) System.out.println(VolumeBar.combo(a[1].equals("1"), Long.parseLong(a[2]), Integer.parseInt(a[3])) + " " + VolumeBar.COMBO_MS + " " + VolumeBar.SHOWN_MS + " " + VolumeBar.REPEAT_FIRST_MS);
+        else if (a[0].equals("eqoffset")) System.out.println(VolumeBar.eqOffset(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])) + " " + VolumeBar.barOffset(Integer.parseInt(a[2]), Integer.parseInt(a[3])));
+        else if (a[0].equals("dial")) System.out.println(VolumeBar.dial(a[1].equals("null") ? null : a[1]) + " " + VolumeBar.DIAL_THICK_DP + " " + VolumeBar.DIAL_EDGE_DP + " " + VolumeBar.blockSize(735, 5, 15) + " " + VolumeBar.dialBlockLong(735, 5, 15));
+        else if (a[0].equals("fit")) System.out.println(VolumeBar.fitLong(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4]), Integer.parseInt(a[5])));
         else if (a[0].equals("position")) System.out.println(VolumeBar.validPosition(a[1].equals("null") ? null : a[1]) + " " + VolumeBar.upright(a[1]));
         else System.out.println(VolumeBar.listed(a[1].equals("null") ? null : a[1], a[2]));
     }
@@ -64,6 +68,29 @@ class VolumeBarLogicTests(unittest.TestCase):
                 for taken in (0, 1):
                     self.assertEqual(self.call('action', key, action, 0, 1, taken), ignore, key)
         self.assertEqual(self.call('action', 24, 2, 0, 1, 1), ignore)
+
+    def test_both_volume_keys_together_are_one_press_for_the_eq_panel(self):
+        # other key held, milliseconds since that key went down, repeats of that key so far
+        answer, window, shown, first_repeat = self.call('combo', 1, 0, 0).split()
+        self.assertEqual((answer, window, shown), ('true', '300', '3000'))
+        # The window ends before the first repeat of a held key, so a hold is never taken for it.
+        self.assertLess(int(window), int(first_repeat))
+        for held, since, repeats, expected in ((1, 300, 0, 'true'), (1, 150, 0, 'true'), (1, 301, 0, 'false'),
+                                              (0, 0, 0, 'false'), (0, 100, 0, 'false'), (1, 100, 1, 'false'),
+                                              (1, -1, 0, 'false'), (1, 5000, 0, 'false')):
+            self.assertEqual(self.call('combo', held, since, repeats).split()[0], expected, (held, since, repeats))
+        # Bar, gap and EQ block are centred as one piece: the two outer ends are equally far from the centre.
+        for bar, gap, block in ((660, 12, 104), (660, 8, 72), (866, 8, 104), (330, 4, 36), (990, 12, 108)):
+            eq, shift = map(int, self.call('eqoffset', bar, gap, block).split())
+            self.assertLess(shift, 0)
+            left_end, right_end = shift - bar // 2, eq + block // 2
+            self.assertLessEqual(abs(left_end + right_end), 1, (bar, gap, block))
+            # The block starts one gap after the bar ends: never on it.
+            self.assertEqual((eq - block // 2) - (shift + bar // 2), gap, (bar, gap, block))
+        # A screen too small for bar, gap and block shortens the bar; a large one leaves it alone.
+        self.assertEqual(self.call('fit', 660, 2000, 8, 72, 16), '660')
+        self.assertEqual(self.call('fit', 660, 700, 8, 72, 16), '588')
+        self.assertEqual(self.call('fit', 660, 100, 8, 72, 16), '72')
 
     def test_a_release_or_repeat_is_swallowed_only_when_its_press_was_taken(self):
         ignore, swallow = '0', '3'
@@ -130,7 +157,7 @@ class VolumeBarLogicTests(unittest.TestCase):
         for gone in ('VOL ', ' dB', 'MUTED', 'getStreamVolumeDb', 'stepText', 'levelText', 'caption('):
             self.assertNotIn(gone, logic)
             self.assertNotIn(gone, service)
-        draw = service.split('protected void onDraw(Canvas canvas) {', 1)[1]
+        draw = service.split('protected void onDraw(Canvas canvas) {', 1)[1].split('private static final class EqBlockView', 1)[0]
         self.assertEqual(draw.count('canvas.drawText('), 1)
         self.assertIn('canvas.drawText(VolumeBar.blockNumber(step, max)', draw)
         # The number is in the theme's accent colour, on the dark of an unlit block so it reads in every theme.
@@ -141,8 +168,37 @@ class VolumeBarLogicTests(unittest.TestCase):
         self.assertNotIn('theme.text', draw)
         # Upright is as slim as flat: the same two sizes, swapped.
         self.assertIn('static final int LONG_DP = 330, THICK_DP = 36;', service)
-        self.assertIn('upright ? Ui.dp(this, BarView.THICK_DP) : longSide,\n'
-                      '                    upright ? longSide : Ui.dp(this, BarView.THICK_DP),', service)
+        # The same slim bar everywhere but on the dial device (the Pocket DMG, 2026-12-20).
+        self.assertIn('upright ? thick() : longSide,\n'
+                      '                    upright ? longSide : thick(),', service)
+        self.assertIn('return Ui.dp(this, dial ? VolumeBar.DIAL_THICK_DP : BarView.THICK_DP);', service)
+
+    def test_only_the_dmg_is_the_dial_device_and_its_bar_covers_gamewindows_strip(self):
+        for profile, expected in (('dmg', 'true'), ('s2pro', 'false'), ('smini', 'false'), ('ace', 'false'),
+                                  ('evo', 'false'), ('fitelite', 'false'), ('unknown', 'false'), ('null', 'false')):
+            dial, thick, edge, block, eq = self.call('dial', profile).split()
+            self.assertEqual(dial, expected, profile)
+        # GameWindow's strip on the DMG: x 1089..1223 of 1240 px, at 2.25 px per dp (read 2026-12-20).
+        # Pixels as Android rounds them. The solid part ends one 2 dp unit (5 px) before the shadow's edge.
+        px = lambda dp: int(dp * 2.25 + 0.5)
+        ours_right = 1240 - px(int(edge))
+        ours_left = ours_right - px(int(thick))
+        solid_right = ours_right - px(2)
+        # 2026-12-21: just as wide as the strip, no wider.
+        self.assertEqual(ours_left, 1089)
+        self.assertGreaterEqual(solid_right, 1223)
+        self.assertLessEqual(solid_right, 1223 + 2)
+        # 2026-12-21: the EQ block's face is one block of the bar tall (it was as tall as the bar is thick).
+        self.assertEqual(int(self.call('length', px(330), px(2), 15)), 735)
+        self.assertEqual((int(block), int(eq)), (42, 42 + 3 * px(2)))
+        # Bar and EQ block with no gap, centred on the 1080 px side: they span the strip's 238..842,
+        # and the joint between the two lies above the strip.
+        total = 735 + int(eq)
+        self.assertLessEqual(540 - total / 2, 238)
+        self.assertGreaterEqual(540 + total / 2, 842)
+        self.assertLess(540 - total / 2 + int(eq), 238)
+        # On screen longer than the strip, which goes 2 s after the last step.
+        self.assertGreater(int(self.call('combo', 0, 0, 0).split()[2]), 2000)
 
     def test_spacing_is_uniform_the_bar_fits_its_blocks_exactly(self):
         # For every pixel density (2 dp = 2..8 px) and range: the long side leaves no rest after the
@@ -157,8 +213,9 @@ class VolumeBarLogicTests(unittest.TestCase):
                     self.assertLessEqual(length, max(wanted, 7 * unit + unit * steps + unit * (steps - 1)))
                     self.assertGreater(length, wanted - steps)
         service = (JAVA / 'VolumeBarService.java').read_text()
-        self.assertIn('int longSide = VolumeBar.exactLength(Ui.dp(this, BarView.LONG_DP), Ui.dp(this, 2), max);', service)
-        draw = service.split('protected void onDraw(Canvas canvas) {', 1)[1]
+        self.assertIn('int wanted = VolumeBar.fitLong(Ui.dp(this, BarView.LONG_DP), screenLong(upright), gap, blockLong, Ui.dp(this, 8));', service)
+        self.assertIn('int longSide = VolumeBar.exactLength(wanted, Ui.dp(this, 2), max);', service)
+        draw = service.split('protected void onDraw(Canvas canvas) {', 1)[1].split('private static final class EqBlockView', 1)[0]
         # The same edges on both axes: frame + two units near, the same and the shadow far.
         self.assertIn('left = VolumeBar.NEAR * unit, top = VolumeBar.NEAR * unit;', draw)
         self.assertIn('right = width - VolumeBar.FAR * unit, bottom = height - VolumeBar.FAR * unit;', draw)
@@ -391,9 +448,34 @@ esac
             self.assertIn(f'volume_bar={expected}', result.stdout)
             self.assertEqual((after, writes), (stored, []))
 
-    OTHER_DEVICES = [dict(device='dmg', profile='0708'), dict(device='smini', profile='smini0123'),
-                     dict(device='fitelite', profile='fitelite0409'), dict(device='ace', profile='ace0728'),
-                     dict(device='evo', profile='evo0708'), dict(device='s2pro', profile='0708'), dict(known=0)]
+    OTHER_DEVICES = [dict(device='dmg', profile='evo0708'), dict(device='dmg', profile='smini0123'),
+                     dict(device='evo', profile='0708'), dict(device='evo', profile='0303'),
+                     dict(device='fitelite', profile='s2pro1126'), dict(device='s2pro', profile='fitelite0409'),
+                     dict(device='evo', profile='fitelite0409'), dict(device='ace', profile='0708'),
+                     dict(device='ace', profile='smini0123'), dict(device='smini', profile='ace0728'),
+                     dict(device='evo', profile='smini0123'), dict(device='s2pro', profile='0708'),
+                     dict(device='smini', profile='s2pro1126'), dict(device='s2pro', profile='smini0123'),
+                     dict(device='smini', profile='0708'), dict(known=0)]
+
+    def test_on_works_on_the_s_mini_as_on_the_s2_pro(self):
+        # Opened for the Pocket S mini on 2026-12-15, with its one firmware only.
+        # Opened for the Pocket ACE on 2026-12-20, with its one firmware only.
+        for device in (dict(device='s2pro', profile='s2pro1126'), dict(device='smini', profile='smini0123'),
+                       dict(device='ace', profile='ace0728'),
+                       # Opened for the Pocket DMG on 2026-12-20, on each of its two firmwares.
+                       dict(device='dmg', profile='0708'), dict(device='dmg', profile='0303'),
+                       # The Pocket EVO and the Pocket FIT Elite (Android 16) on 2026-12-20.
+                       dict(device='evo', profile='evo0708'), dict(device='fitelite', profile='fitelite0409')):
+            with self.subTest(device=device):
+                result, after, writes = self.run_command('on', GAMEWINDOW, **device)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(after, f'{GAMEWINDOW}:{OURS}')
+        backend = BACKEND.read_text()
+        gate = backend.split("fail 'The themed volume bar is only offered on a supported device'", 1)[1].split('esac', 1)[0]
+        self.assertIn('s2pro:s2pro1126|smini:smini0123|ace:ace0728|dmg:0708|dmg:0303|evo:evo0708|fitelite:fitelite0409) ;;', gate)
+        self.assertEqual(gate.count(') ;;'), 1)
+        offered = (JAVA / 'VolumeBar.java').read_text().split('static boolean offeredOn(String deviceProfile) {', 1)[1].split('}', 1)[0]
+        self.assertEqual(' '.join(offered.split()), 'return "s2pro".equals(deviceProfile) || "smini".equals(deviceProfile) || "ace".equals(deviceProfile) || "dmg".equals(deviceProfile) || "evo".equals(deviceProfile) || "fitelite".equals(deviceProfile);')
 
     def test_on_is_refused_off_the_s2_pro_without_root_and_on_bad_input(self):
         for refusal in self.OTHER_DEVICES + [dict(root=0)]:
@@ -510,6 +592,150 @@ class VolumeBarAppTests(unittest.TestCase):
         self.assertNotIn('pm enable', BACKEND.read_text())
         self.assertNotIn('pm disable', BACKEND.read_text())
 
+    def test_the_dial_device_shows_the_bar_on_a_volume_change_over_gamewindows_own_indicator(self):
+        # 2026-12-20, the Pocket DMG only: its dial is GameWindow's, which sets the volume itself and
+        # draws a strip of 134 x 604 px at 17 px from the right edge of the 1240 x 1080 screen (2.25 px per dp).
+        service = (JAVA / 'VolumeBarService.java').read_text()
+        connected = service.split('protected void onServiceConnected() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('dial = getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE).getBoolean(VolumeBar.DIAL, false);', connected)
+        self.assertLess(connected.index('disableSelf();'), connected.index('followVolume();'))
+        follow = service.split('private void followVolume() {', 1)[1].split('\n    }\n', 1)[0]
+        # Nothing is registered anywhere else, and only the media stream shows the bar.
+        self.assertTrue(follow.lstrip().startswith('if (!dial || volumeChanged != null) return;'))
+        self.assertIn('if (intent.getIntExtra(VolumeBar.VOLUME_STREAM, -1) != AudioManager.STREAM_MUSIC) return;', follow)
+        self.assertIn('showBar();', follow)
+        self.assertNotIn('setStreamVolume', follow)
+        self.assertEqual(service.count('registerReceiver(volumeChanged'), 2)  # register and unregister
+        for end in ('public void onDestroy() {', 'public boolean onUnbind(android.content.Intent intent) {'):
+            self.assertIn('stopFollowing();', service.split(end, 1)[1].split('\n    }\n', 1)[0])
+        bar = service.split('private void showBar() {', 1)[1].split('\n    }\n', 1)[0]
+        # Always right, no gap to the EQ block, close to the edge: each only on the dial device.
+        self.assertIn('if (dial) position = "right";', bar)
+        self.assertIn('if (dial) gap = 0;', bar)
+        self.assertIn('if (dial) margin = Ui.dp(this, VolumeBar.DIAL_EDGE_DP);', bar)
+        self.assertIn('if (dial) blockLong = VolumeBar.dialBlockLong(longSide, Ui.dp(this, 2), max);', bar)
+        self.assertEqual(service.count('if (dial) '), 4)
+        # Longer on screen than GameWindow's indicator, which goes 2 s after the last step.
+        activity = (JAVA / 'MainActivity.java').read_text()
+        self.assertIn('boolean dial = device && VolumeBar.dial(status.get("device_profile"));', activity)
+        self.assertIn('volumeBarPosition.setVisibility(dial ? View.GONE : View.VISIBLE);', activity)
+
+    def test_the_panel_opened_from_the_bar_offers_one_read_of_what_is_playing(self):
+        # 2026-12-20: an "i" beside On, only where no route tile is beside the panel.
+        service = (JAVA / 'RouteOverlayService.java').read_text()
+        opened = service.split('private void openEqPanel() {', 1)[1]
+        offer = opened.split('if (panelOnly && tile == null) {', 1)[1].split('\n        }\n', 1)[0]
+        # The same read-only look the tile takes, handed to the panel by the service.
+        self.assertIn('eqPanel.showRouteInfo(this::lookAtRoute);', offer)
+        look = service.split('private RouteOverlayStatus lookAtRoute() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('RootClient.Result result = root.inspectRouteOverlay();', look)
+        self.assertIn('return RouteOverlayStatus.parse(result.exitCode, result.output, result.timedOut);', look)
+        self.assertEqual(service.count('showRouteInfo('), 1)
+        panel = (JAVA / 'OverlayEq.java').read_text()
+        build = panel.split('View build(int routePath) {', 1)[1]
+        # Hidden until asked for, and placed before On.
+        self.assertIn('infoChip = quiet(Ui.chip(context, "i"));', build)
+        self.assertIn('infoChip.setVisibility(View.GONE);', build)
+        self.assertLess(build.index('header.addView(infoChip, infoParams);'), build.index('header.addView(power,'))
+        self.assertIn('routeInfo.setVisibility(View.GONE);', build)
+        tap = panel.split('private void toggleRouteInfo() {', 1)[1].split('\n    }\n', 1)[0]
+        # A second tap hides; one read at a time; the same read-only look the tile takes; nothing repeats.
+        self.assertLess(tap.index('routeInfo.setVisibility(View.GONE);'), tap.index('routeReader.get()'))
+        self.assertIn('if (routeReading || routeReader == null) return;', tap)
+        self.assertEqual(tap.count('routeReader.get()'), 1)
+        self.assertIn('said = routeSaid(routeReader.get());', tap)
+        self.assertIn('new Thread(', tap)
+        self.assertNotIn('postDelayed', tap)
+        self.assertNotIn('worker.', tap)
+        self.assertIn('if (!disposed) routeInfo.setText(shown);', tap)
+        # Reading only: the panel's own root calls stay the EQ's.
+        self.assertNotIn('inspectRouteOverlay', panel)
+        activity = (JAVA / 'MainActivity.java').read_text()
+        self.assertIn('There, a tap on i beside On shows what is playing.', activity)
+
+    def test_the_eq_block_and_the_two_key_press_open_the_speaker_eq_panel(self):
+        service = (JAVA / 'VolumeBarService.java').read_text()
+        # The bar itself still takes no touch; the EQ block is a window of its own that does.
+        bar = service.split('private void showBar() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE', bar)
+        self.assertIn('showEqBlock(blockParams);', bar)
+        # Centred together: flat, the bar moves left; upright, it moves down and the block sits on top.
+        self.assertIn('if (upright) params.y = -VolumeBar.barOffset(gap, blockLong); else params.x = VolumeBar.barOffset(gap, blockLong);', bar)
+        place = service.split('private WindowManager.LayoutParams blockParams(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('TYPE_ACCESSIBILITY_OVERLAY', place)
+        self.assertIn('FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL', place)
+        self.assertNotIn('FLAG_NOT_TOUCHABLE', place)
+        self.assertNotIn('MATCH_PARENT', place)
+        self.assertIn('int offset = VolumeBar.eqOffset(barLong, gap, blockLong);', place)
+        self.assertIn('if (upright) params.y = -offset; else params.x = offset;', place)
+        block = service.split('private void showEqBlock(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('block.setOnClickListener(view -> openEq());', block)
+        # A frame and the letters in the accent colour: no bright fill.
+        drawn = service.split('private static final class EqBlockView extends View {', 1)[1]
+        self.assertIn('canvas.drawText("EQ"', drawn)
+        self.assertEqual(drawn.count('paint.setColor(theme.accent);'), 1)
+        self.assertLess(drawn.index('paint.setColor(theme.surface);'), drawn.index('paint.setColor(theme.accent);'))
+        self.assertLess(drawn.index('paint.setColor(theme.accent);'), drawn.index('canvas.drawText("EQ"'))
+        self.assertNotIn('ON_ACCENT', service)
+        self.assertNotIn('Ui.ACCENT', service)
+        # It goes with the bar.
+        hide = service.split('private void hideBar() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('windows.removeViewImmediate(eqBlock);', hide)
+        self.assertLess(hide.index('removeViewImmediate(eqBlock)'), hide.index('if (bar == null) return;'))
+        # Opening: the panel needs "display over other apps"; without it the app is opened, and
+        # nothing else is started. No toast.
+        opening = service.split('private void openEq() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertLess(opening.index('hideBar();'), opening.index('Settings.canDrawOverlays(this)'))
+        self.assertLess(opening.index('if (!Settings.canDrawOverlays(this)) {'), opening.index('startForegroundService('))
+        self.assertIn('new android.content.Intent(this, MainActivity.class)', opening)
+        self.assertIn('.setAction(RouteOverlayService.OPEN_EQ)', opening)
+        self.assertEqual(service.count('startForegroundService('), 1)
+        self.assertEqual(service.count('startActivity('), 1)
+        # Two keys: checked on a first press only, before that press steps; the first key's step is
+        # taken back, both releases are swallowed, and no hold runs on.
+        key = service.split('protected boolean onKeyEvent(KeyEvent event) {', 1)[1].split('\n    }\n', 1)[0]
+        combo = 'if (VolumeBar.combo(up ? downTaken : upTaken, event.getEventTime() - pressedAt, repeats)) {'
+        self.assertIn(combo, key)
+        self.assertLess(key.index('if (action == VolumeBar.SWALLOW) {'), key.index(combo))
+        self.assertLess(key.index(combo), key.index('if (!step(action)) return false;'))
+        taken = key.split(combo, 1)[1].split('return true;', 1)[0]
+        for line in ('stopRepeat();', 'undoStep();', 'pressedAt = 0;', 'if (up) upTaken = true; else downTaken = true;', 'openEq();'):
+            self.assertIn(line, taken)
+        undo = service.split('private void undoStep() {', 1)[1].split('\n    }\n', 1)[0]
+        # Only the bar's own step is taken back, and only when nothing else moved the volume since.
+        self.assertIn('audio.getStreamVolume(AudioManager.STREAM_MUSIC) == leftAt && leftAt != steppedFrom', undo)
+        self.assertIn('audio.setStreamVolume(AudioManager.STREAM_MUSIC, steppedFrom, 0);', undo)
+        # The route overlay's side: the panel alone, and the service ends with it.
+        overlay = (JAVA / 'RouteOverlayService.java').read_text()
+        self.assertIn('static final String OPEN_EQ = "dev.dmgaudio.fix.OPEN_EQ_PANEL";', overlay)
+        start = overlay.split('public int onStartCommand(Intent intent, int flags, int startId) {', 1)[1].split('\n    }\n', 1)[0]
+        # The permission check comes first, as for the tile.
+        self.assertLess(start.index('!Settings.canDrawOverlays(this)'), start.index('OPEN_EQ.equals(intent.getAction())'))
+        asked = start.split('if (intent != null && OPEN_EQ.equals(intent.getAction())) {', 1)[1].split('\n        }\n', 1)[0]
+        self.assertTrue(asked.lstrip().startswith('if (cover != null || opening) return START_NOT_STICKY;'))
+        self.assertNotIn('showTile', asked)
+        rest = start.split('if (intent != null && OPEN_EQ.equals(intent.getAction())) {', 1)[1].split('if (panelOnly) {', 1)[0]
+        self.assertLess(rest.index('if (tile != null) {'), rest.index('panelOnly = true;'))
+        self.assertLess(rest.index('panelOnly = true;'), rest.index('openOnPlayingPath();'))
+        # Without the tile: one read-only route look, then the panel on the path that is playing;
+        # a failed look or no supported path opens it on the path used last.
+        playing = overlay.split('private void openOnPlayingPath() {', 1)[1].split('\n    }\n', 1)[0]
+        # The look itself is one shared method since 2026-12-20 (the panel's "i" uses it too).
+        self.assertIn('RouteOverlayStatus status = lookAtRoute();', playing)
+        self.assertIn('root.inspectRouteOverlay();', overlay.split('private RouteOverlayStatus lookAtRoute() {', 1)[1].split('\n    }\n', 1)[0])
+        self.assertIn('if (status.state == RouteOverlayStatus.State.SUPPORTED) path = status.eqPath;', playing)
+        self.assertIn('int path = -1;', playing)
+        posted = playing.split('handler.post(() -> {', 1)[1]
+        for line in ('opening = false;', 'if (stopped) return;', 'if (tile == null) lastEqPath = playing;', 'openEqPanel();',
+                     'if (cover == null && panelOnly && tile == null) stopSelf();'):
+            self.assertIn(line, posted)
+        self.assertLess(posted.index('if (stopped) return;'), posted.index('openEqPanel();'))
+        self.assertEqual(overlay.count('inspectRouteOverlay()'), 2)
+        closing = overlay.split('private void closeEqPanel() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertTrue(closing.rstrip().endswith('if (panelOnly && tile == null) stopSelf();'))
+        self.assertIn('service android:name=".RouteOverlayService" android:exported="false"', (MAIN / 'AndroidManifest.xml').read_text())
+        self.assertIn('A tap on the EQ block at the end of the bar', (JAVA / 'MainActivity.java').read_text())
+
     def test_the_service_switches_itself_off_where_the_bar_is_not_offered(self):
         # Every device lists the service under Accessibility now. Switched on by hand on a device
         # the bar is not offered on, or before the app has seen the device, it handles no key and
@@ -529,7 +755,7 @@ class VolumeBarAppTests(unittest.TestCase):
         activity = (JAVA / 'MainActivity.java').read_text()
         self.assertEqual(activity.count('VolumeBar.OFFERED'), 2)
         device = activity.split('static boolean volumeBarDevice(Map<String, String> status) {', 1)[1].split('}', 1)[0]
-        self.assertIn('"1".equals(status.get("supported")) && "s2pro".equals(status.get("device_profile"))', device)
+        self.assertIn('"1".equals(status.get("supported")) && VolumeBar.offeredOn(status.get("device_profile"))', device)
         self.assertNotIn('||', device)
         mark = activity.split('if (status.get("device_profile") != null) {', 1)[1].split('\n        }\n', 1)[0]
         self.assertIn('boolean device = volumeBarDevice(status);', mark)
@@ -583,7 +809,7 @@ class VolumeBarAppTests(unittest.TestCase):
     def test_switch_is_offered_on_the_s2_pro_only_and_is_off_by_default(self):
         source = (JAVA / 'MainActivity.java').read_text()
         offered = source.split('static boolean volumeBarOffered(Map<String, String> status) {', 1)[1].split('}', 1)[0]
-        self.assertIn('"s2pro".equals(status.get("device_profile"))', offered)
+        self.assertIn('VolumeBar.offeredOn(status.get("device_profile"))', offered)
         self.assertIn('"1".equals(status.get("supported"))', offered)
         self.assertNotIn('||', offered)
         self.assertIn('volumeBarCard.setVisibility(View.GONE);', source)

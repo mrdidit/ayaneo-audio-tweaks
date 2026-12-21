@@ -303,7 +303,8 @@ class ScreenPolishTests(unittest.TestCase):
         self.assertIn('new int[]{Ui.WARNING, Ui.WARNING}', shown)
         self.assertIn('showEqAttention();', activity.split('private void renderTiles() {', 1)[1][:80])
         panel = (JAVA / 'SystemEqPanel.java').read_text()
-        self.assertIn('boolean needsRestore() { return restoreRequired && !restoreWaiting; }', panel)
+        # Not on a device the app does not support right now: Restore filters is refused there (2026-12-20).
+        self.assertIn('boolean needsRestore() { return restoreRequired && !restoreWaiting && supported; }', panel)
         self.assertNotIn('"Restore filters" : "Reset flat"', panel)  # Reset flat no longer changes into it
 
 

@@ -232,7 +232,7 @@ printf '%s\\n' "$(expander_hash_mask "$ACDB_HASH")"
                   'PROFILE_SUFFIX', 'VOLUME_PROFILE_SUFFIX', 'MIXER_PROFILE_SUFFIX', 'VOLUME_BUILTIN_PROFILE',
                   'VOLUME_FIXED', 'VOLUME_EXPECTED', 'TABLE_ORIGINAL', 'PRIMARY_ORIGINAL', 'PRIMARY_PCM24',
                   'MIXER_ORIGINAL', 'MIXER_FIXED', 'MIXER_ORIGINAL_QUIET', 'MIXER_FIXED_QUIET', 'GAMEWINDOW_HASH',
-                  'GAMEWINDOW_HASH_ALT', 'FACTORY_GAME_PATH', 'ALT_POLICY_SUFFIX',
+                  'GAMEWINDOW_HASH_ALT', 'GAMEWINDOW_HASH_ALT2', 'FACTORY_GAME_PATH', 'ALT_POLICY_SUFFIX',
                   'ACDB_ORIGINAL', 'ACDB_EXPANDER_OFF'] + [f'ACDB_MASK_{mask}' for mask in range(1, 8)]
         capture = '\n'.join(f'printf "%s=%s\\n" {name} "${name}"' for name in fields) + '\n'
         evo = "select_firmware_profile 01.00_20250708_private_user 'Pocket EVO' AR07\n"
@@ -250,7 +250,9 @@ printf '%s\\n' "$(expander_hash_mask "$ACDB_HASH")"
         self.assertIn('PROFILE_SUFFIX=/ace0728\n', own.stdout)
         self.assertIn('VOLUME_PROFILE_SUFFIX=\n', own.stdout)
         self.assertIn('MIXER_PROFILE_SUFFIX=\n', own.stdout)
-        self.assertIn('GAMEWINDOW_HASH_ALT=\n', own.stdout)
+        # Since 2026-12-20 the ACE also accepts its own GameWindow 1.5.110 (test_gamewindow_versions).
+        self.assertIn('GAMEWINDOW_HASH_ALT=8ed43219929ac65328bc95a0628220154d350b2fef1cec1cd1a22e7c206beb90\n', own.stdout)
+        self.assertIn('GAMEWINDOW_HASH_ALT2=\n', own.stdout)
         self.assertIn('VOLUME_EXPECTED=' + ' '.join(STOCK_CURVE), own.stdout)
         self.assertIn('ACDB_ORIGINAL=826e605480e2297db23a9c9799bb2895592f20c37dc168051bc4ba4dcaa477b4', own.stdout)
         for mask in range(1, 8):

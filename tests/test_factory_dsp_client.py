@@ -403,8 +403,11 @@ class FactoryDspClientTests(unittest.TestCase):
         minimal = ['dmgaudio.sh', 'factory_dsp_profiles.sh', 'config/audio_policy_volumes.original.xml']
         # The two start-up scripts let the report say whether the applied module is from an older build.
         scripts = ['module/post-fs-data.sh', 'module/service.sh']
-        for action in ['inspect', 'restore', 'reboot', 'remove-all']:
+        for action in ['restore', 'reboot', 'remove-all']:
             self.assertEqual(self.invoke('assets', 'dmgaudio.sh', action).splitlines(), minimal + scripts)
+        # 2026-12-22: a check also gets the payload's list of checksums (text, no calibration), so the report
+        # can say whether the DMG's strip pictures in the module are this build's. Nothing else, and only a check.
+        self.assertEqual(self.invoke('assets', 'dmgaudio.sh', 'inspect').splitlines(), minimal + scripts + ['SHA256SUMS'])
         self.assertEqual(self.invoke('assets', 'dmgaudio.sh', 'verify').splitlines(), minimal + ['probe.dex'] + scripts)
 
     def test_live_eq_extraction_keeps_manifest_and_new_profile_dependency(self):

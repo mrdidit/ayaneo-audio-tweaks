@@ -42,12 +42,55 @@ class StaleLockTests(unittest.TestCase):
         self.assertIn('taken=1', result.stdout, result.stdout + result.stderr)
         self.assertFalse((self.base / 'operation.lock').exists())
 
-    def test_empty_lock_from_this_boot_still_needs_review(self):
+    def test_empty_lock_from_this_boot_is_waited_for_while_young_and_nobodys_once_old(self):
+        # 2026-12-24, his yes after a Pocket DMG was left with an empty lock made 3 s before a restart
+        # (inside the 5 s margin of "before boot"): every step answered "cut off" until the next restart.
+        # Until then such a lock was never taken (taken=0, busy=0). A young one still is not; it counts as busy.
         self.make_lock(1)
         result = self.run_backend('if try_operation_lock; then kv taken 1; else kv taken 0; kv busy "$OPERATION_LOCK_BUSY"; fi')
         self.assertIn('taken=0', result.stdout, result.stdout + result.stderr)
-        self.assertIn('busy=0', result.stdout)
+        self.assertIn('busy=1', result.stdout)
         self.assertTrue((self.base / 'operation.lock').exists())
+        # Older than a moment, with the guard in hand: nobody's.
+        self.make_lock(30)
+        result = self.run_backend(TAKE)
+        self.assertIn('taken=1', result.stdout, result.stdout + result.stderr)
+        self.assertFalse((self.base / 'operation.lock').exists())
+        # Only the empty one. An owner that was written but is no number stays for review, as before, at any age.
+        for age in (1, 30):
+            self.make_lock(age, 'junk')
+            result = self.run_backend(TAKE)
+            self.assertIn('taken=0', result.stdout, result.stdout + result.stderr)
+            self.assertIn('busy=0', result.stdout)
+            self.assertEqual((self.base / 'operation.lock/pid').read_text(), 'junk\n')
+            (self.base / 'operation.lock/pid').unlink()
+            (self.base / 'operation.lock').rmdir()
+
+    def test_an_old_empty_lock_is_left_alone_while_another_step_holds_the_guard(self):
+        import fcntl
+        lock = self.make_lock(30)
+        self.base.mkdir(parents=True, exist_ok=True)
+        with (self.base / 'operation.guard').open('w') as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            result = self.run_backend(TAKE)
+            self.assertIn('taken=0', result.stdout, result.stdout + result.stderr)
+            self.assertIn('busy=1', result.stdout)
+            self.assertTrue((lock / 'pid').exists())
+
+    def test_a_live_or_dead_owner_from_this_boot_is_judged_as_before_whatever_the_locks_age(self):
+        self.make_lock(30, os.getpid())
+        result = self.run_backend(TAKE)
+        self.assertIn('taken=0', result.stdout, result.stdout + result.stderr)
+        self.assertIn('busy=1', result.stdout)
+        self.assertEqual((self.base / 'operation.lock/pid').read_text(), f'{os.getpid()}\n')
+        self.make_lock(30, dead_pid())
+        self.assertIn('taken=1', self.run_backend(TAKE).stdout)
+
+    def test_the_step_after_a_cut_off_one_runs_without_a_restart(self):
+        self.make_lock(30)
+        result = self.run_backend('prepare_state; kv prepared 1; release_lock')
+        self.assertIn('prepared=1', result.stdout, result.stdout + result.stderr)
+        self.assertNotIn('Restart the device', result.stdout + result.stderr)
 
 
     def test_any_lock_from_before_boot_is_stale_even_when_its_number_is_alive_now(self):
@@ -86,7 +129,11 @@ class StaleLockTests(unittest.TestCase):
         self.assertFalse((self.base / 'operation.lock').exists())
 
     def test_a_cut_off_lock_tells_the_user_to_restart(self):
-        self.make_lock(1)
+        # 2026-12-24: an empty lock no longer ends here (see above). One that cannot be cleared still does:
+        # something else is in its folder.
+        lock = self.make_lock(30)
+        (lock / 'other').write_text('x')
+        os.utime(lock, (time.time() - 30,) * 2)
         result = self.run_backend('prepare_state')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Restart the device, then try again', result.stdout + result.stderr)

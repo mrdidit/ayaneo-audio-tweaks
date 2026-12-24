@@ -80,6 +80,57 @@ final class VolumeBar {
     static int dialBlockLong(int longSide, int unit, int max) {
         return blockSize(longSide, unit, max) + 3 * unit;
     }
+
+    // GameWindow's own strip on the dial device, restyled by the wheel strip overlay: its window in
+    // GameWindow's units (72 of them are stripUnit pixels), 20 from the right edge and centred, and
+    // the room under the bar, where tools/make_wheel_strip.py draws the "EQ" label.
+    static final String GAMEWINDOW = "com.ayaneo.gamewindow";
+    static final String STRIP_PACKAGE = "dev.dmgaudio.fix.wheelstrip";
+    static final String STRIP_LAYOUT = "layout_brightness", STRIP_LAYOUT_FILE = "res/layout/layout_brightness.xml";
+    static final float STRIP_WIDE = 151f, STRIP_HIGH = 679f;
+    static final int STRIP_EDGE = 20;
+    /** Where the bar's panel ends, shadow included: the touch area is all of the strip's window below it. */
+    static final float STRIP_TAP_TOP = 562.93f;
+    /** GameWindow hides its strip this long after the last step. */
+    static final long STRIP_SHOWN_MS = 2000;
+
+    /**
+     * Whether GameWindow's strip layout comes from the wheel strip overlay: Android names the file a
+     * resource is read from, and GameWindow's own copy has a shortened name ("res/LE.xml").
+     */
+    static boolean stripIn(String layoutFile) {
+        return STRIP_LAYOUT_FILE.equals(layoutFile);
+    }
+
+    /** Pixels for 72 of GameWindow's units, as it works them out from the screen (AppUiAdapter, 1.5.110). */
+    static float stripUnit(int widthPx, int heightPx, int densityDpi) {
+        float longSide = Math.max(widthPx, heightPx), shortSide = Math.min(widthPx, heightPx);
+        if (shortSide <= 0 || densityDpi <= 0) return 0f;
+        float unit = longSide * 72f / 1920f;
+        int smallest = (int) (shortSide / (densityDpi / 160f));
+        if (smallest >= 540) return unit;
+        float factor = smallest <= 360 ? 0.8f : smallest <= 426 ? 1.1f : smallest <= 480 ? 0.6f : smallest <= 490 ? 0.7f : 0f;
+        return unit - (longSide / shortSide - 1.7777778f) * unit * factor;
+    }
+
+    /**
+     * The touch area round the strip's "EQ" label, as wide as the strip's window and from under the
+     * bar to the window's foot (the label alone was easy to miss): width, height, distance from the right edge and
+     * distance below the screen's middle, in pixels. Null when the screen is unknown.
+     */
+    static int[] stripTap(int widthPx, int heightPx, int densityDpi) {
+        float unit = stripUnit(widthPx, heightPx, densityDpi);
+        if (unit <= 0f) return null;
+        float scale = unit / 72f;
+        int edge = (int) (unit * STRIP_EDGE / 72f);
+        float high = STRIP_HIGH - STRIP_TAP_TOP;
+        float middle = STRIP_TAP_TOP + high / 2f - STRIP_HIGH / 2f;
+        return new int[] {
+                Math.round(STRIP_WIDE * scale),
+                Math.round(high * scale),
+                edge,
+                Math.round(middle * scale)};
+    }
     static final String VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
     static final String VOLUME_STREAM = "android.media.EXTRA_VOLUME_STREAM_TYPE";
 

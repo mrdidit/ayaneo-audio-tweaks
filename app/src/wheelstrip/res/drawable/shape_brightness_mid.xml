@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_wheel_strip.py. The fill: plain, as wide as the slot, nothing in its lowest square. The grille on top gives it its blocks or rows. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:left="23.22pt" android:right="23.22pt" android:gravity="bottom" android:height="529pt" android:bottom="115.03pt">
+        <shape><solid android:color="#FF9BBC0F" /></shape>
+    </item>
+</layer-list>

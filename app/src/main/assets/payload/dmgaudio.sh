@@ -100,6 +100,28 @@ GAMEWINDOW_HASH_DMG_1110=2d0c2b61ed6edfe9081dade4fb1ef7edbcd32024d02d5c29f269cb4
 # (diagnostics/pocket-ace-update-20261220/findings.txt). The DMG 0708 that was read kept its
 # own 1.5.110; it accepts this file for a unit that is still on 1.5.66. Not the FIT Elite's.
 GAMEWINDOW_HASH_1118=8ed43219929ac65328bc95a0628220154d350b2fef1cec1cd1a22e7c206beb90
+# The Pocket DMG's wheel strip: pictures for the strip GameWindow shows when the wheel changes
+# the volume or the brightness, as a resource overlay with no code (app/src/wheelstrip). Staged
+# into the module only on the DMG and switched on only while GameWindow is one of the two files
+# whose strip was read: same layout, shapes and picture names in both (2026-12-22).
+WHEEL_STRIP_PACKAGE=dev.dmgaudio.fix.wheelstrip
+# The two files, under names of their own: which profiles accept a GameWindow for the EQ repair
+# and which files the strip was drawn for are separate lists.
+WHEEL_STRIP_TARGET_DMG=${GAMEWINDOW_HASH_DMG_1110}
+WHEEL_STRIP_TARGET_SHARED=${GAMEWINDOW_HASH_1118}
+WHEEL_STRIP_ASSET=overlay/wheel-strip.apk
+WHEEL_STRIP_REL=product/overlay/AyaneoAudioTweaksWheelStrip/AyaneoAudioTweaksWheelStrip.apk
+# One overlay per theme of the app, all staged, one switched on: the one for the theme the app
+# last named (wheel-strip-theme), Dot Matrix until it has. Dot Matrix keeps the first overlay's
+# package, file and folder; every other theme adds its id to each.
+WHEEL_STRIP_THEMES='classic amber rust cocoa captain pocket ice grape'
+wheel_strip_package() { case "$1" in classic) echo "$WHEEL_STRIP_PACKAGE";; *) echo "$WHEEL_STRIP_PACKAGE.$1";; esac; }
+wheel_strip_asset() { case "$1" in classic) echo "$WHEEL_STRIP_ASSET";; *) echo "${WHEEL_STRIP_ASSET%.apk}-$1.apk";; esac; }
+wheel_strip_rel() {
+    case "$1" in classic) echo "$WHEEL_STRIP_REL";;
+        *) echo "${WHEEL_STRIP_REL%/*/*}/AyaneoAudioTweaksWheelStrip-$1/AyaneoAudioTweaksWheelStrip-$1.apk";; esac
+}
+wheel_strip_known() { case " $WHEEL_STRIP_THEMES " in *" $1 "*) [ -n "$1" ];; *) return 1;; esac; }
 GAMEWINDOW_HASH_ALT2=
 TABLE_0708=$TABLE_ORIGINAL
 PRIMARY_0708=$PRIMARY_ORIGINAL
@@ -598,9 +620,11 @@ volume_bar_remove() {
     VOLUME_BAR_ON=0
 }
 volume_bar_restore() {
-    # Restore and Remove everything: the bar goes off with the rest. Never stops either of them.
+    # Restore and Remove everything: the bar goes off with the rest, and with it the DMG's strip
+    # and picker, at once. Never stops either of them.
     command -v settings >/dev/null 2>&1 || return 0
     volume_bar_read && volume_bar_remove || :
+    wheel_strip_sync || :
 }
 is_root() { [ "$(id -u)" = 0 ]; }
 has_magisk() { command -v magisk >/dev/null 2>&1 && magisk -v >/dev/null 2>&1 && [ -d /data/adb/modules ]; }
@@ -795,6 +819,56 @@ gamewindow_compatible() {
         { [ -n "${GAMEWINDOW_HASH_ALT2:-}" ] && [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH_ALT2" ]; }
 }
 
+# yes: this is the DMG and GameWindow is a file the strip's pictures were drawn for.
+# no: another device or another GameWindow. unknown: Android cannot say yet (early in boot).
+wheel_strip_gate() {
+    [ "$DEVICE_PROFILE" = dmg ] || { echo no; return 0; }
+    strip_target=$(pm path com.ayaneo.gamewindow 2>/dev/null | sed -n '1s/^package://p')
+    [ -n "$strip_target" ] && [ -f "$strip_target" ] || { echo unknown; return 0; }
+    case "$(file_sha256 "$strip_target")" in
+        "$WHEEL_STRIP_TARGET_DMG"|"$WHEEL_STRIP_TARGET_SHARED") echo yes;;
+        *) echo no;;
+    esac
+}
+# Switches the staged overlay on for a GameWindow it was drawn for and off for any other, so an
+# update of GameWindow gets its own look back. On only while "Themed volume bar" is on (this app's
+# service is in Android's list): the strip and picker are that switch's look on the DMG, and off,
+# Restore and Remove everything give GameWindow's own back at once. Fails while Android's overlay
+# service, package list or settings are not up yet; the caller tries again.
+wheel_strip_sync() {
+    strip_list=$(cmd overlay list --user 0 2>/dev/null) && [ -n "$strip_list" ] || return 1
+    # The theme the app named, if its overlay is there; Dot Matrix otherwise (a module staged by
+    # an earlier build has that one alone).
+    strip_theme=$(read_value "$STATE/wheel_strip_theme")
+    wheel_strip_known "$strip_theme" && printf '%s\n' "$strip_list" | grep -q -x -e ".* $(wheel_strip_package "$strip_theme")" || strip_theme=classic
+    strip_gate=
+    for strip_each in $WHEEL_STRIP_THEMES; do
+        strip_line=$(printf '%s\n' "$strip_list" | grep -x -e ".* $(wheel_strip_package "$strip_each")" | head -n 1)
+        [ -n "$strip_line" ] || continue
+        if [ -z "$strip_gate" ]; then
+            select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" || DEVICE_PROFILE=unknown
+            strip_gate=$(wheel_strip_gate)
+            [ "$strip_gate" != unknown ] || return 1
+            if [ "$strip_gate" = yes ]; then
+                volume_bar_read || return 1
+                [ "$VOLUME_BAR_ON" = 1 ] || strip_gate=no
+            fi
+        fi
+        strip_want=no; [ "$strip_gate" != yes ] || [ "$strip_each" != "$strip_theme" ] || strip_want=yes
+        case "$strip_want:$strip_line" in
+            yes:'[x]'*|no:'[ ]'*|no:---*) :;;
+            yes:*) wheel_strip_switch enable "$(wheel_strip_package "$strip_each")" || return 1;;
+            no:*) wheel_strip_switch disable "$(wheel_strip_package "$strip_each")" || return 1;;
+        esac
+    done
+}
+wheel_strip_switch() {
+    case "$1" in
+        enable) cmd overlay enable --user 0 "$2" >/dev/null 2>&1;;
+        disable) cmd overlay disable --user 0 "$2" >/dev/null 2>&1;;
+    esac
+}
+
 release_lock() {
     if [ "$LOCKED" = 1 ] && [ "$(read_value "$BASE/operation.lock/pid")" = "$$" ]; then
         rm -f "$BASE/operation.lock/pid"
@@ -825,6 +899,18 @@ lock_owner_is_ours() {
     tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -Eq '(dmgaudio|system_eq)\.sh'
 }
 
+# A lock whose owner was never written (an empty pid file) and that is older than a moment. Whoever takes the lock holds the
+# guard (flock) from before the folder is made until after it is gone, and the kernel frees the
+# guard when that step dies. So with the guard in hand, such a lock is nobody's: its step was cut
+# off between making the folder and its owner's number reaching the disk (seen on a Pocket DMG,
+# 2026-12-23: made 3 s before a restart, inside lock_from_before_boot's margin). The moment is for
+# a worker of an older version, which made the folder without the guard and wrote its number at once.
+lock_without_owner_is_old() {
+    lock_made=$(stat -c %Y "$BASE/operation.lock" 2>/dev/null) || return 1
+    lock_now=$(date +%s) || return 1
+    case "$lock_made$lock_now" in ''|*[!0-9]*) return 1;; esac
+    [ "$lock_made" -lt $((lock_now - 5)) ]
+}
 try_operation_lock() {
     # Kernel flock serializes stale-PID recovery too; it is released after a crash.
     # Keep the PID directory as inspectable metadata and for old worker versions.
@@ -843,8 +929,13 @@ try_operation_lock() {
             # Unless the number is one of this app's own scripts, running now: then the clock moved.
             if lock_owner_is_ours "$lock_pid"; then OPERATION_LOCK_BUSY=1; release_lock; return 1; fi
         else
-            case "$lock_pid" in ''|*[!0-9]*) release_lock; return 1;; esac
-            if kill -0 "$lock_pid" 2>/dev/null; then OPERATION_LOCK_BUSY=1; release_lock; return 1; fi
+            case "$lock_pid" in
+                '')
+                    # No owner was written. Old enough: nobody's, cleared below. Younger: wait, like a busy one.
+                    lock_without_owner_is_old || { OPERATION_LOCK_BUSY=1; release_lock; return 1; };;
+                *[!0-9]*) release_lock; return 1;;
+                *) if kill -0 "$lock_pid" 2>/dev/null; then OPERATION_LOCK_BUSY=1; release_lock; return 1; fi;;
+            esac
         fi
         rm -f "$BASE/operation.lock/pid"
         if ! rmdir "$BASE/operation.lock" 2>/dev/null || ! mkdir "$BASE/operation.lock"; then
@@ -1344,6 +1435,14 @@ stage_module() {
         cp "$PAYLOAD/$RM_ASSET.$staged_exact_variant.xml" "$STAGING/system/$RM_REL" || fail 'Cannot stage exact volume configuration'
         [ "$(file_sha256 "$STAGING/system/$RM_REL")" = "$(exact_volume_hash "$staged_exact_mask")" ] || fail 'Staged exact volume configuration validation failed'
     fi
+    if [ "$(wheel_strip_gate)" = yes ]; then
+        for staged_strip in $WHEEL_STRIP_THEMES; do
+            staged_strip_asset=$(wheel_strip_asset "$staged_strip"); staged_strip_rel=$(wheel_strip_rel "$staged_strip")
+            [ -f "$PAYLOAD/$staged_strip_asset" ] || fail 'The wheel strip overlay is missing from the payload'
+            mkdir -p "$STAGING/system/${staged_strip_rel%/*}" && cp "$PAYLOAD/$staged_strip_asset" "$STAGING/system/$staged_strip_rel" || fail 'Cannot stage the wheel strip overlay'
+            [ "$(file_sha256 "$STAGING/system/$staged_strip_rel")" = "$(file_sha256 "$PAYLOAD/$staged_strip_asset")" ] || fail 'Staged wheel strip overlay validation failed'
+        done
+    fi
     printf '%s\n' "$OWNER" > "$STAGING/owner"
     # Enable only after settings and the requested configuration are committed.
     touch "$STAGING/disable" || fail 'Cannot mark staging module disabled'
@@ -1584,6 +1683,15 @@ module_current_state() {
         [ -n "$shipped" ] || continue
         [ "$installed" = "$shipped" ] || module_current=0
     done
+    # The DMG's strip and picker pictures are part of the module too: a build that changes only
+    # them is offered like any other change. Compared by the payload's own list of checksums.
+    if [ -f "$PAYLOAD/SHA256SUMS" ] && [ "$(wheel_strip_gate)" = yes ]; then
+        for module_strip in $WHEEL_STRIP_THEMES; do
+            shipped=$(awk -v f="$(wheel_strip_asset "$module_strip")" '$2 == f {print $1; exit}' "$PAYLOAD/SHA256SUMS")
+            [ -n "$shipped" ] || continue
+            [ "$(file_sha256 "$MODULE/system/$(wheel_strip_rel "$module_strip")")" = "$shipped" ] || module_current=0
+        done
+    fi
     kv module_current "$module_current"
 }
 
@@ -1749,10 +1857,14 @@ daemon_run() {
     DAEMON=1
     printf '%s\n' "$$" > "$STATE/daemon.lock/pid"
     printf '%s\n' "$$" > "$STATE/daemon.pid"
+    wheel_strip_synced=0
     while [ "$(getprop sys.boot_completed)" != 1 ]; do
         [ ! -f "$MODULE/disable" ] && [ ! -f "$MODULE/remove" ] && [ "$(cfg enabled)" = 1 ] || exit 0
+        # As early as Android answers, so GameWindow starts with the strip's pictures in place.
+        [ "$wheel_strip_synced" = 1 ] || ! wheel_strip_sync || wheel_strip_synced=1
         sleep 2 & DAEMON_SLEEP=$!; wait "$DAEMON_SLEEP" || :; DAEMON_SLEEP=
     done
+    [ "$wheel_strip_synced" = 1 ] || ! wheel_strip_sync || wheel_strip_synced=1
     first_eq_check=1
     while is_owned "$MODULE" && [ ! -f "$MODULE/disable" ] && [ ! -f "$MODULE/remove" ] && [ "$(cfg enabled)" = 1 ]; do
         if try_operation_lock; then
@@ -1835,6 +1947,22 @@ case "$command" in
                 kv notifications_granted 1; else kv notifications_granted 0; fi
         fi
         kv success 1;;
+    wheel-strip-theme)
+        # Pocket DMG only: the app names its theme, and the wheel strip and picker overlay of that
+        # theme is switched on in place of the one that was (all are staged with the module).
+        # Only this app's own overlays are switched; nothing is written but the theme's name.
+        [ "$#" = 2 ] || fail 'Usage: wheel-strip-theme <theme>'
+        wheel_strip_known "$2" || fail 'Unknown theme'
+        is_root || fail 'Root permission is required'
+        select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" || DEVICE_PROFILE=unknown
+        [ "$DEVICE_PROFILE" = dmg ] || fail 'The wheel strip is only on the Pocket DMG'
+        is_owned "$BASE" && [ -d "$STATE" ] && [ ! -L "$STATE" ] || fail 'Apply your selections first'
+        if [ "$(read_value "$STATE/wheel_strip_theme")" != "$2" ]; then
+            printf '%s\n' "$2" > "$STATE/wheel_strip_theme.tmp" && mv -f "$STATE/wheel_strip_theme.tmp" "$STATE/wheel_strip_theme" ||
+                fail 'Cannot save the theme'
+        fi
+        wheel_strip_sync || fail 'Android did not switch the overlay'
+        kv wheel_strip_theme "$2"; kv success 1;;
     volume-bar)
         # Themed volume bar (optional, Pocket S2 Pro and Pocket S mini): this app's own accessibility
         # service, which takes the volume keys and draws the bar. Root adds it to or takes it out of
@@ -1863,6 +1991,10 @@ case "$command" in
                 # seen to take AYA GameWindow's entry with it (2026-12-14).
                 appops set dev.dmgaudio.fix ACCESS_RESTRICTED_SETTINGS allow ||
                     fail 'Android refused to allow the volume bar service'
+                # The bar's "EQ" opens the Speaker EQ panel, which needs "display over other apps".
+                # Until 2026-12-24 only the floating tile's switch gave it, so on a device where the
+                # tile was never on (seen on a FIT Elite) "EQ" opened nothing. Optional: the bar works without.
+                appops set dev.dmgaudio.fix SYSTEM_ALERT_WINDOW allow || :
                 if [ "$VOLUME_BAR_ON" != 1 ]; then
                     volume_bar_before=$VOLUME_BAR_OTHERS
                     settings put secure enabled_accessibility_services "${VOLUME_BAR_OTHERS:+$VOLUME_BAR_OTHERS:}$VOLUME_BAR_COMPONENT" ||
@@ -1893,7 +2025,11 @@ case "$command" in
                 fi;;
             off) volume_bar_remove || fail 'Cannot switch the volume bar off';;
         esac
-        kv volume_bar "$VOLUME_BAR_ON"; kv success 1;;
+        # The DMG's strip and picker go with the switch. A miss here is put right at the next start.
+        # The sync reads the bar's state again; a failed read there must not change this answer.
+        volume_bar_answer=$VOLUME_BAR_ON
+        [ "$2" = status ] || wheel_strip_sync || :
+        kv volume_bar "$volume_bar_answer"; kv success 1;;
     spectrum-tap)
         # Spectrum bars from the speaker DSP's echo reference: the DSP's copy of what goes to the
         # speaker, every path (ULL included) with the EQ in it. Read by EchoTap from this app's own

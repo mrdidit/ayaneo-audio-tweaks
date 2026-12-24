@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_wheel_strip.py. The strip window: a narrow panel with a slot; the rest stays see-through. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:left="35.60pt" android:top="15.13pt" android:right="24.40pt" android:bottom="116.07pt">
+        <shape><solid android:color="#FF020703" /></shape>
+    </item>
+    <item android:left="30.00pt" android:top="9.53pt" android:right="30.00pt" android:bottom="121.67pt">
+        <shape><solid android:color="#FF306230" /></shape>
+    </item>
+    <item android:left="35.60pt" android:top="15.13pt" android:right="35.60pt" android:bottom="127.27pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="21.73pt" android:right="42.20pt" android:bottom="133.87pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+</layer-list>

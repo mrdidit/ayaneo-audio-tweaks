@@ -3,6 +3,7 @@
 Host only: the logic class runs on a JDK, the backend command runs with a mocked `settings`.
 """
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -171,7 +172,7 @@ class VolumeBarLogicTests(unittest.TestCase):
         # The same slim bar everywhere but on the dial device (the Pocket DMG, 2026-12-20).
         self.assertIn('upright ? thick() : longSide,\n'
                       '                    upright ? longSide : thick(),', service)
-        self.assertIn('return Ui.dp(this, dial ? VolumeBar.DIAL_THICK_DP : BarView.THICK_DP);', service)
+        self.assertIn('return Ui.dp(this, covers() ? VolumeBar.DIAL_THICK_DP : BarView.THICK_DP);', service)
 
     def test_only_the_dmg_is_the_dial_device_and_its_bar_covers_gamewindows_strip(self):
         for profile, expected in (('dmg', 'true'), ('s2pro', 'false'), ('smini', 'false'), ('ace', 'false'),
@@ -313,16 +314,18 @@ esac
         self.assertEqual(after, f'{GAMEWINDOW}:{OURS}')
         self.assertIn('volume_bar=1', result.stdout)
         # "Allow restricted settings" for this app comes first, always before the entry is written.
-        self.assertEqual(writes, [self.ALLOW, f'put secure enabled_accessibility_services {GAMEWINDOW}:{OURS}',
+        self.assertEqual(writes, [self.ALLOW, self.OVERLAY, f'put secure enabled_accessibility_services {GAMEWINDOW}:{OURS}',
                                   'put secure accessibility_enabled 1'])
         # No list at all yet.
         result, after, _ = self.run_command('on', None)
         self.assertEqual((result.returncode, after), (0, OURS))
         # Already on: the list is not written.
         result, after, writes = self.run_command('on', f'{OURS}:{GAMEWINDOW}')
-        self.assertEqual((result.returncode, after, writes), (0, f'{OURS}:{GAMEWINDOW}', [self.ALLOW]))
+        self.assertEqual((result.returncode, after, writes), (0, f'{OURS}:{GAMEWINDOW}', [self.ALLOW, self.OVERLAY]))
 
     ALLOW = 'appops set dev.dmgaudio.fix ACCESS_RESTRICTED_SETTINGS allow'
+    # 2026-12-24: switching on also gives "display over other apps", for the bar's "EQ" (one more write, his yes).
+    OVERLAY = 'appops set dev.dmgaudio.fix SYSTEM_ALERT_WINDOW allow'
 
     def test_on_reports_what_android_kept_after_an_install_from_a_file(self):
         # Android 14 takes a refused service out of the list again: then the switch must not say on.
@@ -610,15 +613,44 @@ class VolumeBarAppTests(unittest.TestCase):
             self.assertIn('stopFollowing();', service.split(end, 1)[1].split('\n    }\n', 1)[0])
         bar = service.split('private void showBar() {', 1)[1].split('\n    }\n', 1)[0]
         # Always right, no gap to the EQ block, close to the edge: each only on the dial device.
-        self.assertIn('if (dial) position = "right";', bar)
-        self.assertIn('if (dial) gap = 0;', bar)
-        self.assertIn('if (dial) margin = Ui.dp(this, VolumeBar.DIAL_EDGE_DP);', bar)
-        self.assertIn('if (dial) blockLong = VolumeBar.dialBlockLong(longSide, Ui.dp(this, 2), max);', bar)
-        self.assertEqual(service.count('if (dial) '), 4)
+        # "cover" = the dial device (2026-12-22; "Volume from the wheel", which had its own shape, came out the same day).
+        self.assertIn('boolean cover = covers();', bar)
+        self.assertIn('if (cover) position = "right";', bar)
+        self.assertIn('if (cover) gap = 0;', bar)
+        self.assertIn('if (cover) margin = Ui.dp(this, VolumeBar.DIAL_EDGE_DP);', bar)
+        self.assertIn('if (cover) blockLong = VolumeBar.dialBlockLong(longSide, Ui.dp(this, 2), max);', bar)
+        self.assertEqual(service.count('if (cover) '), 4)
+        self.assertNotIn('if (dial) ', service)
+        self.assertIn('private boolean covers() {\n        return dial;\n    }', service)
         # Longer on screen than GameWindow's indicator, which goes 2 s after the last step.
         activity = (JAVA / 'MainActivity.java').read_text()
         self.assertIn('boolean dial = device && VolumeBar.dial(status.get("device_profile"));', activity)
-        self.assertIn('volumeBarPosition.setVisibility(dial ? View.GONE : View.VISIBLE);', activity)
+        self.assertIn('volumeBarPosition.setVisibility(volumeBarDial ? View.GONE : View.VISIBLE);', activity)
+
+    def test_volume_from_the_wheel_is_gone_and_the_wheels_keys_are_nobodys_but_gamewindows(self):
+        # 2026-12-22: taken out once GameWindow's own strip had the retro look ("we don't want both routes").
+        service = (JAVA / 'VolumeBarService.java').read_text()
+        activity = (JAVA / 'MainActivity.java').read_text()
+        logic = (JAVA / 'VolumeBar.java').read_text()
+        for source in (service, activity, logic):
+            for gone in ('Volume from the wheel', 'VolumeBar.WHEEL', 'wheelKey', 'wheelCode', 'WHEEL_RESTORE', 'muteTarget',
+                         'volumeBarWheel', 'VOLUME_WHEEL_HELP'):
+                self.assertNotIn(gone, source, gone)
+        self.assertNotIn('"wheel"', logic)
+        # The wheel's three keys (F13, F14, F15: 183, 184, 185) are named nowhere and no scan code is read.
+        for source in (service, logic):
+            self.assertIsNone(re.search(r'\b18[345]\b|KEYCODE_F1[345]|getScanCode', source))
+        # The service looks at the two volume keys first, as on every other device.
+        keys = service.split('protected boolean onKeyEvent(KeyEvent event) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertTrue(keys.lstrip().startswith('if (audio == null) return false;\n        int key = event.getKeyCode();\n'
+                                                 '        boolean up = key == KeyEvent.KEYCODE_VOLUME_UP;'))
+        # On the dial device a volume change shows the strip's touch area or the covering bar; nothing sets the volume there.
+        follow = service.split('private void followVolume() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('if (strip()) showStripTap(); else showBar();', follow)
+        self.assertNotIn('setStreamVolume', follow)
+        # No Position on the DMG, where GameWindow places the strip; everywhere else as before.
+        shown = activity.split('private void showVolumeBarPosition() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertEqual(shown.count('volumeBarDial ? View.GONE : View.VISIBLE'), 2)
 
     def test_the_panel_opened_from_the_bar_offers_one_read_of_what_is_playing(self):
         # 2026-12-20: an "i" beside On, only where no route tile is beside the panel.
@@ -691,6 +723,27 @@ class VolumeBarAppTests(unittest.TestCase):
         self.assertIn('.setAction(RouteOverlayService.OPEN_EQ)', opening)
         self.assertEqual(service.count('startForegroundService('), 1)
         self.assertEqual(service.count('startActivity('), 1)
+        # 2026-12-24, a FIT Elite where the floating tile was never on: "EQ" opened nothing. The app now gives
+        # itself the permission through root first, once per tap, and only then falls back to opening the app.
+        self.assertLess(opening.index('if (!overlayAsked) {'), opening.index('startActivity('))
+        self.assertIn('overlayAsked = true;\n                    grantOverlayThenOpenEq();\n                    return;', opening)
+        self.assertEqual(opening.count('overlayAsked = false;'), 3)   # before the app, before the panel, on a refusal
+        grant = service.split('private void grantOverlayThenOpenEq() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('new Thread(() -> {', grant)
+        self.assertIn('new RootClient(getApplicationContext()).grantOverlay();', grant)
+        self.assertIn('handler.post(() -> { if (audio != null) openEq(); else overlayAsked = false; });', grant)
+        self.assertEqual(service.count('grantOverlay()'), 1)
+        self.assertEqual(service.count('grantOverlayThenOpenEq();'), 1)
+        # Switching the bar on gives it too, on a supported device only (the switch's own check), and never stops the switch.
+        backend = (ROOT / 'app/src/main/assets/payload/dmgaudio.sh').read_text()
+        on = backend.split('\n    volume-bar)\n', 1)[1].split('            off) volume_bar_remove', 1)[0]
+        self.assertIn("appops set dev.dmgaudio.fix SYSTEM_ALERT_WINDOW allow || :", on)
+        self.assertLess(on.index("fail 'The themed volume bar is not offered on this device yet'"), on.index('SYSTEM_ALERT_WINDOW'))
+        self.assertEqual(backend.count('SYSTEM_ALERT_WINDOW allow'), 2)
+        # The answer is the state read before the strip's sync, which reads it once more.
+        end = backend.split('            off) volume_bar_remove', 1)[1].split(';;\n    ', 2)[1]
+        self.assertIn('volume_bar_answer=$VOLUME_BAR_ON\n        [ "$2" = status ] || wheel_strip_sync || :\n'
+                      '        kv volume_bar "$volume_bar_answer"; kv success 1', end)
         # Two keys: checked on a first press only, before that press steps; the first key's step is
         # taken back, both releases are swallowed, and no hold runs on.
         key = service.split('protected boolean onKeyEvent(KeyEvent event) {', 1)[1].split('\n    }\n', 1)[0]

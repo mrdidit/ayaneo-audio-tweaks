@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pocket DMG only. Pictures for the strip AYA GameWindow shows when the wheel changes the volume
+     or the brightness. No code: Android puts these in place of GameWindow's pictures of the same
+     name while this overlay is switched on; GameWindow's own file is not changed. The backend
+     stages it into the module and switches it on only for the GameWindow files it was drawn for. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.dmgaudio.fix.wheelstrip"
+    android:versionCode="1"
+    android:versionName="1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
+    <application android:hasCode="false" android:label="Ayaneo Audio Tweaks wheel strip" />
+    <overlay android:targetPackage="com.ayaneo.gamewindow" android:resourcesMap="@xml/wheel_strip_map" android:isStatic="false" android:priority="1" />
+</manifest>

@@ -11,6 +11,8 @@
 
 A root Android app that makes the built-in speakers of AYANEO handhelds sound better. It supports the Pocket DMG, Pocket EVO, Pocket S mini, Pocket FIT Elite, Pocket ACE and Pocket S2 Pro.
 
+Version 0.11.0 adds a new look on the Pocket DMG only. It is still the release for every supported device: on the others it works as 0.10.0 did. It also fixes two things on all of them: a rare "An earlier audio operation was cut off" message, and the volume bar's **EQ** not opening the panel.
+
 What it gives you:
 
 - a ten-band equaliser for the speakers that works in every game and player,
@@ -94,6 +96,7 @@ Notes per device:
 - **Pocket FIT Elite.** The speaker idle detector and 24-bit output do not exist there, and the bass cut is on the Primary path, so the switch reads Disable Primary bass cut. Its game (ULL) path has no filter stage at the factory; the app adds one in its calibration file. **Speaker EQ on games (the ULL path) therefore works on the FIT Elite only while at least one calibration tweak is applied**: one of the three Software expanders switches, Disable Primary bass cut, or Remove Media volume reduction. With none of them on, the untouched factory calibration is loaded and the EQ reaches Primary and Media only. The volume curve, Exact volume and Game audio path do not count, because they do not change the calibration.
 - **Pocket S2 Pro and ACE.** The GameWindow 1.5.110 (code 230) that came with the AYASettings 1.1.118 update is accepted on both, beside the version each had before.
 - **Pocket S2 Pro.** The factory tuning cuts bass on both game paths and filters the Media path, so the bass switch there reads Disable factory cuts and removes all of them at once; the Speaker EQ then does the shaping. Remove Media volume reduction takes away its −4.5 dB on the Media path.
+- **The same GameWindow version can be a different file.** Ayaneo has shipped different GameWindow files under one version number (1.5.110, code 230). The app checks the exact file, not the number, so after an Ayaneo update it can say "Unknown AYA GameWindow version" although the version is listed here. Nothing is wrong with the device then: the new file needs an update of this app, and the device shows as supported again once that update is installed.
 
 On other firmware and on other devices the app can still export a compatibility report (see [Diagnostics](#diagnostics)).
 
@@ -189,7 +192,15 @@ On every supported device, experimental, off by default. The switch is on the Tw
 With it on, a volume key shows a slim bar in the theme's colours instead of Android's volume panel: one block per volume step, the current step marked with its number, nothing lit at mute. **Position** places it at the top, bottom, left or right. Holding a key keeps stepping. Only media volume is handled; during a call Android's own panel appears. The bar stays for 3 seconds.
 
 - **Speaker EQ from the bar.** A small **EQ** block sits at the end of the bar. A tap on it, or volume up and volume down pressed together, opens the Speaker EQ panel over the game or player, without the floating tile. The panel opens on the path that is playing, and a tap on **i** beside "On" shows what is playing.
-- **Pocket DMG.** The DMG has no volume keys. Its dial belongs to Ayaneo's GameWindow, which changes the volume itself and always draws its own volume strip on the right edge; GameWindow has no setting to switch that strip off, and Android gives the dial's presses to GameWindow whatever the app does. So on the DMG the bar appears whenever the volume changes and always sits on the right, exactly over GameWindow's strip, with no Position choice. The strip can flash for a moment at the first step, and it shows alone when the dial is set to something other than volume. The panel opens by a tap on the EQ block; there is no two-key shortcut. If the bar was on before an update, switch it off and on once, or restart.
+- **Pocket DMG.** The DMG has no volume keys. Its wheel belongs to Ayaneo's GameWindow, which changes the volume itself and draws its own strip on the right edge; Android gives the wheel's presses to GameWindow whatever the app does. So on the DMG the app does not draw a bar of its own. It redraws GameWindow's volume strip, brightness strip and function picker in the theme's colours, through an Android overlay in the app's Magisk module: rows of blocks that light with the level, an **EQ** label under the volume strip that opens the Speaker EQ panel by a tap, and pixel icons and lettering in the picker. There is no Position choice and no two-key shortcut. The look needs **Apply selections** and one restart; after that the switch, a change of theme, **Restore** and **Remove everything from this device** take effect at once. It is drawn for GameWindow 1.5.110 (code 230) only: with another GameWindow the app shows its bar over GameWindow's strip instead, and GameWindow's own look returns by itself if Ayaneo updates it. What GameWindow does is unchanged: the position of the strip, how long it stays, and the animation of the picker are its own.
+
+  ![The Pocket DMG's volume and brightness strips in all eight themes](screenshots/dmg-strips-themes.png)
+
+  The volume strip (with **EQ**) and the brightness strip (with the sun) in each of the eight themes.
+
+  <img src="screenshots/dmg-function-picker.png" alt="The Pocket DMG's function picker in the Dot Matrix theme" width="420">
+
+  The function picker, here in the Dot Matrix theme. Both pictures are drawn from the files the app installs, not photographed.
 
 - **Why an accessibility service.** Android hands key presses only to an accessibility service. The app's service receives every key press, acts on volume up and volume down, passes every other key on unchanged and stores nothing. It cannot read the screen.
 - **Listed on every device.** "Ayaneo Audio Tweaks volume bar" is listed in Android's Accessibility settings on every device, because Android only learns of such a service when the app is installed. On a device the app does not support it has no use, and the service is built to switch itself off there.
@@ -263,7 +274,7 @@ The app has no storage permission. Files are written only through Android's file
 
 | Permission | Used for |
 | --- | --- |
-| Display over other apps | The optional floating route tile. On a supported device the app allows this for itself through root when **Show overlay** is first tapped (Android blocks the setting for apps installed from a file on newer firmware); if that fails, Android's settings page opens to allow it by hand |
+| Display over other apps | The optional floating route tile, and the Speaker EQ panel opened from the themed volume bar. On a supported device the app allows this for itself through root when **Show overlay** is first tapped, when **Themed volume bar** is switched on, or at a tap on the bar's **EQ** while it is still missing (Android blocks the setting for apps installed from a file on newer firmware); if that fails, Android's settings page opens to allow it by hand |
 | Foreground service | Keeping the floating tile running |
 | Notifications | The floating tile's notification with its Stop action. Allowed through root with the overlay on a supported device; Android asks only if that fails |
 | Run at start-up | Switching the Speaker EQ back on after a restart, and keeping the optional daily update check scheduled |
@@ -301,6 +312,7 @@ The app changes the factory audio processing on a small number of exact firmware
 - **Tested on a Pocket DMG (0303) and a Pocket EVO (0708):** both profiles have been installed and used on the device, and both work.
 - **Checked on version 0.8.0 before its release:** the release build was installed and checked on a Pocket DMG (0708 and 0303), a Pocket EVO (0708), a Pocket S mini (0123), a Pocket FIT Elite (0409) and a Pocket ACE (0728). On the FIT Elite and the ACE the tweaks, the Speaker EQ and the spectrum bars are in use; both remain marked as testing.
 - **Checked on version 0.9.0 before its release:** the release build was installed and checked on a Pocket DMG (0708 and 0303), a Pocket EVO, a Pocket S mini, a Pocket FIT Elite, a Pocket ACE and a Pocket S2 Pro. On the S2 Pro that included Restore original settings, Remove everything and a fresh install. On a Pocket DMG the Accessibility entry was tried by hand: Android refused to switch it on as a restricted setting, also after "Allow restricted settings".
+- **Checked on version 0.11.0 before its release:** the release build was installed and checked on a Pocket DMG (0708 and 0303), a Pocket EVO, a Pocket S mini, a Pocket FIT Elite, a Pocket ACE and a Pocket S2 Pro. On the DMG that included the retro strips and picker in GameWindow, the switch off and on without a restart, and a change of theme.
 - **Pocket S2 Pro (1126):** set up and used on the device before the 0.9.0 release. The tweaks were applied and read back after a restart, 24-bit output was read on the primary output, a game was read on the Ultra low latency path with the Speaker EQ on it, the spectrum bars follow the volume, a game coming back from the background did not pop, and the game audio path was switched to Primary. The themed volume bar was used in all four positions, switched off and on, and through a restart.
 - **Pocket S mini (0123):** the tweaks were applied and load after a restart, and the Speaker EQ and the spectrum bars are in use there through the app.
 - **Exact volume for low latency games and the return pop:** heard and recorded on a Pocket DMG (0708) on 2026-12-13 and 2026-12-14, with a game on the low latency path. With the switch on and the calibration of versions up to 0.8.0 the speakers popped when the game came back; with the calibration 0.8.1 loads there was no pop, and the volume keys worked as before with the switch on and off. The files for the Pocket DMG 0303, EVO, S mini and ACE are made by the same five-byte change. With version 0.8.1 installed and the tweaks applied by the app, a game coming back was listened to on a Pocket DMG (0708 and 0303), an EVO, an S mini and an ACE: no pop on any of them.
@@ -322,4 +334,4 @@ The app's own code, scripts and tests are under the [MIT License](LICENSE). The 
 
 ## Credits
 
-The interface typeface is Jersey 15, under the SIL Open Font License 1.1; the licence text is included in the APK next to the font.
+The interface typeface is Jersey 15, under the SIL Open Font License 1.1; the licence text is included in the APK next to the font. On the Pocket DMG the module also holds eight small overlay packages for GameWindow, `dev.dmgaudio.fix.wheelstrip` and one for each further theme; each carries the same font with its licence text.

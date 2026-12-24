@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_wheel_strip.py. The list and the help panel: square, dark, framed. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="#FF306230" /></shape></item>
+    <item android:left="5.6pt" android:top="5.6pt" android:right="5.6pt" android:bottom="5.6pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+</layer-list>

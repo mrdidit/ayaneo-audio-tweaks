@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_wheel_strip.py. A row of the picker: GameWindow's own views and constraints, light text. -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/magic_item"
+    android:background="@drawable/selector_magic_main_item"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:layout_width="300pt"
+    android:layout_height="90pt">
+    <ImageView
+        android:id="@+id/iv"
+        android:layout_width="36pt"
+        android:layout_height="36pt"
+        android:layout_marginStart="30pt"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+    <TextView
+        android:id="@+id/tv"
+        android:textSize="32pt"
+        android:textColor="#FFE0F0B2"
+        android:fontFamily="@font/jersey15"
+        android:gravity="start|center_vertical"
+        android:layout_width="0pt"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="24pt"
+        android:layout_marginEnd="40pt"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@+id/iv"
+        app:layout_constraintTop_toTopOf="parent" />
+    <ImageView
+        android:id="@+id/dot"
+        android:background="@drawable/shape_green_dot"
+        android:layout_width="20pt"
+        android:layout_height="20pt"
+        android:layout_marginEnd="30pt"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+</androidx.constraintlayout.widget.ConstraintLayout>

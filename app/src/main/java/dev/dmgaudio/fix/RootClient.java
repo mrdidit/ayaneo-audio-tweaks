@@ -211,6 +211,15 @@ public final class RootClient {
         } finally { COMMAND_LOCK.unlock(); }
     }
 
+    /** Pocket DMG: names the app's theme, so the wheel strip and picker overlay of that theme is switched on. */
+    public Result wheelStripTheme(String theme) {
+        if (theme == null || !theme.matches("[a-z]{1,16}")) throw new IllegalArgumentException("Invalid theme");
+        COMMAND_LOCK.lock();
+        try {
+            return executeLocked("dmgaudio.sh", "wheel-strip-theme " + theme, 20);
+        } finally { COMMAND_LOCK.unlock(); }
+    }
+
     /** Themed volume bar (S2 Pro): "on", "off" or "status". Only this app's own service entry changes. */
     public Result volumeBar(String action) {
         if (!"on".equals(action) && !"off".equals(action) && !"status".equals(action)) {
@@ -521,12 +530,18 @@ public final class RootClient {
                         "module/service.sh"};
             }
             if ("overlay-grant".equals(arguments) || arguments.startsWith("spectrum-tap ")
-                    || arguments.startsWith("volume-bar ")) {
+                    || arguments.startsWith("volume-bar ") || arguments.startsWith("wheel-strip-theme ")) {
                 return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh"};
             }
             if ("inspect".equals(arguments) || "restore".equals(arguments) || "reboot".equals(arguments)
                     || "remove-all".equals(arguments)) {
                 // Restore uses the protected EQ runtime already on the device, when present.
+                if ("inspect".equals(arguments)) {
+                    // The checksum list tells a check whether the DMG's strip pictures in the module are this build's.
+                    return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh",
+                            "config/audio_policy_volumes.original.xml", "module/post-fs-data.sh", "module/service.sh",
+                            "SHA256SUMS"};
+                }
                 return new String[]{"dmgaudio.sh", "factory_dsp_profiles.sh",
                         "config/audio_policy_volumes.original.xml", "module/post-fs-data.sh", "module/service.sh"};
             }

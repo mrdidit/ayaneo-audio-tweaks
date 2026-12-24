@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_wheel_strip.py. The last row: the same, above the panel's lower frame. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <layer-list>
+            <item android:left="5.6pt" android:right="5.6pt" android:bottom="5.6pt">
+                <shape><solid android:color="#FF18381A" /></shape>
+            </item>
+            <item android:left="5.6pt" android:right="5.6pt" android:bottom="5.6pt" android:gravity="left" android:width="11.2pt">
+                <shape><solid android:color="#FF9BBC0F" /></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <shape><solid android:color="#00000000" /></shape>
+    </item>
+</selector>

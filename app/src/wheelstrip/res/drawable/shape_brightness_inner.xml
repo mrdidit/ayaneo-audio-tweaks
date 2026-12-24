@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_wheel_strip.py. The track line: not drawn, the panel has its own slot. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#00000000" /></shape>

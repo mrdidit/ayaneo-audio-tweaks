@@ -47,8 +47,48 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
-In short: the themed volume bar now works on every supported device, it can
-open the Speaker EQ, and the app works again after Ayaneo's December update.
+- Pocket DMG, retro volume and brightness strips: the strip GameWindow draws
+  on the right edge for the wheel now has the app's look, in the colours of
+  your theme. The volume strip has an EQ label under it; a tap on it opens
+  the Speaker EQ panel. The brightness strip has a sun.
+- Pocket DMG, function picker: the list for choosing what the wheel does has
+  the same panel, with pixel icons and pixel lettering.
+- Pocket DMG, all eight themes: strips and picker follow the theme chosen in
+  the app, and a change of theme shows at once.
+- Pocket DMG, how to get it: switch on Themed volume bar on the Tweaks page,
+  press Apply selections and restart once. After that, switching the bar off
+  puts GameWindow's own strip and picker back at once, and switching it on
+  brings the retro ones back. Restore and Remove everything from this device
+  put GameWindow's own look back too.
+- Pocket DMG, good to know: GameWindow still does the work. It changes the
+  volume and brightness and decides where the strip sits and how long it
+  stays; the app only changes how they are drawn. The look is made for
+  GameWindow 1.5.110; with another GameWindow the bar covers GameWindow's
+  strip as in 0.10.0, and GameWindow's own look comes back by itself if
+  Ayaneo updates it.
+- Not a Pocket DMG? You can still update: on the Pocket EVO, S mini, FIT
+  Elite, ACE and S2 Pro the app works as in 0.10.0 and your selections stay.
+  The app offers Apply selections and restart once after the update.
+- Fixed, all devices, \"An earlier audio operation was cut off\": if the
+  device was restarted at the very moment the app was working, every later
+  step could answer with that message until the next restart, and the
+  Speaker EQ was not put back in that time. The app now clears such a
+  leftover by itself.
+- Fixed, all devices, Speaker EQ from the volume bar: a tap on EQ, or volume
+  up and down together, opened nothing on a device where the floating tile
+  had never been switched on. Switching the bar on now gives the app
+  Android's \"display over other apps\" permission, and a tap on EQ gives it
+  if it is still missing.
+- Updates: when an update of the app changes only the strip's pictures, the
+  app offers Apply and restart as for any other change.
+
+Ayaneo can ship a different GameWindow file under the same version number:
+the app checks the exact file, so a new one needs an update of this app.
+
+From 0.10.0
+In short: 0.10.0 brought the themed volume bar to every supported device,
+let it open the Speaker EQ, and made the app work again after Ayaneo's
+December update.
 
 Works again after Ayaneo's AYASettings 1.1.118 update
 That update installs a new GameWindow on the Pocket DMG, EVO, S mini, S2 Pro
@@ -93,9 +133,6 @@ Fixed
   restoring" with a button that could not do anything. The app now says to
   restart the device to get the original speaker filters back, and offers
   the button only where it works.
-
-After the update, press Apply selections once and restart, as the Overview
-page will tell you.
 
 From 0.9.0
 In short: 0.9.0 added the Pocket S2 Pro and, on that device only, a

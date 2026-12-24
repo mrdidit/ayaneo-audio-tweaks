@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_wheel_strip.py. Brightness: the gaps between thin rows over the fill, and a sun under the bar. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:left="42.20pt" android:top="504.04pt" android:right="42.20pt" android:bottom="171.76pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="493.67pt" android:right="42.20pt" android:bottom="182.13pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="483.29pt" android:right="42.20pt" android:bottom="192.51pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="472.92pt" android:right="42.20pt" android:bottom="202.88pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="462.55pt" android:right="42.20pt" android:bottom="213.25pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="452.18pt" android:right="42.20pt" android:bottom="223.62pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="441.80pt" android:right="42.20pt" android:bottom="234.00pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="431.43pt" android:right="42.20pt" android:bottom="244.37pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="421.06pt" android:right="42.20pt" android:bottom="254.74pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="410.69pt" android:right="42.20pt" android:bottom="265.11pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="400.31pt" android:right="42.20pt" android:bottom="275.49pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="389.94pt" android:right="42.20pt" android:bottom="285.86pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="379.57pt" android:right="42.20pt" android:bottom="296.23pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="369.20pt" android:right="42.20pt" android:bottom="306.60pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="358.82pt" android:right="42.20pt" android:bottom="316.98pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="348.45pt" android:right="42.20pt" android:bottom="327.35pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="338.08pt" android:right="42.20pt" android:bottom="337.72pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="327.71pt" android:right="42.20pt" android:bottom="348.09pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="317.33pt" android:right="42.20pt" android:bottom="358.47pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="306.96pt" android:right="42.20pt" android:bottom="368.84pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="296.59pt" android:right="42.20pt" android:bottom="379.21pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="286.22pt" android:right="42.20pt" android:bottom="389.58pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="275.84pt" android:right="42.20pt" android:bottom="399.96pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="265.47pt" android:right="42.20pt" android:bottom="410.33pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="255.10pt" android:right="42.20pt" android:bottom="420.70pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="244.73pt" android:right="42.20pt" android:bottom="431.07pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="234.35pt" android:right="42.20pt" android:bottom="441.45pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="223.98pt" android:right="42.20pt" android:bottom="451.82pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="213.61pt" android:right="42.20pt" android:bottom="462.19pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="203.24pt" android:right="42.20pt" android:bottom="472.56pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="192.86pt" android:right="42.20pt" android:bottom="482.94pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="182.49pt" android:right="42.20pt" android:bottom="493.31pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="172.12pt" android:right="42.20pt" android:bottom="503.68pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="161.75pt" android:right="42.20pt" android:bottom="514.05pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="151.37pt" android:right="42.20pt" android:bottom="524.43pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="141.00pt" android:right="42.20pt" android:bottom="534.80pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="130.63pt" android:right="42.20pt" android:bottom="545.17pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="120.26pt" android:right="42.20pt" android:bottom="555.54pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="109.88pt" android:right="42.20pt" android:bottom="565.92pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="99.51pt" android:right="42.20pt" android:bottom="576.29pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="89.14pt" android:right="42.20pt" android:bottom="586.66pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="78.77pt" android:right="42.20pt" android:bottom="597.03pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="68.39pt" android:right="42.20pt" android:bottom="607.41pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="58.02pt" android:right="42.20pt" android:bottom="617.78pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="47.65pt" android:right="42.20pt" android:bottom="628.15pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="35.60pt" android:top="33.88pt" android:right="108.80pt" android:bottom="157.99pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="108.80pt" android:top="33.88pt" android:right="35.60pt" android:bottom="157.99pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="30.00pt" android:top="521.01pt" android:right="30.00pt" android:bottom="121.67pt">
+        <shape><solid android:color="#FF306230" /></shape>
+    </item>
+    <item android:left="35.60pt" android:top="514.41pt" android:right="35.60pt" android:bottom="157.99pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="30.00pt" android:top="9.53pt" android:right="30.00pt" android:bottom="645.12pt">
+        <shape><solid android:color="#FF306230" /></shape>
+    </item>
+    <item android:left="35.60pt" android:top="33.88pt" android:right="35.60pt" android:bottom="638.52pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="35.60pt" android:top="578.53pt" android:right="24.40pt" android:bottom="28.47pt">
+        <shape><solid android:color="#FF020703" /></shape>
+    </item>
+    <item android:left="30.00pt" android:top="572.93pt" android:right="30.00pt" android:bottom="34.07pt">
+        <shape><solid android:color="#FF306230" /></shape>
+    </item>
+    <item android:left="35.60pt" android:top="578.53pt" android:right="35.60pt" android:bottom="39.67pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="48.20pt" android:top="581.63pt" android:right="48.20pt" android:bottom="42.77pt">
+        <vector android:width="54.60pt" android:height="54.60pt" android:viewportWidth="13" android:viewportHeight="13">
+            <path android:fillColor="#FF9BBC0F" android:pathData="M6,0h1v1h-1zM1,1h1v1h-1zM6,1h1v1h-1zM11,1h1v1h-1zM2,2h1v1h-1zM10,2h1v1h-1zM4,3h1v1h-1zM5,3h1v1h-1zM6,3h1v1h-1zM7,3h1v1h-1zM8,3h1v1h-1zM3,4h1v1h-1zM4,4h1v1h-1zM5,4h1v1h-1zM6,4h1v1h-1zM7,4h1v1h-1zM8,4h1v1h-1zM9,4h1v1h-1zM3,5h1v1h-1zM4,5h1v1h-1zM5,5h1v1h-1zM6,5h1v1h-1zM7,5h1v1h-1zM8,5h1v1h-1zM9,5h1v1h-1zM0,6h1v1h-1zM1,6h1v1h-1zM3,6h1v1h-1zM4,6h1v1h-1zM5,6h1v1h-1zM6,6h1v1h-1zM7,6h1v1h-1zM8,6h1v1h-1zM9,6h1v1h-1zM11,6h1v1h-1zM12,6h1v1h-1zM3,7h1v1h-1zM4,7h1v1h-1zM5,7h1v1h-1zM6,7h1v1h-1zM7,7h1v1h-1zM8,7h1v1h-1zM9,7h1v1h-1zM3,8h1v1h-1zM4,8h1v1h-1zM5,8h1v1h-1zM6,8h1v1h-1zM7,8h1v1h-1zM8,8h1v1h-1zM9,8h1v1h-1zM4,9h1v1h-1zM5,9h1v1h-1zM6,9h1v1h-1zM7,9h1v1h-1zM8,9h1v1h-1zM2,10h1v1h-1zM10,10h1v1h-1zM1,11h1v1h-1zM6,11h1v1h-1zM11,11h1v1h-1zM6,12h1v1h-1z" />
+        </vector>
+    </item>
+</layer-list>

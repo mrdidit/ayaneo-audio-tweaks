@@ -36,7 +36,11 @@ public final class VolumeBarService extends AccessibilityService {
     private WindowManager windows;
     private BarView bar;
     private View eqBlock;
+    // The dial device with the restyled strip: an unseen touch area over the strip's "EQ" label.
+    private View stripTap;
+    private boolean stripSeen;
     private String barPosition;
+    private boolean barCovers;
     // The first key of a possible two-key press: when it went down and the step before it.
     private long pressedAt;
     private int steppedFrom = -1;
@@ -52,7 +56,70 @@ public final class VolumeBarService extends AccessibilityService {
 
     /** The bar's thickness: wider on the dial device, where it covers GameWindow's own indicator. */
     private int thick() {
-        return Ui.dp(this, dial ? VolumeBar.DIAL_THICK_DP : BarView.THICK_DP);
+        return Ui.dp(this, covers() ? VolumeBar.DIAL_THICK_DP : BarView.THICK_DP);
+    }
+
+    /** The dial device: the bar covers GameWindow's own indicator, where that still shows. */
+    private boolean covers() {
+        return dial;
+    }
+
+    /** The dial device with the wheel strip overlay in use: GameWindow's own strip is already restyled. */
+    private boolean strip() {
+        if (!dial) return false;
+        // An overlay comes and goes with a restart only, and the service starts anew with it.
+        if (stripSeen) return true;
+        try {
+            getPackageManager().getPackageInfo(VolumeBar.STRIP_PACKAGE, 0);
+            android.content.res.Resources theirs = createPackageContext(VolumeBar.GAMEWINDOW, 0).getResources();
+            int layout = theirs.getIdentifier(VolumeBar.STRIP_LAYOUT, "layout", VolumeBar.GAMEWINDOW);
+            if (layout == 0) return false;
+            android.util.TypedValue value = new android.util.TypedValue();
+            theirs.getValue(layout, value, true);
+            stripSeen = VolumeBar.stripIn(value.string == null ? null : value.string.toString());
+            return stripSeen;
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException unknown) {
+            return false;
+        }
+    }
+
+    /**
+     * Nothing is drawn over the restyled strip: only an unseen touch area sits over its "EQ" label,
+     * for as long as GameWindow shows the strip, and opens the panel.
+     */
+    private void showStripTap() {
+        if (bar != null) hideBar();
+        if (stripTap == null) {
+            android.util.DisplayMetrics screen = new android.util.DisplayMetrics();
+            int[] place;
+            try {
+                windows.getDefaultDisplay().getRealMetrics(screen);
+                place = VolumeBar.stripTap(screen.widthPixels, screen.heightPixels, screen.densityDpi);
+            } catch (RuntimeException unknown) {
+                place = null;
+            }
+            if (place == null) return;
+            WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                    place[0], place[1],
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT);
+            params.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+            params.x = place[2];
+            params.y = place[3];
+            View tap = new View(this);
+            tap.setContentDescription("Open the Speaker EQ panel");
+            tap.setOnClickListener(view -> openEq());
+            try {
+                windows.addView(tap, params);
+            } catch (RuntimeException refused) {
+                return;
+            }
+            stripTap = tap;
+        }
+        handler.removeCallbacks(hide);
+        handler.postDelayed(hide, VolumeBar.STRIP_SHOWN_MS);
     }
 
     /** On the dial device only: show the bar whenever the media volume changes, whoever changed it. */
@@ -62,7 +129,7 @@ public final class VolumeBarService extends AccessibilityService {
             @Override public void onReceive(Context context, android.content.Intent intent) {
                 if (audio == null || intent == null) return;
                 if (intent.getIntExtra(VolumeBar.VOLUME_STREAM, -1) != AudioManager.STREAM_MUSIC) return;
-                showBar();
+                if (strip()) showStripTap(); else showBar();
             }
         };
         try {
@@ -250,22 +317,53 @@ public final class VolumeBarService extends AccessibilityService {
 
     /**
      * Opens the Speaker EQ panel over whatever is on screen. The panel is the route overlay's and
-     * needs Android's "display over other apps" permission; without it the app is opened instead,
-     * where that permission is asked for.
+     * needs Android's "display over other apps" permission. Without it the app first gives itself
+     * that permission through root, once per tap, and opens the panel; only when that did not work
+     * is the app opened instead.
      */
     private void openEq() {
         hideBar();
         try {
             if (!Settings.canDrawOverlays(this)) {
+                if (!overlayAsked) {
+                    overlayAsked = true;
+                    grantOverlayThenOpenEq();
+                    return;
+                }
+                overlayAsked = false;
                 startActivity(new android.content.Intent(this, MainActivity.class)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
                 return;
             }
+            overlayAsked = false;
             startForegroundService(new android.content.Intent(this, RouteOverlayService.class)
                     .setAction(RouteOverlayService.OPEN_EQ));
         } catch (RuntimeException refused) {
             // Android did not allow it now: the keys and the bar go on as before.
+            overlayAsked = false;
         }
+    }
+
+    /** Set while a tap's one root grant is under way or has just been tried; see {@link #openEq}. */
+    private boolean overlayAsked;
+
+    /**
+     * The same root grant as the floating tile's switch (the backend refuses it on an unsupported
+     * device), off the main thread; then {@link #openEq} once more, which opens the panel or the app.
+     */
+    private void grantOverlayThenOpenEq() {
+        new Thread(() -> {
+            try {
+                RootClient.Result granted = new RootClient(getApplicationContext()).grantOverlay();
+                // Android applies the change to this process a moment later.
+                for (int tries = 0; granted.exitCode == 0 && tries < 20 && !Settings.canDrawOverlays(this); tries++) {
+                    try { Thread.sleep(100); } catch (InterruptedException stopped) { break; }
+                }
+            } catch (RuntimeException failed) {
+                // No root now: openEq opens the app.
+            }
+            handler.post(() -> { if (audio != null) openEq(); else overlayAsked = false; });
+        }, "bar-overlay-grant").start();
     }
 
     private void repeatStep() {
@@ -306,14 +404,17 @@ public final class VolumeBarService extends AccessibilityService {
     }
 
     private void showBar() {
+        if (stripTap != null) hideBar();
         int step = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
         // The place chosen in the app, read at each showing: a change needs no restart.
         String position = VolumeBar.validPosition(
                 getSharedPreferences(VolumeBar.PREFS, Context.MODE_PRIVATE).getString(VolumeBar.POSITION, null));
         // The dial device: always on the right, over GameWindow's own indicator.
-        if (dial) position = "right";
+        boolean cover = covers();
+        if (cover) position = "right";
         if (bar != null && !position.equals(barPosition)) hideBar();
+        if (bar != null && cover != barCovers) hideBar();
         if (bar == null) {
             Ui.loadTheme(this);
             boolean upright = VolumeBar.upright(position);
@@ -321,12 +422,12 @@ public final class VolumeBarService extends AccessibilityService {
             // Sized to fit the blocks exactly: the same space after the last block as before the first.
             int gap = Ui.dp(this, BarView.EQ_GAP_DP);
             // The dial device: no gap, so nothing of the indicator behind shows between bar and block.
-            if (dial) gap = 0;
+            if (cover) gap = 0;
             int blockLong = upright ? thick() : Ui.dp(this, BarView.EQ_LONG_DP);
             int wanted = VolumeBar.fitLong(Ui.dp(this, BarView.LONG_DP), screenLong(upright), gap, blockLong, Ui.dp(this, 8));
             int longSide = VolumeBar.exactLength(wanted, Ui.dp(this, 2), max);
             // The dial device: the EQ block is one block of the bar tall, not as tall as the bar is thick.
-            if (dial) blockLong = VolumeBar.dialBlockLong(longSide, Ui.dp(this, 2), max);
+            if (cover) blockLong = VolumeBar.dialBlockLong(longSide, Ui.dp(this, 2), max);
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                     upright ? thick() : longSide,
                     upright ? longSide : thick(),
@@ -335,7 +436,8 @@ public final class VolumeBarService extends AccessibilityService {
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
             int margin = Ui.dp(this, 24);
-            if (dial) margin = Ui.dp(this, VolumeBar.DIAL_EDGE_DP);
+            if (cover) margin = Ui.dp(this, VolumeBar.DIAL_EDGE_DP);
+            barCovers = cover;
             if ("bottom".equals(position)) {
                 params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
                 params.y = margin;
@@ -419,6 +521,14 @@ public final class VolumeBarService extends AccessibilityService {
 
     private void hideBar() {
         handler.removeCallbacks(hide);
+        if (stripTap != null) {
+            try {
+                windows.removeViewImmediate(stripTap);
+            } catch (RuntimeException gone) {
+                // Already removed with the service's window token.
+            }
+            stripTap = null;
+        }
         if (eqBlock != null) {
             try {
                 windows.removeViewImmediate(eqBlock);

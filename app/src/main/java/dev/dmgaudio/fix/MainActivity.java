@@ -158,6 +158,13 @@ public final class MainActivity extends Activity implements Help.Shower {
     private TextView volumeBarNote;
     private Segmented volumeBarPosition;
     private TextView volumeBarPositionLabel;
+    private boolean volumeBarDial;
+
+    /** No Position on the Pocket DMG: its volume shows in GameWindow's own strip, at GameWindow's place. */
+    private void showVolumeBarPosition() {
+        volumeBarPosition.setVisibility(volumeBarDial ? View.GONE : View.VISIBLE);
+        volumeBarPositionLabel.setVisibility(volumeBarDial ? View.GONE : View.VISIBLE);
+    }
     // The themed volume bar's switch shows what Android has: read once, then after each change.
     static final String VOLUME_BAR_REFUSED = "Android refused the volume bar service. Open this app's "
             + "info in Android's settings, choose \"Allow restricted settings\" in the menu at the top right, "
@@ -1585,6 +1592,22 @@ public final class MainActivity extends Activity implements Help.Shower {
      * Off: the component is disabled first, which needs no root and stops the service on any device
      * and firmware; root then takes the entry out of the list. The switch shows what Android has.
      */
+    /** The theme last named to the backend for the wheel strip, in this run of the app. */
+    private static String wheelStripThemeSent;
+
+    /**
+     * Pocket DMG: GameWindow's wheel strip and picker follow the app's theme. Named once per theme
+     * and run of the app, in the background; nothing is shown, whatever the answer.
+     */
+    private void wheelStripTheme() {
+        final String theme = Ui.palette().id;
+        if (theme.equals(wheelStripThemeSent)) return;
+        wheelStripThemeSent = theme;
+        new Thread(() -> {
+            try { root.wheelStripTheme(theme); } catch (RuntimeException ignored) { }
+        }, "wheel-strip-theme").start();
+    }
+
     private void volumeBar(String action) {
         volumeBarBusy = true;
         volumeBarSwitch.setEnabled(false);
@@ -3672,8 +3695,9 @@ public final class MainActivity extends Activity implements Help.Shower {
             // The Pocket DMG's dial: the service follows the volume there and keeps the bar on the right.
             boolean dial = device && VolumeBar.dial(status.get("device_profile"));
             if (bar.getBoolean(VolumeBar.DIAL, false) != dial) bar.edit().putBoolean(VolumeBar.DIAL, dial).apply();
-            volumeBarPosition.setVisibility(dial ? View.GONE : View.VISIBLE);
-            volumeBarPositionLabel.setVisibility(dial ? View.GONE : View.VISIBLE);
+            volumeBarDial = dial;
+            showVolumeBarPosition();
+            if (dial) wheelStripTheme();
         }
         volumeBarCard.setVisibility(volumeBarShown(volumeBarOffered, volumeBarListed) ? View.VISIBLE : View.GONE);
         volumeBarSwitch.setEnabled(!busy && !volumeBarBusy

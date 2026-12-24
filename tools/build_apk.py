@@ -157,6 +157,46 @@ def main():
     dex(android, bt, build / 'probe-classes', build / 'probe-dex')
     shutil.copy2(build / 'probe-dex/classes.dex', ROOT / 'app/src/main/assets/payload/probe.dex')
 
+    signing = WORK / 'local-signing.p12'
+    if not signing.exists():
+        # A new key locks every installed copy out of updates: never make one silently.
+        if not args.create_signing_key:
+            raise SystemExit('The signing key ' + str(signing) + ' is missing. Restore it from the backup; '
+                             'a new key would make Android and the in-app updater refuse this build. '
+                             '(--create-signing-key makes a new one for a throwaway build.)')
+        run('keytool', '-genkeypair', '-keystore', signing, '-storetype', 'PKCS12',
+            '-storepass', 'android', '-keypass', 'android', '-alias', 'dmgaudio',
+            '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000',
+            '-dname', 'CN=Pocket DMG Audio local build')
+
+    # The Pocket DMG's wheel strip and picker pictures: resource overlays for AYA GameWindow with no
+    # code, one per theme of the app, all written by tools/make_wheel_strip.py (Dot Matrix as it
+    # stands in app/src/wheelstrip, the others in their own colours). Built and signed before the
+    # payload is hashed, because they ship inside it.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('make_wheel_strip', ROOT / 'tools/make_wheel_strip.py')
+    strip = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(strip)
+    strip_folder = ROOT / 'app/src/main/assets/payload/overlay'
+    strip_folder.mkdir(exist_ok=True)
+    for stale in strip_folder.glob('wheel-strip*.apk'):
+        stale.unlink()
+    for theme in strip.themes():
+        work = build / 'wheelstrip' / theme
+        work.mkdir(parents=True)
+        strip.write(theme, work / 'res')
+        (work / 'AndroidManifest.xml').write_text(strip.manifest(theme))
+        run(bt / 'aapt2', 'compile', '--dir', work / 'res', '-o', work / 'resources.zip')
+        run(bt / 'aapt2', 'link', '-I', android, '--manifest', work / 'AndroidManifest.xml',
+            '-o', work / 'base.apk', work / 'resources.zip')
+        run(bt / 'zipalign', '-f', '-p', '4', work / 'base.apk', work / 'aligned.apk')
+        strip_output = strip_folder / strip.asset(theme)
+        run('java', '-jar', bt / 'lib/apksigner.jar', 'sign', '--ks', signing,
+            '--ks-key-alias', 'dmgaudio', '--ks-pass', 'pass:android', '--key-pass', 'pass:android',
+            '--out', strip_output, work / 'aligned.apk')
+        run('java', '-jar', bt / 'lib/apksigner.jar', 'verify', strip_output)
+        strip_output.with_name(strip_output.name + '.idsig').unlink(missing_ok=True)
+
     payload = ROOT / 'app/src/main/assets/payload'
     entries = []
     for path in sorted(payload.rglob('*')):
@@ -180,17 +220,6 @@ def main():
             z.write(library, 'lib/' + library.parent.name + '/' + library.name)
     run(bt / 'zipalign', '-f', '-p', '4', build / 'base.apk', build / 'aligned.apk')
 
-    signing = WORK / 'local-signing.p12'
-    if not signing.exists():
-        # A new key locks every installed copy out of updates: never make one silently.
-        if not args.create_signing_key:
-            raise SystemExit('The signing key ' + str(signing) + ' is missing. Restore it from the backup; '
-                             'a new key would make Android and the in-app updater refuse this build. '
-                             '(--create-signing-key makes a new one for a throwaway build.)')
-        run('keytool', '-genkeypair', '-keystore', signing, '-storetype', 'PKCS12',
-            '-storepass', 'android', '-keypass', 'android', '-alias', 'dmgaudio',
-            '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000',
-            '-dname', 'CN=Pocket DMG Audio local build')
     # A new name, so the last DMG Audio Fix build stays beside it for comparison.
     output = ROOT / 'build/Ayaneo-Audio-Tweaks.apk'
     output.parent.mkdir(exist_ok=True)

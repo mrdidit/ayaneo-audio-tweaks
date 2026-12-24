@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_wheel_strip.py. Volume: the gaps between 15 blocks over the fill, and "EQ" under the bar. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:left="42.20pt" android:top="509.86pt" android:right="42.20pt" android:bottom="163.54pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="474.60pt" android:right="42.20pt" android:bottom="198.80pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="439.33pt" android:right="42.20pt" android:bottom="234.07pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="404.06pt" android:right="42.20pt" android:bottom="269.34pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="368.80pt" android:right="42.20pt" android:bottom="304.60pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="333.53pt" android:right="42.20pt" android:bottom="339.87pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="298.26pt" android:right="42.20pt" android:bottom="375.14pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="263.00pt" android:right="42.20pt" android:bottom="410.40pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="227.73pt" android:right="42.20pt" android:bottom="445.67pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="192.46pt" android:right="42.20pt" android:bottom="480.94pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="157.20pt" android:right="42.20pt" android:bottom="516.20pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="121.93pt" android:right="42.20pt" android:bottom="551.47pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="86.66pt" android:right="42.20pt" android:bottom="586.74pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="51.40pt" android:right="42.20pt" android:bottom="622.00pt">
+        <shape><solid android:color="#FF09170A" /></shape>
+    </item>
+    <item android:left="42.20pt" android:top="15.13pt" android:right="42.20pt" android:bottom="657.27pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="35.60pt" android:top="15.13pt" android:right="108.80pt" android:bottom="127.27pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="108.80pt" android:top="15.13pt" android:right="35.60pt" android:bottom="127.27pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="35.60pt" android:top="578.53pt" android:right="24.40pt" android:bottom="28.47pt">
+        <shape><solid android:color="#FF020703" /></shape>
+    </item>
+    <item android:left="30.00pt" android:top="572.93pt" android:right="30.00pt" android:bottom="34.07pt">
+        <shape><solid android:color="#FF306230" /></shape>
+    </item>
+    <item android:left="35.60pt" android:top="578.53pt" android:right="35.60pt" android:bottom="39.67pt">
+        <shape><solid android:color="#FF0D210F" /></shape>
+    </item>
+    <item android:left="45.80pt" android:top="590.03pt" android:right="45.80pt" android:bottom="51.17pt">
+        <vector android:width="59.40pt" android:height="37.80pt" android:viewportWidth="11" android:viewportHeight="7">
+            <path android:fillColor="#FF9BBC0F" android:pathData="M0,0h1v1h-1zM1,0h1v1h-1zM2,0h1v1h-1zM3,0h1v1h-1zM4,0h1v1h-1zM6,0h1v1h-1zM7,0h1v1h-1zM8,0h1v1h-1zM9,0h1v1h-1zM10,0h1v1h-1zM0,1h1v1h-1zM6,1h1v1h-1zM10,1h1v1h-1zM0,2h1v1h-1zM6,2h1v1h-1zM10,2h1v1h-1zM0,3h1v1h-1zM1,3h1v1h-1zM2,3h1v1h-1zM3,3h1v1h-1zM6,3h1v1h-1zM10,3h1v1h-1zM0,4h1v1h-1zM6,4h1v1h-1zM8,4h1v1h-1zM10,4h1v1h-1zM0,5h1v1h-1zM6,5h1v1h-1zM9,5h1v1h-1zM0,6h1v1h-1zM1,6h1v1h-1zM2,6h1v1h-1zM3,6h1v1h-1zM4,6h1v1h-1zM6,6h1v1h-1zM7,6h1v1h-1zM8,6h1v1h-1zM10,6h1v1h-1z" />
+        </vector>
+    </item>
+</layer-list>

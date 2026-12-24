@@ -18,7 +18,7 @@ public final class UpdateJobService extends JobService {
             if (wanted && !Updates.checkedLately(prefs.getLong(UpdateClient.LAST_CHECK, 0), now)) {
                 try {
                     String installed = UpdateClient.installed(this).versionName;
-                    Updates.Release release = UpdateClient.latest(installed == null ? "" : installed);
+                    Updates.Release release = UpdateClient.latest(installed == null ? "" : installed, UpdateClient.testBuilds(this));
                     prefs.edit().putLong(UpdateClient.LAST_CHECK, now).apply();
                     if (Updates.shouldNotify(prefs.getBoolean(UpdateClient.NOTIFY, false), release,
                             prefs.getString(UpdateClient.LAST_NOTIFIED, ""))) {

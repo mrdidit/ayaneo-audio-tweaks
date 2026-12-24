@@ -62,6 +62,11 @@ public final class RouteOverlayService extends Service {
     private int busyStreak;
     private int failStreak;
     private int lastEqPath = -1;
+    /** What the panel says about the path it opened on, or null; see RouteOverlayStatus.openedNote. */
+    private String lastEqNote;
+    /** A look from the bar that found another audio operation running is taken again, this often and after this long. */
+    static final int OPEN_BUSY_RETRIES = 2;
+    static final long OPEN_BUSY_WAIT_MS = 400;
     private FrameLayout cover;
     private OverlayEq eqPanel;
     // Started for the panel alone: no tile, and the service ends when the panel closes.
@@ -353,7 +358,10 @@ public final class RouteOverlayService extends Service {
                     if (shown) answeredAt = now;
                 }
                 if (!busy) busyStreak = 0;
-                if (status.state == RouteOverlayStatus.State.SUPPORTED) lastEqPath = status.eqPath;
+                if (status.state == RouteOverlayStatus.State.SUPPORTED || status.state == RouteOverlayStatus.State.MIXED) {
+                    lastEqPath = RouteOverlayStatus.opensOn(status, musicActive());
+                    lastEqNote = RouteOverlayStatus.openedNote(status, lastEqPath);
+                }
                 handler.postDelayed(refresher, busy && shown ? SHOWN_BUSY_RETRY_MS
                         : busy || held ? BUSY_RETRY_MS : REFRESH_MS);
             });
@@ -407,6 +415,7 @@ public final class RouteOverlayService extends Service {
         cover.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
         eqPanel = new OverlayEq(overlayContext, root, this::closeEqPanel);
         View panel = eqPanel.build(lastEqPath);
+        eqPanel.noteOpening(lastEqNote);
         // Opened from the volume bar, with no route tile to say what is playing: the panel offers its own "i".
         if (panelOnly && tile == null) {
             eqPanel.showRouteInfo(this::lookAtRoute);
@@ -450,22 +459,41 @@ public final class RouteOverlayService extends Service {
         return RouteOverlayStatus.parse(result.exitCode, result.output, result.timedOut);
     }
 
+    /** Android's own word on whether music is playing; false when it cannot be asked. */
+    private boolean musicActive() {
+        try {
+            android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+            return audio != null && audio.isMusicActive();
+        } catch (RuntimeException failed) {
+            return false;
+        }
+    }
+
     private void openOnPlayingPath() {
         opening = true;
         worker.execute(() -> {
             int path = -1;
+            RouteOverlayStatus status = null;
             try {
-                RouteOverlayStatus status = lookAtRoute();
-                if (status.state == RouteOverlayStatus.State.SUPPORTED) path = status.eqPath;
+                status = lookAtRoute();
+                // Another audio operation (a Speaker EQ write, the tile's own look) held the lock: look again shortly.
+                for (int again = 0; again < OPEN_BUSY_RETRIES && status.state == RouteOverlayStatus.State.BUSY && !stopped; again++) {
+                    android.os.SystemClock.sleep(OPEN_BUSY_WAIT_MS);
+                    status = lookAtRoute();
+                }
+                path = RouteOverlayStatus.opensOn(status, musicActive());
             } catch (RuntimeException failed) {
-                // The panel opens on the path used last.
+                // The panel opens on the path used last, and says so.
+                status = null;
             }
             final int playing = path;
+            final String note = RouteOverlayStatus.openedNote(status, path);
             handler.post(() -> {
                 opening = false;
                 if (stopped) return;
                 // A tile started meanwhile keeps its own answer.
                 if (tile == null) lastEqPath = playing;
+                if (tile == null) lastEqNote = note;
                 openEqPanel();
                 if (cover == null && panelOnly && tile == null) stopSelf();
             });

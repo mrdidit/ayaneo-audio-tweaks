@@ -114,7 +114,8 @@ WHEEL_STRIP_REL=product/overlay/AyaneoAudioTweaksWheelStrip/AyaneoAudioTweaksWhe
 # One overlay per theme of the app, all staged, one switched on: the one for the theme the app
 # last named (wheel-strip-theme), Dot Matrix until it has. Dot Matrix keeps the first overlay's
 # package, file and folder; every other theme adds its id to each.
-WHEEL_STRIP_THEMES='classic amber rust cocoa captain pocket ice grape'
+# The seasonal themes (2026-12-24) follow the eight ordinary ones.
+WHEEL_STRIP_THEMES='classic amber rust cocoa captain pocket ice grape candy lights snow tree santa ginger nephew wine'
 wheel_strip_package() { case "$1" in classic) echo "$WHEEL_STRIP_PACKAGE";; *) echo "$WHEEL_STRIP_PACKAGE.$1";; esac; }
 wheel_strip_asset() { case "$1" in classic) echo "$WHEEL_STRIP_ASSET";; *) echo "${WHEEL_STRIP_ASSET%.apk}-$1.apk";; esac; }
 wheel_strip_rel() {

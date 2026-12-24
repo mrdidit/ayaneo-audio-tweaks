@@ -11,7 +11,7 @@
 
 A root Android app that makes the built-in speakers of AYANEO handhelds sound better. It supports the Pocket DMG, Pocket EVO, Pocket S mini, Pocket FIT Elite, Pocket ACE and Pocket S2 Pro.
 
-Version 0.11.0 adds a new look on the Pocket DMG only. It is still the release for every supported device: on the others it works as 0.10.0 did. It also fixes two things on all of them: a rare "An earlier audio operation was cut off" message, and the volume bar's **EQ** not opening the panel.
+Version 0.12.0 adds eight seasonal themes for Christmas. They are a look only: the sound of every supported device is the same as in 0.11.0. It also fixes the Speaker EQ panel opening on the wrong tab when two audio paths were open at once.
 
 What it gives you:
 
@@ -23,7 +23,7 @@ What it gives you:
 
 The project is unofficial and is not affiliated with AYANEO. Formerly released as "DMG Audio Fix"; the package name (`dev.dmgaudio.fix`) and the Magisk module (`dmg_audio_fix`) are unchanged, so newer releases install over older ones and keep saved selections.
 
-Current version: 0.10.0.
+Current version: 0.12.0.
 
 ## Contents
 
@@ -189,9 +189,9 @@ Both act immediately on Apply and are checked once per start-up. **Check EQ peri
 
 On every supported device, experimental, off by default. The switch is on the Tweaks page.
 
-With it on, a volume key shows a slim bar in the theme's colours instead of Android's volume panel: one block per volume step, the current step marked with its number, nothing lit at mute. **Position** places it at the top, bottom, left or right. Holding a key keeps stepping. Only media volume is handled; during a call Android's own panel appears. The bar stays for 3 seconds.
+With it on, a volume key shows a slim bar in the theme's colours instead of Android's volume panel: one block per volume step, the current step marked with its number, nothing lit at mute. **Position** places it at the top, bottom, left or right. Holding a key keeps stepping. Only media volume is handled; during a call Android's own panel appears. The bar stays for 3 seconds. With a seasonal theme the blocks form a picture and the step number is left out.
 
-- **Speaker EQ from the bar.** A small **EQ** block sits at the end of the bar. A tap on it, or volume up and volume down pressed together, opens the Speaker EQ panel over the game or player, without the floating tile. The panel opens on the path that is playing, and a tap on **i** beside "On" shows what is playing.
+- **Speaker EQ from the bar.** A small **EQ** block sits at the end of the bar. A tap on it, or volume up and volume down pressed together, opens the Speaker EQ panel over the game or player, without the floating tile. The panel opens on the path that is playing; when more than one path is open it opens on Media while music plays and says so in its status line. A tap on **i** beside "On" shows what is playing.
 - **Pocket DMG.** The DMG has no volume keys. Its wheel belongs to Ayaneo's GameWindow, which changes the volume itself and draws its own strip on the right edge; Android gives the wheel's presses to GameWindow whatever the app does. So on the DMG the app does not draw a bar of its own. It redraws GameWindow's volume strip, brightness strip and function picker in the theme's colours, through an Android overlay in the app's Magisk module: rows of blocks that light with the level, an **EQ** label under the volume strip that opens the Speaker EQ panel by a tap, and pixel icons and lettering in the picker. There is no Position choice and no two-key shortcut. The look needs **Apply selections** and one restart; after that the switch, a change of theme, **Restore** and **Remove everything from this device** take effect at once. It is drawn for GameWindow 1.5.110 (code 230) only: with another GameWindow the app shows its bar over GameWindow's strip instead, and GameWindow's own look returns by itself if Ayaneo updates it. What GameWindow does is unchanged: the position of the strip, how long it stays, and the animation of the picker are its own.
 
   ![The Pocket DMG's volume and brightness strips in all eight themes](screenshots/dmg-strips-themes.png)
@@ -201,6 +201,8 @@ With it on, a volume key shows a slim bar in the theme's colours instead of Andr
   <img src="screenshots/dmg-function-picker.png" alt="The Pocket DMG's function picker in the Dot Matrix theme" width="420">
 
   The function picker, here in the Dot Matrix theme. Both pictures are drawn from the files the app installs, not photographed.
+
+  With a seasonal theme both strips show that theme's picture, with its top piece riding on the level.
 
 - **Why an accessibility service.** Android hands key presses only to an accessibility service. The app's service receives every key press, acts on volume up and volume down, passes every other key on unchanged and stores nothing. It cannot read the screen.
 - **Listed on every device.** "Ayaneo Audio Tweaks volume bar" is listed in Android's Accessibility settings on every device, because Android only learns of such a service when the app is installed. On a device the app does not support it has no use, and the service is built to switch itself off there.
@@ -222,6 +224,7 @@ With it on, a volume key shows a slim bar in the theme's colours instead of Andr
 
 - **Five pages:** Overview, Tweaks, Equalizer, Diagnostics and Settings, on a side rail in landscape and a bottom bar in portrait.
 - **Retro look** with a pixel typeface and eight colour themes: Dot Matrix, Terminal, Forge, Woodgrain, Captain, Pocket, Glacier and Nebula. **Text colour** (below Theme): Tinted (the default, text drawn toward the theme's colour), White or High contrast.
+- **Seasonal themes.** In the theme list, **Seasonal themes** opens eight more for Christmas: Candy Cane, Fairy Lights, Snowfall, Christmas Tree, Santa Claus, Gingerbread, Eau de Nephew and Mulled Wine. **Classic** goes back to the ordinary eight, and the list used last opens next time. A seasonal theme adds a small Christmas tree and a short snowfall to the "Audio Tweaks" card on the Overview page, colours the spectrum bars and faders on the Equalizer page, and turns the themed volume bar into a small picture that grows with the volume. The snowfall lasts about 20 seconds each time the page opens and does not show while Android's "Remove animations" is on.
 - **Full controller support** in AYANEO and Xbox modes:
   - D-pad or left stick moves focus, A presses, B goes back, L1 and R1 switch pages.
   - Y explains the control in focus: what it does and when it takes effect. On the touch screen, a long press on a control opens the same explanation.
@@ -313,6 +316,7 @@ The app changes the factory audio processing on a small number of exact firmware
 - **Checked on version 0.8.0 before its release:** the release build was installed and checked on a Pocket DMG (0708 and 0303), a Pocket EVO (0708), a Pocket S mini (0123), a Pocket FIT Elite (0409) and a Pocket ACE (0728). On the FIT Elite and the ACE the tweaks, the Speaker EQ and the spectrum bars are in use; both remain marked as testing.
 - **Checked on version 0.9.0 before its release:** the release build was installed and checked on a Pocket DMG (0708 and 0303), a Pocket EVO, a Pocket S mini, a Pocket FIT Elite, a Pocket ACE and a Pocket S2 Pro. On the S2 Pro that included Restore original settings, Remove everything and a fresh install. On a Pocket DMG the Accessibility entry was tried by hand: Android refused to switch it on as a restricted setting, also after "Allow restricted settings".
 - **Checked on version 0.11.0 before its release:** the release build was installed and checked on a Pocket DMG (0708 and 0303), a Pocket EVO, a Pocket S mini, a Pocket FIT Elite, a Pocket ACE and a Pocket S2 Pro. On the DMG that included the retro strips and picker in GameWindow, the switch off and on without a restart, and a change of theme.
+- **Checked on version 0.12.0 before its release:** the release build was installed and checked on a Pocket DMG (0708) and a Pocket ACE: a seasonal theme with its tree and snowfall, the Equalizer page and the volume bar, an ordinary theme, the sound, and the Speaker EQ panel opened from the bar.
 - **Pocket S2 Pro (1126):** set up and used on the device before the 0.9.0 release. The tweaks were applied and read back after a restart, 24-bit output was read on the primary output, a game was read on the Ultra low latency path with the Speaker EQ on it, the spectrum bars follow the volume, a game coming back from the background did not pop, and the game audio path was switched to Primary. The themed volume bar was used in all four positions, switched off and on, and through a restart.
 - **Pocket S mini (0123):** the tweaks were applied and load after a restart, and the Speaker EQ and the spectrum bars are in use there through the app.
 - **Exact volume for low latency games and the return pop:** heard and recorded on a Pocket DMG (0708) on 2026-12-13 and 2026-12-14, with a game on the low latency path. With the switch on and the calibration of versions up to 0.8.0 the speakers popped when the game came back; with the calibration 0.8.1 loads there was no pop, and the volume keys worked as before with the switch on and off. The files for the Pocket DMG 0303, EVO, S mini and ACE are made by the same five-byte change. With version 0.8.1 installed and the tweaks applied by the app, a game coming back was listened to on a Pocket DMG (0708 and 0303), an EVO, an S mini and an ACE: no pop on any of them.
@@ -334,4 +338,4 @@ The app's own code, scripts and tests are under the [MIT License](LICENSE). The 
 
 ## Credits
 
-The interface typeface is Jersey 15, under the SIL Open Font License 1.1; the licence text is included in the APK next to the font. On the Pocket DMG the module also holds eight small overlay packages for GameWindow, `dev.dmgaudio.fix.wheelstrip` and one for each further theme; each carries the same font with its licence text.
+The interface typeface is Jersey 15, under the SIL Open Font License 1.1; the licence text is included in the APK next to the font. On the Pocket DMG the module also holds sixteen small overlay packages for GameWindow, `dev.dmgaudio.fix.wheelstrip` and one for each further theme; each carries the same font with its licence text.

@@ -164,7 +164,13 @@ class VolumeBarLogicTests(unittest.TestCase):
         # The number is in the theme's accent colour, on the dark of an unlit block so it reads in every theme.
         number = draw.split('canvas.drawText(', 1)[0].rsplit('paint.setColor(', 1)[1]
         self.assertTrue(number.startswith('theme.accent);'))
-        self.assertIn('paint.setColor(index < step && !current ? theme.accent : theme.well);', draw)
+        # (2026-12-24: a seasonal theme draws a picture in a lit block instead, Festive.block, which is
+        # null for each of the eight ordinary themes; for those the line is the one it was.)
+        self.assertIn('paint.setColor(art == null && index < step && !current ? theme.accent : theme.well);', draw)
+        self.assertIn('Festive.Art art = pictured && index < step ? Festive.block(theme, index, step, max) : null;', draw)
+        self.assertIn('boolean pictured = theme.seasonal();', draw)
+        # A seasonal theme's bar shows no step number (his word, 2026-12-24); an ordinary theme's is where it was.
+        self.assertIn('int numbered = pictured ? -1 : VolumeBar.numberedBlock(step, max);', draw)
         self.assertNotIn('Color.WHITE', service)
         self.assertNotIn('theme.text', draw)
         # Upright is as slim as flat: the same two sizes, swapped.
@@ -774,9 +780,33 @@ class VolumeBarAppTests(unittest.TestCase):
         # a failed look or no supported path opens it on the path used last.
         playing = overlay.split('private void openOnPlayingPath() {', 1)[1].split('\n    }\n', 1)[0]
         # The look itself is one shared method since 2026-12-20 (the panel's "i" uses it too).
-        self.assertIn('RouteOverlayStatus status = lookAtRoute();', playing)
+        self.assertIn('RouteOverlayStatus status = null;\n            try {\n                status = lookAtRoute();', playing)
         self.assertIn('root.inspectRouteOverlay();', overlay.split('private RouteOverlayStatus lookAtRoute() {', 1)[1].split('\n    }\n', 1)[0])
-        self.assertIn('if (status.state == RouteOverlayStatus.State.SUPPORTED) path = status.eqPath;', playing)
+        # 2026-12-24 (his yes): one supported path is still that path; with several open the choice is
+        # RouteOverlayStatus.opensOn (tests in test_route_overlay_status), no longer "none".
+        self.assertIn('path = RouteOverlayStatus.opensOn(status, musicActive());', playing)
+        # A busy answer is looked at again, twice at most, on the worker thread; nothing else is retried.
+        self.assertIn('for (int again = 0; again < OPEN_BUSY_RETRIES && status.state == RouteOverlayStatus.State.BUSY && !stopped; again++) {\n'
+                      '                    android.os.SystemClock.sleep(OPEN_BUSY_WAIT_MS);\n'
+                      '                    status = lookAtRoute();', playing)
+        self.assertIn('static final int OPEN_BUSY_RETRIES = 2;', overlay)
+        self.assertIn('static final long OPEN_BUSY_WAIT_MS = 400;', overlay)
+        self.assertLess(playing.index('worker.execute(() -> {'), playing.index('SystemClock.sleep('))
+        self.assertEqual(playing.count('lookAtRoute()'), 2)
+        # The panel is told when it fell back or had to choose, and says so under its state line.
+        self.assertIn('final String note = RouteOverlayStatus.openedNote(status, path);', playing)
+        self.assertIn('if (tile == null) lastEqNote = note;', playing)
+        self.assertIn('View panel = eqPanel.build(lastEqPath);\n        eqPanel.noteOpening(lastEqNote);', overlay)
+        panel = (JAVA / 'OverlayEq.java').read_text()
+        self.assertIn('if (openingNote != null && !failed && supported && why == null && loaded) text += "\\n" + openingNote;', panel)
+        self.assertIn('openingNote = null;', panel.split('pathChips[index].setOnClickListener(view -> {', 1)[1].split('show();', 1)[0])
+        # Whether music plays is Android's own word, read only; a refusal counts as no.
+        music = overlay.split('private boolean musicActive() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('return audio != null && audio.isMusicActive();', music)
+        self.assertIn('return false;', music)
+        # The tile's own looks choose the same way.
+        self.assertIn('lastEqPath = RouteOverlayStatus.opensOn(status, musicActive());\n'
+                      '                    lastEqNote = RouteOverlayStatus.openedNote(status, lastEqPath);', overlay)
         self.assertIn('int path = -1;', playing)
         posted = playing.split('handler.post(() -> {', 1)[1]
         for line in ('opening = false;', 'if (stopped) return;', 'if (tile == null) lastEqPath = playing;', 'openEqPanel();',

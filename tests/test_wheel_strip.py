@@ -706,6 +706,8 @@ class WheelStripTapTests(unittest.TestCase):
 
 
 THEMES = ['classic', 'amber', 'rust', 'cocoa', 'captain', 'pocket', 'ice', 'grape']
+# The seasonal themes (2026-12-24) follow the eight, in the app's list and in the DMG's.
+SEASONAL = ['candy', 'lights', 'snow', 'tree', 'santa', 'ginger', 'nephew', 'wine']
 PACKAGE = 'dev.dmgaudio.fix.wheelstrip'
 
 
@@ -714,13 +716,15 @@ class WheelStripThemeTests(unittest.TestCase):
 
     def test_the_themes_are_the_apps_own_in_its_order(self):
         palette = (JAVA / 'Palette.java').read_text()
-        self.assertEqual(re.findall(r'new Palette\("([a-z]+)"', palette), THEMES)
-        self.assertEqual(list(GENERATOR.themes()), THEMES)
-        self.assertIn("WHEEL_STRIP_THEMES='%s'\n" % ' '.join(THEMES), BACKEND)
+        self.assertEqual(re.findall(r'new Palette\("([a-z]+)"', palette), THEMES + SEASONAL)
+        self.assertEqual(re.findall(r'new Palette\("([a-z]+)"', palette.split('static final Palette[] SEASONAL', 1)[0]), THEMES)
+        self.assertEqual(list(GENERATOR.themes()), THEMES + SEASONAL)
+        self.assertIn("WHEEL_STRIP_THEMES='%s'\n" % ' '.join(THEMES + SEASONAL), BACKEND)
         # Each colour is the app's own for that role: shadow, stroke, surface, well, accent, text, raised surface.
         for ident, colours in GENERATOR.themes().items():
             listed = re.search(r'new Palette\("%s", "[^"]+",([^)]+)\)' % ident, palette).group(1)
-            values = re.findall(r'0x([0-9A-F]{6})', listed)
+            # A seasonal theme's entry has its rows first; its fifteen colours are the last fifteen.
+            values = re.findall(r'0x([0-9A-F]{6})', listed.rsplit('},', 1)[-1])
             self.assertEqual(len(values), 15)
             self.assertEqual(colours, {'SHADOW': values[13], 'FRAME': values[3], 'SURFACE': values[1], 'SLOT': values[14],
                                        'LIT': values[7], 'TEXT': values[4], 'HIGH': values[2]}, ident)
@@ -752,7 +756,12 @@ class WheelStripThemeTests(unittest.TestCase):
             self.assertEqual(root.find('overlay').get(ANDROID + 'isStatic'), 'false')
             self.assertEqual(root.find('application').get(ANDROID + 'hasCode'), 'false')
             self.assertEqual(GENERATOR.manifest(theme).replace(root.get('package'), PACKAGE, 1), GENERATOR.manifest('classic'))
-        self.assertEqual(len(packages), 8)
+        for theme in SEASONAL:
+            root = ET.fromstring(GENERATOR.manifest(theme))
+            packages.add(root.get('package'))
+            self.assertEqual(root.get('package'), PACKAGE + '.' + theme)
+            self.assertEqual(GENERATOR.manifest(theme).replace(root.get('package'), PACKAGE, 1), GENERATOR.manifest('classic'))
+        self.assertEqual(len(packages), 16)
         self.assertEqual([GENERATOR.asset(theme) for theme in THEMES[:3]], ['wheel-strip.apk', 'wheel-strip-amber.apk', 'wheel-strip-rust.apk'])
 
     def test_the_build_makes_all_eight_from_the_generator_and_ships_them_in_the_payload(self):
@@ -764,10 +773,10 @@ class WheelStripThemeTests(unittest.TestCase):
         self.assertLess(build.index('strip_output ='), build.index("(payload / 'SHA256SUMS').write_text"))
         folder = ROOT / 'app/src/main/assets/payload/overlay'
         built = sorted(p.name for p in folder.glob('*')) if folder.exists() else []
-        if len(built) == 8:
-            self.assertEqual(built, sorted(GENERATOR.asset(theme) for theme in THEMES))
+        if len(built) == 16:
+            self.assertEqual(built, sorted(GENERATOR.asset(theme) for theme in THEMES + SEASONAL))
             aapt = sorted((ROOT / '.build/sdk').rglob('aapt2'))
-            for theme in THEMES:
+            for theme in THEMES + SEASONAL:
                 with zipfile.ZipFile(folder / GENERATOR.asset(theme)) as apk:
                     names = apk.namelist()
                     self.assertEqual(len([n for n in names if n.startswith('res/')]), 32, theme)
@@ -980,9 +989,10 @@ cmd() {{
         places = [line.split() for line in out.splitlines()]
         self.assertEqual(places[0], ['overlay/wheel-strip.apk', 'product/overlay/AyaneoAudioTweaksWheelStrip/AyaneoAudioTweaksWheelStrip.apk', PACKAGE])
         self.assertEqual(places[6], ['overlay/wheel-strip-ice.apk', 'product/overlay/AyaneoAudioTweaksWheelStrip-ice/AyaneoAudioTweaksWheelStrip-ice.apk', PACKAGE + '.ice'])
-        self.assertEqual([place[0] for place in places], ['overlay/' + GENERATOR.asset(theme) for theme in THEMES])
-        self.assertEqual([place[2] for place in places], [GENERATOR.package(theme) for theme in THEMES])
-        self.assertEqual(len({place[1] for place in places}), 8)
+        self.assertEqual([place[0] for place in places], ['overlay/' + GENERATOR.asset(theme) for theme in THEMES + SEASONAL])
+        self.assertEqual([place[2] for place in places], [GENERATOR.package(theme) for theme in THEMES + SEASONAL])
+        self.assertEqual(places[:8], [['overlay/' + GENERATOR.asset(theme), places[index][1], GENERATOR.package(theme)] for index, theme in enumerate(THEMES)])
+        self.assertEqual(len({place[1] for place in places}), 16)
         # Staged before the module's files are labelled, so they get the system label like the rest.
         self.assertLess(stage.index('staged_strip_asset'), stage.index('chcon -R u:object_r:system_file:s0 "$STAGING"'))
         self.assertIn('WHEEL_STRIP_TARGET_DMG=${GAMEWINDOW_HASH_DMG_1110}\nWHEEL_STRIP_TARGET_SHARED=${GAMEWINDOW_HASH_1118}\n', BACKEND)

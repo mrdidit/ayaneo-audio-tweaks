@@ -113,12 +113,17 @@ final class BandSlider extends SeekBar {
         float half = Math.round(5 * density);
         // A column of segments, lit from the centre line to the cap, or from the bottom for a level.
         int progress = meter ? Math.round(getProgress() * steps / (float) Math.max(1, getMax())) : getProgress();
+        Palette theme = Ui.palette();
+        boolean seasonal = theme.seasonal();
         for (int step = 0; step < steps; step++) {
             // Segment "step" covers the travel between values step and step + 1, counted from the bottom.
             boolean lit = meter ? step < progress
                     : progress > zero ? step >= zero && step < progress : step < zero && step >= progress;
             float segmentBottom = bottom - step * pitch;
-            paint.setColor(lit ? litColour(enabled, meter) : meter ? Ui.SURFACE_HIGH : Palette.alpha(Ui.SURFACE_HIGH, UNLIT_ALPHA));
+            // A seasonal theme: an EQ fader's lit segments take the volume bar's row colours, counted from the centre line.
+            int own = lit && enabled && !meter && seasonal ? theme.faderColour(step >= zero ? step - zero : zero - 1 - step, Math.max(1, zero)) : 0;
+            paint.setColor(own != 0 ? Palette.mix(Ui.SURFACE, own, SEASONAL_FILL)
+                    : lit ? litColour(enabled, meter) : meter ? Ui.SURFACE_HIGH : Palette.alpha(Ui.SURFACE_HIGH, UNLIT_ALPHA));
             canvas.drawRect(x - half, Math.round(segmentBottom - pitch + unit / 2), x + half,
                     Math.round(segmentBottom - unit / 2), paint);
         }
@@ -162,6 +167,9 @@ final class BandSlider extends SeekBar {
      * The lit part of the column. An EQ fader's fill is a darker shade of the theme's colour, so the
      * spectrum bars behind it stay readable; a level meter keeps the bright one.
      */
+    /** How much of a seasonal row colour a lit segment shows over the card, so the spectrum behind stays readable. */
+    private static final float SEASONAL_FILL = 0.8f;
+
     static int litColour(boolean enabled, boolean meter) {
         if (!enabled) return Ui.ACCENT_DIM;
         return meter ? Ui.ACCENT : Palette.mix(Ui.ACCENT_DIM, Ui.ACCENT, FILL_LIFT);

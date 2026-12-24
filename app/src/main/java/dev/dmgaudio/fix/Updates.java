@@ -21,6 +21,12 @@ final class Updates {
     static final String PACKAGE = "dev.dmgaudio.fix";
     static final String REPOSITORY = "mrdidit/ayaneo-audio-tweaks";
     static final String LATEST_RELEASE = "https://api.github.com/repos/" + REPOSITORY + "/releases/latest";
+    /**
+     * Test builds (2026-12-24): one pre-release with this tag, whose two files are replaced for each
+     * build. Looked at only on a device where the hidden "Test builds" switch is on; see {@link #pickTest}.
+     */
+    static final String TEST_TAG = "test";
+    static final String TEST_RELEASE = "https://api.github.com/repos/" + REPOSITORY + "/releases/tags/" + TEST_TAG;
     /** Release files must come from the repository's own release downloads. */
     static final String DOWNLOAD_PREFIX = "https://github.com/" + REPOSITORY + "/releases/download/";
     /** Sent with every request instead of a device or person: GitHub refuses requests without one. */
@@ -109,6 +115,37 @@ final class Updates {
         if (apk == null || sums == null) return null;
         return new Release(version, title == null || title.trim().isEmpty() ? "Version " + version : title.trim(),
                 notes == null ? "" : notes.trim(), apk, sums);
+    }
+
+    /**
+     * Picks the update out of the test pre-release, or returns null when it offers none. It must be
+     * the pre-release with the test tag, not a draft, and hold SHA256SUMS and exactly one APK named
+     * for a plain version higher than the installed one, both from that release's own downloads.
+     * The download then passes the same checks as any update ({@link #refusal}).
+     */
+    static Release pickTest(String tag, boolean draft, boolean prerelease,
+                            List<String> assetNames, List<String> assetUrls, String installed) {
+        if (draft || !prerelease || !TEST_TAG.equals(tag)) return null;
+        String version = null, apk = null, sums = null;
+        for (int i = 0; i < assetNames.size() && i < assetUrls.size(); i++) {
+            String name = assetNames.get(i), url = assetUrls.get(i);
+            if (name == null || url == null || !url.startsWith(DOWNLOAD_PREFIX + TEST_TAG + "/")) continue;
+            if (SUMS.equals(name)) { sums = url; continue; }
+            if (!name.startsWith("Ayaneo-Audio-Tweaks-") || !name.endsWith(".apk")) continue;
+            String named = plainVersion(name.substring("Ayaneo-Audio-Tweaks-".length(), name.length() - ".apk".length()));
+            if (named == null || !apkName(named).equals(name)) continue;
+            if (apk != null) return null; // Two APKs: not the one rolling build.
+            version = named;
+            apk = url;
+        }
+        if (apk == null || sums == null || !isNewer(version, installed)) return null;
+        return new Release(version, "Test build " + version, "Development build. Install at your own risk.", apk, sums);
+    }
+
+    /** The higher of a full release and a test build; the full release at the same version. Either may be null. */
+    static Release higher(Release full, Release test) {
+        if (full == null || test == null) return full != null ? full : test;
+        return isNewer(test.version, full.version) ? test : full;
     }
 
     /** The checksum SHA256SUMS gives for a file, in lower case; null when the file is not listed once. */

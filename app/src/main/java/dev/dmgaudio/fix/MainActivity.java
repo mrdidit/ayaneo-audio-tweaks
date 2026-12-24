@@ -645,6 +645,20 @@ public final class MainActivity extends Activity implements Help.Shower {
                 new int[]{Palette.alpha(Ui.BACKGROUND, 245), Palette.alpha(Ui.BACKGROUND, 175),
                         Palette.alpha(Ui.BACKGROUND, 50)}));
         hero.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        // A seasonal theme's tree with its presents: above the picture, below the scanlines and the frame.
+        final Festive.Art festive = Festive.of(Ui.palette());
+        final int festiveCell = Math.max(1, Math.round(3.4f * getResources().getDisplayMetrics().density));
+        if (festive != null) {
+            View tree = new View(this);
+            tree.setBackground(new Ui.Pixels(festive, festiveCell));
+            tree.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            FrameLayout.LayoutParams treeParams = new FrameLayout.LayoutParams(
+                    Festive.WIDE * festiveCell, Festive.HIGH * festiveCell, Gravity.BOTTOM | Gravity.END);
+            treeParams.setMargins(0, 0, 3 * festiveCell, 2 * festiveCell);
+            hero.addView(tree, treeParams);
+            // Light snow in the theme's colours over the whole card, behind the text (his words, 2026-12-24).
+            hero.addView(new SnowView(this, Ui.palette(), dp(2)), new FrameLayout.LayoutParams(-1, -1));
+        }
         View lines = new View(this);
         lines.setBackground(Ui.scanlines(this));
         lines.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -654,7 +668,8 @@ public final class MainActivity extends Activity implements Help.Shower {
                 Ui.box(this, Color.TRANSPARENT, Ui.STROKE), 0, 0, dp(4), dp(4)));
         LinearLayout heroText = Ui.column(this);
         heroText.setGravity(Gravity.BOTTOM);
-        heroText.setPadding(dp(18), dp(14), dp(18), dp(16));
+        // Beside the tree, not over it.
+        heroText.setPadding(dp(18), dp(14), festive == null ? dp(18) : (Festive.WIDE + 4) * festiveCell, dp(16));
         heroText.addView(Ui.caption(this, "Ayaneo"));
         TextView name = Ui.label(this, "Audio Tweaks", 30, Ui.TEXT);
         name.setTypeface(Ui.font(this, true));
@@ -750,9 +765,17 @@ public final class MainActivity extends Activity implements Help.Shower {
         return scrolling(body, PAGE_OVERVIEW);
     }
 
-    /** The theme chooser: every theme shown in its own colours, two to a row. */
-    private void chooseTheme() {
-        LinearLayout body = dialogBody("Theme", "");
+    private void chooseTheme() { chooseTheme(Ui.seasonalList(this)); }
+
+    /**
+     * The theme chooser: every theme shown in its own colours, two to a row. The seasonal themes
+     * have a list of their own behind "Seasonal themes", so the first list stays as it was. The
+     * button is a switch between the two lists: the chooser opens with the list last switched to,
+     * until "Classic" switches back (his words, 2026-12-24).
+     */
+    private void chooseTheme(final boolean seasonal) {
+        final Palette[] themes = seasonal ? Palette.SEASONAL : Palette.ALL;
+        LinearLayout body = dialogBody(seasonal ? "Seasonal themes" : "Theme", "");
         ScrollView scroll = new ScrollView(this);
         scroll.setFocusable(false);
         LinearLayout grid = Ui.column(this);
@@ -764,16 +787,23 @@ public final class MainActivity extends Activity implements Help.Shower {
         waitNote.setVisibility(View.GONE);
         Ui.add(body, waitNote, 8);
         Button cancel = Ui.cancel(this, "Cancel");
+        Button other = Ui.button(this, seasonal ? "Classic" : "Seasonal themes", Ui.BUTTON_QUIET);
         LinearLayout actions = Ui.row(this);
+        actions.addView(other, new LinearLayout.LayoutParams(-2, -2));
         actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         actions.addView(cancel, new LinearLayout.LayoutParams(-2, -2));
         Ui.add(body, actions, 12);
         AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
         cancel.setOnClickListener(v -> dialog.dismiss());
+        other.setOnClickListener(v -> {
+            dialog.dismiss();
+            Ui.saveSeasonalList(this, !seasonal);
+            chooseTheme(!seasonal);
+        });
         View current = null;
         LinearLayout line = null;
-        for (int index = 0; index < Palette.ALL.length; index++) {
-            final Palette theme = Palette.ALL[index];
+        for (int index = 0; index < themes.length; index++) {
+            final Palette theme = themes[index];
             boolean chosen = theme == Ui.palette();
             if (index % 2 == 0) {
                 line = Ui.row(this);
@@ -800,7 +830,7 @@ public final class MainActivity extends Activity implements Help.Shower {
             line.addView(entry, entryParams);
             if (chosen) current = entry;
         }
-        if (Palette.ALL.length % 2 == 1 && line != null) {
+        if (themes.length % 2 == 1 && line != null) {
             LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, 1, 1);
             gap.setMarginStart(dp(8));
             line.addView(new View(this), gap);
@@ -829,7 +859,8 @@ public final class MainActivity extends Activity implements Help.Shower {
         View lamp = new View(this);
         lamp.setBackgroundColor(theme.accent);
         entry.addView(lamp, new LinearLayout.LayoutParams(dp(16), dp(16)));
-        TextView name = Ui.label(this, theme.name, 16, theme.text);
+        // The longest seasonal names are a size smaller, so "IN USE" still fits beside them.
+        TextView name = Ui.label(this, theme.name, theme.name.length() > 12 ? 14 : 16, theme.text);
         name.setTypeface(Ui.font(this, true));
         name.setSingleLine(true);
         LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(0, -2, 1);
@@ -2581,13 +2612,47 @@ public final class MainActivity extends Activity implements Help.Shower {
         Help.set(hour, "Daily check at", "The hour of the day, on this device's clock, at which the daily check "
                 + "runs while \"Notify me about updates\" is on. Android starts it once the device is awake and "
                 + "online after that hour. Gamepad: A picks the slider up, then left and right change it.");
+        // Hidden until a long press on the installed version line above (2026-12-24), and off until switched on.
+        final LinearLayout testBuilds = Ui.column(this);
+        Ui.addDivider(testBuilds, 10);
+        final Switch testBuildsSwitch = option(testBuilds, "Test builds", Ui.label(this, "Check for updates also offers "
+                + "the development build, which may have faults. Not recommended.", 13, Ui.MUTED), 0);
+        testBuildsSwitch.setChecked(UpdateClient.testBuilds(this));
+        testBuildsSwitch.setOnCheckedChangeListener((button, checked) -> {
+            UpdateClient.prefs(this).edit().putBoolean(UpdateClient.TEST_BUILDS, checked).apply();
+            if (!updateBusy) updateStatus.setText(updateIdleText());
+        });
+        Help.set(testBuildsSwitch, "Test builds", "Off by default. On, \"Check for updates\" also looks at the "
+                + "development build on GitHub and offers it when it is newer than the latest full release. "
+                + "A development build may have faults. It is checked like any update before it is installed. "
+                + "A long press on the installed version line hides this switch again and turns it off.");
+        testBuilds.setVisibility(UpdateClient.testBuildsShown(this) ? View.VISIBLE : View.GONE);
+        card.addView(testBuilds, new LinearLayout.LayoutParams(-1, -2));
+        updateStatus.setOnLongClickListener(view -> {
+            boolean shown = !UpdateClient.testBuildsShown(this);
+            UpdateClient.prefs(this).edit().putBoolean(UpdateClient.TEST_BUILDS_SHOWN, shown).apply();
+            // Hidden again means off again, and it is off whenever it comes into view: a choice stored
+            // before the switch existed (0.11.1 turned test builds on by the long press alone) must not
+            // act behind a switch that is drawn off.
+            testBuildsSwitch.setChecked(false);
+            UpdateClient.prefs(this).edit().putBoolean(UpdateClient.TEST_BUILDS, false).apply();
+            testBuilds.setVisibility(shown ? View.VISIBLE : View.GONE);
+            if (!updateBusy) {
+                updateStatus.setText(shown
+                        ? "Brilliant, you found the hidden switch. It turns on development builds, which may have faults. Not recommended."
+                        : "Development builds are now disabled and the switch is hidden again.");
+            }
+            return true;
+        });
         updateControlsEnabled();
     }
 
     private String updateIdleText() {
         return "Installed: " + (versionName.isEmpty() ? "unknown" : versionName)
-                + ". The app contacts GitHub only when you check, or once a day with notifications on.";
+                + ". The app contacts GitHub only when you check, or once a day with notifications on."
+                + (UpdateClient.testBuilds(this) ? " Test builds: on." : "");
     }
+
 
     private void updateControlsEnabled() {
         if (updateButton != null) updateButton.setEnabled(!updateBusy);
@@ -2628,7 +2693,7 @@ public final class MainActivity extends Activity implements Help.Shower {
             Updates.Release found = null;
             String problem = null;
             try {
-                found = UpdateClient.latest(installed);
+                found = UpdateClient.latest(installed, UpdateClient.testBuilds(this));
             } catch (java.io.IOException | RuntimeException failed) {
                 problem = failed.getMessage() == null || failed instanceof java.net.UnknownHostException
                         ? "GitHub could not be reached. Check the connection." : failed.getMessage();

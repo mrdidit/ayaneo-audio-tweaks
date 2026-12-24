@@ -103,6 +103,7 @@ final class AppSettings {
         switch (key) {
             case THEME:
                 for (Palette palette : Palette.ALL) if (palette.id.equals(value)) return true;
+                for (Palette palette : Palette.SEASONAL) if (palette.id.equals(value)) return true;
                 return false;
             case TEXT:
                 for (String mode : Palette.TEXT_MODES) if (mode.equals(value)) return true;

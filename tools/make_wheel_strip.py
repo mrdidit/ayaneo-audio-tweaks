@@ -137,22 +137,41 @@ def volume_grille():
     return bars + cap() + sides(SLOT_TOP, SLOT_BOTTOM) + label(SURFACE, EQ, 5.4, LIT)
 
 
-def brightness_grille():
+# Snowfall's label on the brightness strip, in place of the sun.
+SNOWFLAKE = ['.....#.....',
+             '....###....',
+             '..#..#..#..',
+             '...#.#.#...',
+             '.#..###..#.',
+             '###########',
+             '.#..###..#.',
+             '...#.#.#...',
+             '..#..#..#..',
+             '....###....',
+             '.....#.....']
+
+
+def brightness_grille(icon=None, cell=4.2, open_top=False):
+    """open_top: the slot shows up to its top, as the volume's does, in place of the thick upper end.
+    For a seasonal theme whose fill has a top piece: behind the thick end the piece was hidden at the
+    two highest settings (seen on the DMG with 0.11.2: the Christmas Tree's star). The last click
+    then lights four rows, not two."""
     # The fill's edge at a shown level, in the window: FILL_W + TRACK_H x level / 255 above the fill's foot.
-    edges = [FILL_BOTTOM - FILL_W - TRACK_H * level / 255 for level in BRIGHT_GAPS]
+    edges = [FILL_BOTTOM - FILL_W - TRACK_H * level / 255 for level in (range(BRIGHT_FROM + 5, 255, 5) if open_top else BRIGHT_GAPS)]
     bars = ''.join(rect(SLOT_LEFT, edge - ROW_GAP / 2, WINDOW_W - SLOT_LEFT, edge + ROW_GAP / 2, SLOT) for edge in edges)
     # Both ends of the slot are behind the frame, drawn thicker there: the slot that shows is exactly
     # the part that fills, with the margin it has on its sides. (The panel's colour over the ends,
     # 0.10.8 to 0.10.10, read as a part of the bar in another colour.) The window behind cannot be
     # made see-through from here: the fill is under this picture, and below the first row it is lit.
     first = FILL_BOTTOM - FILL_W - TRACK_H * BRIGHT_FROM / 255 - ROW_GAP / 2
-    last = FILL_BOTTOM - FILL_W - TRACK_H * BRIGHT_TO / 255 + ROW_GAP / 2
+    last = SLOT_TOP if open_top else FILL_BOTTOM - FILL_W - TRACK_H * BRIGHT_TO / 255 + ROW_GAP / 2
     right = WINDOW_W - PANEL_LEFT
     ends = (rect(PANEL_LEFT, first + MARGIN, right, PANEL_BOTTOM, FRAME)
             + rect(PANEL_LEFT + UNIT, first, right - UNIT, first + MARGIN, SURFACE)
-            + rect(PANEL_LEFT, SLOT_TOP - MARGIN - UNIT, right, last - MARGIN, FRAME)
-            + rect(PANEL_LEFT + UNIT, last - MARGIN, right - UNIT, last, SURFACE))
-    return bars + sides(last, first) + ends + label(SURFACE, SUN, 4.2, LIT)
+            + (cap() if open_top else
+               rect(PANEL_LEFT, SLOT_TOP - MARGIN - UNIT, right, last - MARGIN, FRAME)
+               + rect(PANEL_LEFT + UNIT, last - MARGIN, right - UNIT, last, SURFACE)))
+    return bars + sides(last, first) + ends + label(SURFACE, icon or SUN, cell, LIT)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -458,7 +477,7 @@ def layer_list(note, items):
     return HEAD.format(note=note) + '<layer-list %s>\n%s</layer-list>\n' % (ANDROID, items)
 
 
-def files():
+def files(brightness_icon=None, brightness_cell=4.2, open_top=False):
     out = {}
     right = WINDOW_W - PANEL_LEFT
     out['drawable/shape_brightness_out.xml'] = layer_list(
@@ -480,7 +499,7 @@ def files():
     out['drawable/shape_brightness_inner.xml'] = HEAD.format(note='The track line: not drawn, the panel has its own slot.') + (
         '<shape %s><solid android:color="#00000000" /></shape>\n' % ANDROID)
     volume = layer_list('Volume: the gaps between 15 blocks over the fill, and "EQ" under the bar.', volume_grille())
-    brightness = layer_list('Brightness: the gaps between thin rows over the fill, and a sun under the bar.', brightness_grille())
+    brightness = layer_list('Brightness: the gaps between thin rows over the fill, and a sun under the bar.', brightness_grille(brightness_icon, brightness_cell, open_top))
     # GameWindow has its six level icons for xxxhdpi alone, and Android takes an overlay's entry
     # only when it is stored for the same configuration or a better one.
     for level in ('low', 'mid', 'high'):
@@ -533,14 +552,149 @@ def files():
     return out
 
 
+SEASONAL_ENTRY = (r'new Palette\("([a-z]+)", "[^"]+", [A-Z]+, (?:0|0x[0-9A-F]{6}), new int\[\]\{[^}]*\}, new int\[\]\{[^}]*\},'
+                  r'((?:\s*0x[0-9A-F]{6},?){15})\)')
+
+
 def themes():
-    """The app's themes in its own order: id -> the seven colours used here, by role. Read from Palette.java."""
+    """The app's themes in its own order, the seasonal ones last: id -> the seven colours used here, by role.
+    Read from Palette.java."""
     source = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/Palette.java').read_text()
     out = {}
     for ident, colours in re.findall(r'new Palette\("([a-z]+)", "[^"]+",((?:\s*0x[0-9A-F]{6},?){15})\)', source):
         values = re.findall(r'0x([0-9A-F]{6})', colours)
         out[ident] = {role: values[place] for role, place in ROLES.items()}
+    for ident, colours in re.findall(SEASONAL_ENTRY, source):
+        values = re.findall(r'0x([0-9A-F]{6})', colours)
+        out[ident] = {role: values[place] for role, place in ROLES.items()}
     return out
+
+
+def seasonal():
+    """The seasonal themes' ids in the app's order, as Palette.java has them."""
+    source = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/Palette.java').read_text()
+    return [ident for ident, _ in re.findall(SEASONAL_ENTRY, source)]
+
+
+BLOCK_WIDE, BLOCK_HIGH = 13, 6
+TREE_LEGEND = {'A': 'F6C445', 'B': '3DBE62', 'C': '4AA8F5', 'D': '1F7A40', 'E': 'F0524A', 'F': '8A5A2E'}
+STAR = ['......A......', '.....AAA.....', '...AAAAAAA...', '.....AAA.....', '....AA.AA....', '.............']
+
+
+def blocks():
+    """The bar's block pictures the app draws (Festive.java): name -> (legend, six rows, top row first)."""
+    source = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/Festive.java').read_text()
+    found = re.findall(r'BLOCKS\.put\("([a-z0-9.]+)", new Art\("([^"]+)",((?:\s*"[.A-Z]+",?)+)\)\);', source)
+    return {name: (dict(entry.split('=') for entry in legend.split(' ')), re.findall(r'"([.A-Z]+)"', rows))
+            for name, legend, rows in found}
+
+
+def tree(lit):
+    """Festive.tree: the tree for a bar with this many lit blocks, foot first."""
+    out = []
+    for index in range(lit):
+        rows = [['.'] * BLOCK_WIDE for _ in range(BLOCK_HIGH)]
+        if index == 0:
+            for row in rows:
+                row[5] = row[6] = row[7] = 'F'
+        elif index == lit - 1:
+            rows = [list(row) for row in STAR]
+        else:
+            wide = 13 if lit <= 3 else int((13 - 10.0 * (index - 1) / (lit - 3) + 0.5) // 1)
+            wide += 1 - wide % 2
+            wide = max(3, min(13, wide))
+            left = (BLOCK_WIDE - wide) // 2
+            for number, row in enumerate(rows):
+                for column in range(left, left + wide):
+                    row[column] = 'D' if number == BLOCK_HIGH - 1 else 'B'
+            baubles = 'ECA'
+            if wide > 3:
+                rows[BLOCK_HIGH - 1 - 3][left + 1 + (index * 3) % (wide - 2)] = baubles[index % 3]
+                rows[BLOCK_HIGH - 1 - 2][left + wide - 2 - (index * 2) % (wide - 2)] = baubles[(index + 1) % 3]
+            else:
+                rows[BLOCK_HIGH - 1 - 3][6] = baubles[index % 3]
+        out.append((TREE_LEGEND, [''.join(row) for row in rows]))
+    return out
+
+
+def strip_picture(theme):
+    """A seasonal theme's fifteen blocks as one fixed picture, foot first: what the bar shows below its
+    top piece, at every place. The fill uncovers it from the bottom."""
+    known = blocks()
+    if theme == 'tree':
+        return tree(STEPS)
+    def name(index):
+        return {'candy': 'white' if index % 2 else 'red', 'lights': str(index % 15 + 1), 'nephew': str(index + 1),
+                'snow': 'ice%d' % (index % 4 + 1), 'santa': 'belt' if index == 4 else 'coat',
+                'ginger': 'even' if index % 2 else 'odd', 'wine': 'bubbles' if index % 3 == 1 else 'wine'}[theme]
+    return [known['%s.%s' % (theme, name(index))] for index in range(STEPS)]
+
+
+def strip_top(theme):
+    """The top piece of a seasonal theme, top block first: it hangs from the fill's top edge, which is
+    the level. Fairy Lights has none."""
+    known = blocks()
+    if theme == 'tree':
+        return [(TREE_LEGEND, STAR)]
+    return [known['%s.%s' % (theme, name)] for name in
+            {'candy': ['bow'], 'snow': ['hat', 'head'], 'santa': ['hat', 'face', 'beard'], 'ginger': ['upper', 'lower'],
+             'wine': ['orange'], 'nephew': ['stopper', 'shoulders']}.get(theme, [])]
+
+
+SQUARE_H = (STEP - UNIT) / BLOCK_HIGH
+
+
+def squares(pieces, first_top, down):
+    """Vector paths for block pictures, one path per colour. pieces: (legend, rows) in drawing order;
+    the first block's top edge is at first_top and each next one is `down` further."""
+    paths = {}
+    for number, (legend, rows) in enumerate(pieces):
+        for line, row in enumerate(rows):
+            y = first_top + number * down + line * SQUARE_H
+            column = 0
+            while column < BLOCK_WIDE:
+                mark = row[column]
+                run = 1
+                while column + run < BLOCK_WIDE and row[column + run] == mark:
+                    run += 1
+                if mark != '.':
+                    # A hair taller than a square, so two rows of one colour leave no line between them.
+                    paths.setdefault(legend[mark], []).append('M%d,%.2fh%dv%.2fh-%dz' % (column, y, run, SQUARE_H + 0.06, run))
+                column += run
+    out = ''
+    for colour, parts in paths.items():
+        data = ''.join(parts)
+        assert len(data) < 30000, 'a path too long for a compiled resource'
+        out += '            <path android:fillColor="#FF%s" android:pathData="%s" />\n' % (colour, data)
+    return out
+
+
+def seasonal_fill(theme, slot):
+    """The fill of a seasonal theme, in the fill's own view. As the plain fill, a bar of fixed height
+    standing on the line the lit part starts at; here it is the theme's fifteen block pictures, so
+    the level uncovers them from the bottom. A theme's top piece (a bow, a head, a star) hangs
+    from the view's top edge, which is the level, on the slot's own colour; it is cut where the
+    lit part is shorter than it, so nothing of it shows at mute.
+
+    The brightness strip shows the same fill behind its thin rows."""
+    side = SLOT_LEFT - FILL_LEFT
+    wide = FILL_W - 2 * side
+    item = ('    <item android:left="%.2fpt" android:right="%.2fpt" android:gravity="%s" android:height="%.2fpt" android:bottom="%.2fpt">\n'
+            '        <vector android:width="%.2fpt" android:height="%.2fpt" android:viewportWidth="%d" android:viewportHeight="%.2f">\n'
+            '%s        </vector>\n'
+            '    </item>\n')
+    # Block i's foot is i steps above the picture's foot; its top is a block's height above that.
+    picture = strip_picture(theme)
+    body = item % (side, side, 'bottom', TRACK_H, FILL_W + LIFT, wide, TRACK_H, BLOCK_WIDE, TRACK_H,
+                   squares(picture, TRACK_H - (STEP - UNIT), -STEP))
+    top = strip_top(theme)
+    if top:
+        high = len(top) * STEP - LIFT
+        backing = '            <path android:fillColor="#FF%s" android:pathData="M0,0h%dv%.2fh-%dz" />\n' % (slot, BLOCK_WIDE, high, BLOCK_WIDE)
+        body += item % (side, side, 'top|clip_vertical', high, FILL_W + LIFT, wide, high, BLOCK_WIDE, high,
+                        backing + squares(top, UNIT - LIFT, STEP))
+    return HEAD.format(note="The fill of a seasonal theme: the bar's block pictures, and its top piece hanging from the level.") + (
+        '<layer-list %s>\n%s</layer-list>\n' % (ANDROID, body))
 
 
 def package(theme):
@@ -560,7 +714,12 @@ def themed(theme):
     swap = {'#FF' + classic[role]: '#FF' + wanted[role] for role in ROLES}
     assert len(swap) == len(ROLES), 'two roles share a colour in Dot Matrix'
     pattern = re.compile('|'.join(re.escape(colour) for colour in swap))
-    return {name: pattern.sub(lambda found: swap[found.group(0)], text) for name, text in files().items()}
+    open_top = theme in seasonal() and bool(strip_top(theme))
+    plain = files(SNOWFLAKE, 5.0, open_top) if theme == 'snow' else files(open_top=open_top)
+    out = {name: pattern.sub(lambda found: swap[found.group(0)], text) for name, text in plain.items()}
+    if theme in seasonal():
+        out['drawable/shape_brightness_mid.xml'] = seasonal_fill(theme, wanted['SLOT'])
+    return out
 
 
 def manifest(theme):

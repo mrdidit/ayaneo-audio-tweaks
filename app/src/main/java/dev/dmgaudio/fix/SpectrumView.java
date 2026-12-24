@@ -146,7 +146,9 @@ final class SpectrumView extends View implements Spectrum.Listener {
     private static final float FALL = 1.6f, PEAK_FALL = 0.6f;
     private static final long PEAK_HOLD_MS = 600;
     private static final int BLOCKS = 16;
+    private static final int PEAK_ALPHA = 105;
 
+    private static final int BAR_ALPHA = 70;
     private final Paint bar = new Paint();
     private final Paint peak = new Paint();
     private final float[] level = new float[Spectrum.BANDS];
@@ -159,8 +161,8 @@ final class SpectrumView extends View implements Spectrum.Listener {
 
     SpectrumView(Context context) {
         super(context);
-        bar.setColor(Palette.alpha(Ui.ACCENT, 70));
-        peak.setColor(Palette.alpha(Ui.ACCENT, 105));
+        bar.setColor(Palette.alpha(Ui.ACCENT, BAR_ALPHA));
+        peak.setColor(Palette.alpha(Ui.ACCENT, PEAK_ALPHA));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
@@ -237,6 +239,8 @@ final class SpectrumView extends View implements Spectrum.Listener {
         float gap = Math.max(2, column * 0.18f);
         float block = height / BLOCKS;
         float blockGap = Math.max(1, block * 0.22f);
+        Palette theme = Ui.palette();
+        boolean seasonal = theme.seasonal();
         for (int band = 0; band < Spectrum.BANDS; band++) {
             float target = shaped == null || !listening ? 0 : Spectrum.fraction(Spectrum.tilted(shaped[band], band));
             level[band] = target >= level[band] ? target : Math.max(target, level[band] - FALL * seconds);
@@ -251,12 +255,17 @@ final class SpectrumView extends View implements Spectrum.Listener {
             int lit = Math.round(level[band] * BLOCKS);
             for (int index = 0; index < lit; index++) {
                 float bottom = height - index * block;
+                // A seasonal theme: each row in the volume bar's colour for that row, as see-through as the accent is.
+                if (seasonal) bar.setColor(Palette.alpha(theme.barColour(index, lit, BLOCKS, band), BAR_ALPHA));
                 canvas.drawRect(left, bottom - block + blockGap, right, bottom, bar);
             }
             int dot = Math.min(BLOCKS - 1, Math.round(top[band] * BLOCKS));
             // Shown only above the bar: it drops back into the bar instead of sitting on it for good.
             if (top[band] > 0 && dot > lit) {
                 float bottom = height - dot * block;
+                // The dot of a bar with a cap of its own is in the cap's colour.
+                int cap = seasonal ? theme.capColour(band) : 0;
+                peak.setColor(Palette.alpha(cap != 0 ? cap : Ui.ACCENT, PEAK_ALPHA));
                 canvas.drawRect(left, bottom - block + blockGap, right, bottom, peak);
             }
         }

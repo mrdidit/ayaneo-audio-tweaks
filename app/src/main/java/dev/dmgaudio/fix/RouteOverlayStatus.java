@@ -15,15 +15,55 @@ public final class RouteOverlayStatus {
     public final String detail;
     /** The Speaker EQ path (0 Primary, 1 ULL, 2 Media) when every supported route is on one; else -1. */
     public final int eqPath;
+    /** One bit for each Speaker EQ path with a supported route open on it (1 Primary, 2 ULL, 4 Media). */
+    public final int eqPaths;
 
-    private RouteOverlayStatus(State state, String title, String detail) { this(state, title, detail, -1); }
+    private RouteOverlayStatus(State state, String title, String detail) { this(state, title, detail, -1, 0); }
 
-    private RouteOverlayStatus(State state, String title, String detail, int eqPath) {
+    private RouteOverlayStatus(State state, String title, String detail, int eqPath, int eqPaths) {
         this.state = state;
         this.title = title;
         this.detail = detail;
         this.eqPath = eqPath;
+        this.eqPaths = eqPaths;
     }
+
+    /**
+     * The path the Speaker EQ panel opens on (0 Primary, 1 ULL, 2 Media), or -1 for the one used
+     * last. One supported path open: that one. Several (a paused stream keeps its path for some
+     * seconds, and a game may hold ULL under a player): Media when Android says music is playing,
+     * otherwise the game's path, ULL before Primary. (His yes, 2026-12-24: the panel opened on
+     * "ULL" while Media played.)
+     */
+    static int opensOn(RouteOverlayStatus status, boolean musicActive) {
+        int paths = status == null ? 0 : status.eqPaths;
+        if (paths == 0) return -1;
+        if ((paths & 4) != 0 && (musicActive || paths == 4)) return 2;
+        return (paths & 2) != 0 ? 1 : (paths & 1) != 0 ? 0 : 2;
+    }
+
+    /** What the panel says about that choice when it was not plain, or null. */
+    static String openedNote(RouteOverlayStatus status, int opened) {
+        if (status == null) return COULD_NOT_READ;
+        switch (status.state) {
+            case IDLE: return null;
+            case UNSUPPORTED: return "The route playing has no EQ; path used last shown.";
+            case SUPPORTED: case MIXED:
+                if (opened < 0 || Integer.bitCount(status.eqPaths) < 2) return null;
+                StringBuilder open = new StringBuilder();
+                for (int path = 0; path < 3; path++) {
+                    if ((status.eqPaths & 1 << path) == 0) continue;
+                    if (open.length() > 0) open.append(" and ");
+                    open.append(PATH_NAMES[path]);
+                }
+                return open + " are open; " + PATH_NAMES[opened] + " shown.";
+            default: return COULD_NOT_READ;
+        }
+    }
+
+    /** As the panel names its paths; kept here so this class stands alone. */
+    private static final String[] PATH_NAMES = {"Primary", "ULL", "Media"};
+    static final String COULD_NOT_READ = "What is playing could not be read; path used last shown.";
 
     public static RouteOverlayStatus checking() {
         return new RouteOverlayStatus(State.CHECKING, "Checking speaker route", "Waiting for a fresh check");
@@ -85,6 +125,7 @@ public final class RouteOverlayStatus {
                 return new RouteOverlayStatus(State.IDLE, "No speaker playback", "Start audio to check its route");
             }
             LinkedHashSet<String> paths = new LinkedHashSet<>();
+            int supportedPaths = 0;
             LinkedHashSet<String> details = new LinkedHashSet<>();
             Set<Integer> sessions = new LinkedHashSet<>();
             int actualAccepted = 0;
@@ -121,6 +162,8 @@ public final class RouteOverlayStatus {
                             || !devicePcm(deviceFormat) || deviceData != FIXED_POINT)
                         return unavailable();
                     actualAccepted++;
+                    int eqPath = eqPath(java.util.Collections.singleton(family));
+                    if (eqPath >= 0) supportedPaths |= 1 << eqPath;
                     // The title already says the route is supported: describe the stream instead.
                     // The EQ stage runs after the resampler, at the speaker's 48 kHz.
                     details.add(label + ": " + kind(path) + "\n" + shown
@@ -147,7 +190,7 @@ public final class RouteOverlayStatus {
                 summary = "Some routes unsupported";
             } else return unavailable();
             return new RouteOverlayStatus(state, join(paths, " + ") + " · " + summary,
-                    join(details, "\n"), state == State.SUPPORTED ? eqPath(paths) : -1);
+                    join(details, "\n"), state == State.SUPPORTED ? eqPath(paths) : -1, supportedPaths);
         } catch (IllegalArgumentException malformed) {
             return unavailable();
         }

@@ -28,6 +28,18 @@ public class UpdateHarness {
             System.out.print(r == null ? "none" : r.version + "|" + r.title + "|" + r.apkUrl + "|" + r.sumsUrl);
             break;
         }
+        case "picktest": {
+            Updates.Release r = Updates.pickTest(a[1], "1".equals(a[2]), "1".equals(a[3]), list(a[4]), list(a[5]), a[6]);
+            System.out.print(r == null ? "none" : r.version + "|" + r.title + "|" + r.apkUrl + "|" + r.sumsUrl);
+            break;
+        }
+        case "higher": {
+            Updates.Release full = a[1].isEmpty() ? null : new Updates.Release(a[1], "f", "", "u", "s");
+            Updates.Release test = a[2].isEmpty() ? null : new Updates.Release(a[2], "t", "", "u", "s");
+            Updates.Release r = Updates.higher(full, test);
+            System.out.print(r == null ? "none" : r.title + r.version);
+            break;
+        }
         case "sum": System.out.print(Updates.checksumFor(a[1].replace("\\n", "\n"), a[2])); break;
         case "sha": System.out.print(Updates.sha256(new java.io.ByteArrayInputStream(a[1].getBytes("UTF-8")))); break;
         case "signers": {
@@ -217,6 +229,100 @@ class UpdateRulesTests(unittest.TestCase):
         self.assertIn('UpdateClient.prefs(MainActivity.this).edit().putInt(UpdateClient.CHECK_HOUR, progress).apply();', main)
         self.assertIn('if (!UpdateClient.notifyEnabled(MainActivity.this)) return;', main)
         self.assertIn('UpdateClient.ensureScheduled(app);', (JAVA / 'BootReceiver.java').read_text())
+
+
+    def test_the_test_pre_release_is_picked_only_as_the_one_rolling_build(self):
+        # 2026-12-24: one pre-release tagged "test" holding SHA256SUMS and one APK named for its version.
+        names = 'Ayaneo-Audio-Tweaks-0.11.3.apk,SHA256SUMS'
+        urls = ','.join(PREFIX + 'test/' + name for name in names.split(','))
+        base = ['test', '0', '1', names, urls, '0.11.0']
+        self.assertEqual(self.invoke('picktest', *base),
+                         f'0.11.3|Test build 0.11.3|{PREFIX}test/Ayaneo-Audio-Tweaks-0.11.3.apk|{PREFIX}test/SHA256SUMS')
+        # A draft, a full release, another tag, an installed version that is as high or higher: nothing.
+        for index, value in ((1, '1'), (2, '0'), (0, 'v0.11.3'), (0, 'Test'), (5, '0.11.3'), (5, '0.12.0'), (5, ''), (5, 'unknown')):
+            changed = list(base)
+            changed[index] = value
+            with self.subTest(index=index, value=value):
+                self.assertEqual(self.invoke('picktest', *changed), 'none')
+        def with_files(names, urls=None):
+            return self.invoke('picktest', 'test', '0', '1', names,
+                               urls or ','.join(PREFIX + 'test/' + name for name in names.split(',')), '0.11.0')
+        # No checksum list, no APK, two APKs, an APK not named for a plain version, a name with something added.
+        for files in ('Ayaneo-Audio-Tweaks-0.11.3.apk', 'SHA256SUMS',
+                      'Ayaneo-Audio-Tweaks-0.11.3.apk,Ayaneo-Audio-Tweaks-0.11.4.apk,SHA256SUMS',
+                      'Ayaneo-Audio-Tweaks-0.11.3-beta.apk,SHA256SUMS', 'Ayaneo-Audio-Tweaks-v0.11.3.apk,SHA256SUMS',
+                      'Ayaneo-Audio-Tweaks-00.11.3.apk,SHA256SUMS', 'Other-0.11.3.apk,SHA256SUMS'):
+            with self.subTest(files=files):
+                self.assertEqual(with_files(files), 'none')
+        # A file that does not belong to the app's name is passed over, not counted as a second APK.
+        self.assertTrue(with_files('notes.txt,' + names).startswith('0.11.3|'))
+        # Files from another repository, or from another release of this one: nothing.
+        self.assertEqual(with_files(names, urls.replace('mrdidit/ayaneo-audio-tweaks', 'someone/ayaneo-audio-tweaks')), 'none')
+        self.assertEqual(with_files(names, urls.replace('/download/test/', '/download/v0.11.3/')), 'none')
+        self.assertEqual(with_files(names, urls.replace('/download/test/', '/download/testing/')), 'none')
+
+    def test_the_higher_of_full_release_and_test_build_is_offered_and_the_full_one_at_a_tie(self):
+        for full, test, expected in (('0.12.0', '0.11.3', 'f0.12.0'), ('0.11.0', '0.11.3', 't0.11.3'), ('0.12.0', '0.12.0', 'f0.12.0'),
+                                     ('', '0.11.3', 't0.11.3'), ('0.12.0', '', 'f0.12.0'), ('', '', 'none')):
+            with self.subTest(full=full, test=test):
+                self.assertEqual(self.invoke('higher', full, test), expected)
+
+
+class TestBuildSwitchTests(unittest.TestCase):
+    def test_test_builds_are_off_until_the_revealed_switch_is_turned_on(self):
+        sources = {path.name: path.read_text() for path in JAVA.glob('*.java')}
+        client, activity, job = sources['UpdateClient.java'], sources['MainActivity.java'], sources['UpdateJobService.java']
+        # Off unless the switch has been revealed and turned on; both are off on a new install.
+        self.assertIn('return prefs(context).getBoolean(TEST_BUILDS_SHOWN, false);', client)
+        self.assertIn('return testBuildsShown(context) && prefs(context).getBoolean(TEST_BUILDS, false);', client)
+        card = activity.split('private void buildUpdates(LinearLayout body) {', 1)[1].split('\n    }\n', 1)[0]
+        # (his words, 2026-12-24) The long press is on the installed version line of the Updates card
+        # alone and only reveals the switch; a second one hides it and turns test builds off.
+        self.assertEqual(activity.count('setOnLongClickListener(view -> {\n            boolean shown = !UpdateClient.testBuildsShown(this);'), 1)
+        self.assertIn('updateStatus.setOnLongClickListener(view -> {', card)
+        self.assertNotIn('testBuildsOnLongPress', activity)
+        overview = activity.split('private View buildOverview() {', 1)[1].split('private void buildUpdates', 1)[0]
+        self.assertNotIn('TEST_BUILDS', overview)
+        self.assertNotIn('testBuilds', overview)
+        press = card.split('updateStatus.setOnLongClickListener(view -> {', 1)[1].split('\n        });\n', 1)[0]
+        self.assertIn('putBoolean(UpdateClient.TEST_BUILDS_SHOWN, shown)', press)
+        # Off when hidden again, and off whenever it comes into view (test build 0.11.1 stored 'on' by the
+        # long press alone, and the revealed switch was drawn off over it): both presses write it.
+        self.assertIn('            testBuildsSwitch.setChecked(false);\n            UpdateClient.prefs(this).edit().putBoolean(UpdateClient.TEST_BUILDS, false).apply();', press)
+        self.assertNotIn('if (!shown) testBuildsSwitch', press)
+        self.assertLess(press.index('putBoolean(UpdateClient.TEST_BUILDS, false)'), press.index('testBuilds.setVisibility('))
+        self.assertNotIn('TEST_BUILDS, true', press)
+        self.assertIn('testBuilds.setVisibility(shown ? View.VISIBLE : View.GONE);', press)
+        self.assertIn('"Brilliant, you found the hidden switch. It turns on development builds, which may have faults. Not recommended."', press)
+        self.assertIn('"Development builds are now disabled and the switch is hidden again."', press)
+        # Text in the card, never a toast.
+        self.assertNotIn('Toast', press)
+        self.assertNotIn('notice(', press)
+        # The switch: hidden unless revealed, showing the stored choice, and the one place that turns test builds on.
+        self.assertIn('testBuilds.setVisibility(UpdateClient.testBuildsShown(this) ? View.VISIBLE : View.GONE);', card)
+        self.assertIn('testBuildsSwitch.setChecked(UpdateClient.testBuilds(this));', card)
+        self.assertIn('UpdateClient.prefs(this).edit().putBoolean(UpdateClient.TEST_BUILDS, checked).apply();', card)
+        self.assertEqual(sum(text.count('putBoolean(UpdateClient.TEST_BUILDS,') for text in sources.values()), 2)
+        self.assertEqual(sum(text.count('putBoolean(UpdateClient.TEST_BUILDS_SHOWN,') for text in sources.values()), 1)
+        self.assertEqual(activity.count('"Test builds"'), 2)   # the switch and its help
+        for name, text in sources.items():
+            if name not in ('UpdateClient.java', 'MainActivity.java', 'UpdateJobService.java', 'Updates.java'):
+                self.assertNotIn('TEST_BUILDS', text, name)
+                self.assertNotIn('testBuilds', text, name)
+        # With the switch off the test pre-release is not even asked for.
+        latest = client.split('static Updates.Release latest(String installedVersion, boolean testBuilds)', 1)[1].split('\n    }\n', 1)[0]
+        self.assertLess(latest.index('if (!testBuilds) return full;'), latest.index('Updates.TEST_RELEASE'))
+        self.assertEqual(client.count('Updates.TEST_RELEASE'), 1)
+        # A missing or unreadable test pre-release never stops the ordinary check.
+        self.assertIn('} catch (IOException noTestBuild) {', latest)
+        self.assertIn('return Updates.higher(full, test);', latest)
+        # Both callers pass the device's own switch.
+        self.assertIn('UpdateClient.latest(installed, UpdateClient.testBuilds(this));', activity)
+        self.assertIn('UpdateClient.latest(installed == null ? "" : installed, UpdateClient.testBuilds(this));', job)
+        self.assertEqual(sum(text.count('UpdateClient.latest(') for text in sources.values()), 2)
+        # The download of a test build goes through the same checks: one download path, one refusal rule.
+        self.assertEqual(client.count('Updates.refusal('), 1)
+        self.assertEqual(client.count('static Verified download('), 1)
 
 
 class UpdateSurfaceTests(unittest.TestCase):

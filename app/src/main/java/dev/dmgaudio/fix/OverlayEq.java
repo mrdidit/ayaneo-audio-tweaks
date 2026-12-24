@@ -97,6 +97,11 @@ final class OverlayEq {
         preferences = context.getSharedPreferences(EqPrefs.FILE, 0);
     }
 
+    /** A second line under the state, about the path the panel opened on; gone once a path is chosen by hand. */
+    private String openingNote;
+
+    void noteOpening(String note) { openingNote = note; }
+
     /** The panel, for a route on path (0 Primary, 1 ULL, 2 Media), or -1 for the choice used last. */
     View build(int routePath) {
         path = routePath >= 0 && routePath <= 2 ? routePath : Math.max(ALL, Math.min(2, preferences.getInt(LAST_PATH, 1)));
@@ -154,6 +159,12 @@ final class OverlayEq {
             pathChips[index].setOnClickListener(view -> {
                 path = chosen - 1;
                 preferences.edit().putInt(LAST_PATH, path).apply();
+                if (openingNote != null) {
+                    // The note was about the path the panel chose; this one is the user's.
+                    String said = String.valueOf(state.getText());
+                    if (said.endsWith("\n" + openingNote)) state.setText(said.substring(0, said.length() - openingNote.length() - 1));
+                    openingNote = null;
+                }
                 show();
             });
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
@@ -623,6 +634,8 @@ final class OverlayEq {
         else if (!enabled) text = "Off · original speaker filters";
         else if ("waiting".equals(data.getOrDefault("eq_status", ""))) text = "On · waiting for supported speaker playback";
         else text = "On · " + (path == ALL ? "all paths" : SystemEqPanel.PATH_NAMES[path] + " curve") + " shown";
+        // Only under a plain On or Off line: a fault's own text is never pushed out of the two lines.
+        if (openingNote != null && !failed && supported && why == null && loaded) text += "\n" + openingNote;
         state.setText(text);
         state.setTextColor(failed || why != null ? Ui.ACCENT : Ui.MUTED);
         show();

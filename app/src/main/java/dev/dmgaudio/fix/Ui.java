@@ -47,6 +47,8 @@ final class Ui {
     // by use(); a change of theme rebuilds the screen.
     static int BACKGROUND, SURFACE, SURFACE_HIGH, STROKE, TEXT, MUTED, FAINT, ACCENT, ACCENT_DIM, ACCENT_WASH;
     static int ON_ACCENT, WARNING, DANGER, IDLE, SHADOW, WELL;
+    /** The small spaced captions' colour: the accent, or a seasonal theme's second highlight. */
+    static int SECOND;
     private static Palette palette;
     static { use(Palette.ALL[0]); }
 
@@ -76,6 +78,7 @@ final class Ui {
         IDLE = theme.idle;
         SHADOW = theme.shadow;
         WELL = theme.well;
+        SECOND = theme.second;
     }
 
     private static final String LOOK = "look";
@@ -96,6 +99,15 @@ final class Ui {
         textMode = validTextMode(mode);
         context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).edit().putString("text", textMode).apply();
         use(palette);
+    }
+
+    /** Which list the theme chooser opens with: the seasonal one once switched to, until switched back. */
+    static boolean seasonalList(Context context) {
+        return context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).getBoolean("seasonal_list", false);
+    }
+
+    static void saveSeasonalList(Context context, boolean seasonal) {
+        context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).edit().putBoolean("seasonal_list", seasonal).apply();
     }
 
     static void saveTheme(Context context, Palette theme) {
@@ -185,7 +197,7 @@ final class Ui {
 
     /** Small spaced capitals used above a group of related controls. */
     static TextView caption(Context context, CharSequence value) {
-        TextView view = label(context, value.toString().toUpperCase(java.util.Locale.ROOT), 11, ACCENT);
+        TextView view = label(context, value.toString().toUpperCase(java.util.Locale.ROOT), 11, SECOND);
         view.setLetterSpacing(0.14f);
         view.setTypeface(font(context, true));
         return view;
@@ -687,6 +699,35 @@ final class Ui {
      * The launcher icon is the same picture in the original greens, drawn larger by
      * tools/make_icon.py.
      */
+    /** A seasonal theme's header decoration, square by square. */
+    static final class Pixels extends Drawable {
+        private final Festive.Art art;
+        private final int cell;
+        private final Paint paint = new Paint();
+
+        Pixels(Festive.Art art, int cell) {
+            this.art = art;
+            this.cell = cell;
+        }
+
+        @Override public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            for (int row = 0; row < art.rows.length; row++) {
+                for (int column = 0; column < art.rows[row].length(); column++) {
+                    int colour = art.at(column, row);
+                    if (colour == 0) continue;
+                    paint.setColor(colour);
+                    canvas.drawRect(bounds.left + column * cell, bounds.top + row * cell,
+                            bounds.left + (column + 1) * cell, bounds.top + (row + 1) * cell, paint);
+                }
+            }
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(ColorFilter filter) { }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
     static final class Mark extends Drawable {
         // The launcher icon's five faders, one letter per square. O cap, S lit track, B unlit track,
         // s, G and D spare shades, a dot for nothing. tools/make_icon.py draws the same picture larger.
@@ -755,12 +796,14 @@ final class Ui {
             int gap = Math.max(1, cell / 4);
             int left = bounds.left + (bounds.width() - cell * columns) / 2;
             int top = bounds.top + (bounds.height() - cell * ROWS.length) / 2;
+            // A seasonal theme gives each fader's cap a colour of its own (a fader is four squares wide).
+            int[] caps = palette.capColours();
             for (int row = 0; row < ROWS.length; row++) {
                 for (int column = 0; column < columns; column++) {
                     char mark = ROWS[row].charAt(column);
                     int color;
                     switch (mark) {
-                        case 'O': case 'D': color = TEXT; break;
+                        case 'O': case 'D': color = caps == null ? TEXT : caps[(column / 4) % caps.length]; break;
                         case 'S': color = ACCENT; break;
                         case 's': color = ACCENT_DIM; break;
                         case 'B': color = SURFACE_HIGH; break;

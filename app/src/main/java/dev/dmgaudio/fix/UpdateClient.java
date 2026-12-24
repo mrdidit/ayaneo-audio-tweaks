@@ -47,6 +47,8 @@ final class UpdateClient {
     static final String LAST_CHECK = "last_check";
     static final String CHECK_HOUR = "check_hour";
     static final String LAST_NOTIFIED = "last_notified";
+    /** The hidden "Test builds" switch: off unless switched on by a long press on the installed version. */
+    static final String TEST_BUILDS = "test_builds", TEST_BUILDS_SHOWN = "test_builds_shown";
     static final String OPEN_UPDATES = "dev.dmgaudio.fix.OPEN_UPDATES";
     static final int JOB_ID = 7301;
     private static final String CHANNEL = "updates";
@@ -92,9 +94,34 @@ final class UpdateClient {
         return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
     }
 
-    /** The update the latest full release offers, or null when there is none. */
-    static Updates.Release latest(String installedVersion) throws IOException {
-        String text = new String(get(Updates.LATEST_RELEASE, "application/vnd.github+json", Updates.MAX_TEXT_BYTES),
+    /** Whether the "Test builds" switch has been revealed on this device. */
+    static boolean testBuildsShown(Context context) {
+        return prefs(context).getBoolean(TEST_BUILDS_SHOWN, false);
+    }
+
+    static boolean testBuilds(Context context) {
+        return testBuildsShown(context) && prefs(context).getBoolean(TEST_BUILDS, false);
+    }
+
+    /**
+     * The update the latest full release offers, or null when there is none. With test builds on,
+     * the test pre-release is looked at too and the higher of the two is offered; a test pre-release
+     * that is missing or cannot be read changes nothing.
+     */
+    static Updates.Release latest(String installedVersion, boolean testBuilds) throws IOException {
+        Updates.Release full = release(Updates.LATEST_RELEASE, installedVersion, false);
+        if (!testBuilds) return full;
+        Updates.Release test = null;
+        try {
+            test = release(Updates.TEST_RELEASE, installedVersion, true);
+        } catch (IOException noTestBuild) {
+            // No test pre-release now.
+        }
+        return Updates.higher(full, test);
+    }
+
+    private static Updates.Release release(String address, String installedVersion, boolean test) throws IOException {
+        String text = new String(get(address, "application/vnd.github+json", Updates.MAX_TEXT_BYTES),
                 StandardCharsets.UTF_8);
         try {
             JSONObject release = new JSONObject(text);
@@ -104,6 +131,10 @@ final class UpdateClient {
                 JSONObject asset = assets.getJSONObject(i);
                 names.add(asset.optString("name", ""));
                 urls.add(asset.optString("browser_download_url", ""));
+            }
+            if (test) {
+                return Updates.pickTest(release.optString("tag_name", ""), release.optBoolean("draft", true),
+                        release.optBoolean("prerelease", false), names, urls, installedVersion);
             }
             return Updates.pick(release.optString("tag_name", ""), release.optString("name", ""),
                     release.optString("body", ""), release.optBoolean("draft", true),

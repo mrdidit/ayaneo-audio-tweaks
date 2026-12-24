@@ -46,7 +46,42 @@ def main():
 Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
+Merry Christmas! This one is a present, from my handheld to yours. Thank you
+for using the app, for the reports and for the kind words this year. Have a
+warm and peaceful holiday, and happy gaming.
+
 New in this release
+- New, seasonal themes: eight Christmas themes join the eight you know.
+- How to find them: open Settings, tap Theme, then tap Seasonal themes at
+  the bottom of the list. Pick one and it is applied at once. Classic in the
+  same place takes you back to the eight ordinary themes. The list you used
+  last is the one that opens next time.
+- What a seasonal theme changes: the colours of the whole app, a small
+  Christmas tree with presents on the \"Audio Tweaks\" card of the Overview
+  page, a little snowfall over that card each time you open the page, and
+  the spectrum bars and faders on the Equalizer page in the theme's colours.
+- Themed volume bar: with a seasonal theme the bar becomes a small picture
+  that grows with the volume: a candy cane with a bow, a string of lights, a
+  snowman, a Christmas tree with its star, Santa, a gingerbread man, a
+  perfume bottle or mulled wine with a slice of orange. The step number is
+  left out on these.
+- Pocket DMG: the retro volume and brightness strips show the same pictures.
+- After the update: the app offers Apply and restart once on every device.
+  On the Pocket DMG that installs the seasonal strips; on the other devices
+  it changes nothing.
+- Nothing else changes: the eight ordinary themes look as they did, and the
+  sound of every device is the same as in 0.11.0. A seasonal theme is only a
+  look.
+- Good to know: the snowfall is a short animation of about 20 seconds. With
+  Android's \"Remove animations\" switched on it does not show.
+- Fixed, all devices, Speaker EQ panel on the wrong tab: opened from the
+  volume bar's EQ block, the panel could open on \"ULL\" while music was
+  playing on Media. That happened when two paths were open at the same
+  moment, for example a game in the background and a player. The panel now
+  opens on Media while music plays, looks again when the app is busy for a
+  moment, and says so in its status line when it had to choose.
+
+From 0.11.0
 - Pocket DMG, retro volume and brightness strips: the strip GameWindow draws
   on the right edge for the wheel now has the app's look, in the colours of
   your theme. The volume strip has an EQ label under it; a tap on it opens

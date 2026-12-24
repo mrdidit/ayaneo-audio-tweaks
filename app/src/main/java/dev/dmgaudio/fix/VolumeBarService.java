@@ -575,6 +575,28 @@ public final class VolumeBarService extends AccessibilityService {
             invalidate();
         }
 
+        /**
+         * A seasonal theme's picture in one block, square by square. On an upright bar it stands as
+         * drawn; on a flat one it lies with its top toward the higher steps.
+         */
+        private void picture(Canvas canvas, Festive.Art art, int x0, int y0, int x1, int y1) {
+            int wide = Festive.BLOCK_WIDE, high = Festive.BLOCK_HIGH;
+            for (int row = 0; row < high; row++) {
+                for (int column = 0; column < wide; column++) {
+                    int colour = art.at(column, row);
+                    if (colour == 0) continue;
+                    paint.setColor(colour);
+                    if (upright) {
+                        canvas.drawRect(x0 + (x1 - x0) * column / wide, y0 + (y1 - y0) * row / high,
+                                x0 + (x1 - x0) * (column + 1) / wide, y0 + (y1 - y0) * (row + 1) / high, paint);
+                    } else {
+                        canvas.drawRect(x0 + (x1 - x0) * (high - 1 - row) / high, y0 + (y1 - y0) * column / wide,
+                                x0 + (x1 - x0) * (high - row) / high, y0 + (y1 - y0) * (column + 1) / wide, paint);
+                    }
+                }
+            }
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             Palette theme = Ui.palette();
@@ -593,15 +615,21 @@ public final class VolumeBarService extends AccessibilityService {
             // The window fits the blocks exactly; should a range ever leave a rest, it is shared by both ends.
             int rest = Math.max(0, length - block * max - gap * (max - 1)) / 2;
             if (upright) bottom -= rest; else left += rest;
-            int numbered = VolumeBar.numberedBlock(step, max);
+            // A seasonal theme draws a picture in every lit block, the top one included, so the step's
+            // number moves to the first unlit block above it (and a full bar shows none).
+            boolean pictured = theme.seasonal();
+            // A seasonal theme's bar is a picture: no step number on it (his word, 2026-12-24).
+            int numbered = pictured ? -1 : VolumeBar.numberedBlock(step, max);
             for (int index = 0; index < max; index++) {
                 int offset = index * (block + gap);
                 int x0 = upright ? left : left + offset, x1 = upright ? right : x0 + block;
                 // Upright: the first step is the lowest block.
                 int y0 = upright ? bottom - offset - block : top, y1 = upright ? y0 + block : bottom;
                 boolean current = index == numbered;
-                paint.setColor(index < step && !current ? theme.accent : theme.well);
+                Festive.Art art = pictured && index < step ? Festive.block(theme, index, step, max) : null;
+                paint.setColor(art == null && index < step && !current ? theme.accent : theme.well);
                 canvas.drawRect(x0, y0, x1, y1, paint);
+                if (art != null) picture(canvas, art, x0, y0, x1, y1);
                 if (!current) continue;
                 // The current step: an accent frame around the dark block that holds its number.
                 paint.setColor(theme.accent);

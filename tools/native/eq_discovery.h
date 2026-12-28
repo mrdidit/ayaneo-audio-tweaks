@@ -146,9 +146,13 @@ static int discover(struct eq_snapshot *out){
    struct eq_route r;memset(&r,0,sizeof(r));r.session_id=id;r.session=at;r.graph=pointer64(session+0x68);r.mode=get32(session+0x74);for(int i=0;i<4;i++)r.media[i]=get32(session+0xb8+i*4);
    if(!r.graph || r.graph%8 || !memory_read(m,r.graph+0x8c,raw,28,1) || get32(raw)!=0x100)goto done;r.handle=get64(raw+4);if(!memory_read(m,r.graph+0xd8,raw,8,1) || pointer64(raw)!=at)goto done;
    if(!keys_read(m,session,0x18,&r.sgkv) || !keys_read(m,session,0x28,&r.sckv))goto done;
-   u64 ah=at+0x48,aa=pointer64(session+0x48),ap=ah,atail=pointer64(session+0x50),aseen[8];u32 an=0,active=0,reasons=0,profile_known=0;int speaker=0;
+   u64 ah=at+0x48,aa=pointer64(session+0x48),ap=ah,atail=pointer64(session+0x50),aseen[8];u32 an=0,live=0,active=0,reasons=0,profile_known=0;int speaker=0;
    while(aa!=ah){
     if(!aa || aa%8 || an>=8)goto done;for(u32 i=0;i<an;i++)if(aseen[i]==aa)goto done;aseen[an++]=aa;unsigned char aif[104];if(!memory_read(m,aa,aif,sizeof(aif),1) || pointer64(aif+8)!=ap)goto done;u32 ast=get32(aif+0x20);if(ast>6)goto done;
+    /* 0.12.14: a stream Android moves to another output keeps the output it left in this list, closed
+     * (state 0), for as long as it lives (DMG, 2026-12-27: Primary game stream, USB headphones pulled).
+     * A closed entry carries no sound and is not counted. Every other state still counts. */
+    if(ast)live++;
     if(ast==6){active++;r.aif=aa;r.aif_id=get32(aif+0x10);r.device=pointer64(aif+0x18);char name[80];unsigned char dm[64];if(!r.device || !memory_read(m,r.device,name,80,1) || !memchr(name,0,80) || !memory_read(m,r.device+0xa8,dm,64,1) || !memory_read(m,r.device+0xf4,raw,4,1) || get32(raw)!=3)goto done;
      for(int i=0;i<4;i++)r.device_media[i]=get32(dm+i*4);if(!keys_read(m,aif,0x28,&r.agkv) || !keys_read(m,aif,0x38,&r.ackv) || !keys_read(m,dm,0x10,&r.dgkv) || !keys_read(m,dm,0x20,&r.dckv))goto done;
      struct eq_keys merged=r.sgkv;if(!merge_keys(&merged,&r.agkv) || !merge_keys(&merged,&r.dgkv))goto done;if(key_equals(&merged,0xa2000000,0xa2000001)){speaker=1;int profile=route_profile(&merged);if(profile<0)reasons|=EQ_REJECT_GRAPH;else {r.profile=(u32)profile;profile_known=1;}}
@@ -158,7 +162,7 @@ static int discover(struct eq_snapshot *out){
    }if(ap!=atail)goto done;
    if(speaker){if(!stream_calibration_supported(&r.sckv,stream_key(&r.sgkv)) || (r.ackv.n && (r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000)))reasons|=EQ_REJECT_CALIBRATION;
     if(eq_profile_is_ull(r.profile)){if(r.agkv.n || r.ackv.n)reasons|=EQ_REJECT_AIF_KEYS;}else if(r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000 || r.agkv.n!=2 || !key_equals(&r.agkv,0xa2000000,0xa2000001) || !key_equals(&r.agkv,0xac000000,0xac000002))reasons|=EQ_REJECT_AIF_KEYS;
-    if(an!=1 || active!=1)reasons|=EQ_REJECT_TOPOLOGY;
+    if(live!=1 || active!=1)reasons|=EQ_REJECT_TOPOLOGY;
     if(r.mode)reasons|=EQ_REJECT_MODE;
     /* Hi-res and mono only on a recognised Media profile of a stream type that opens in its own shape. */
     int own_shape=profile_known && eq_profile_group(r.profile)==EQ_GROUP_MEDIA && stream_opens_own_shape(stream_key(&r.sgkv));

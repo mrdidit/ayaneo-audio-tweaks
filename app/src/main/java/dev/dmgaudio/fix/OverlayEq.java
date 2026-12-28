@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -49,6 +50,12 @@ final class OverlayEq {
     /** All paths, then Primary, ULL and Media, as on the Equalizer page. */
     private final Button[] pathChips = new Button[4];
     private static final int ALL = -1;
+    /**
+     * Asked of {@link #build} instead of a path: the panel is the Headphone EQ's, for USB headphones
+     * that are in use. One curve, no paths; it reads and writes through the headphone EQ backend.
+     */
+    static final int HEADPHONES = 3;
+    private boolean headphones;
     private final java.util.List<Button> presetChips = new java.util.ArrayList<>();
     /** The user's preset chips with their curves, and the built-in ones, for marking the one in use. */
     private final java.util.List<Button> customChipList = new java.util.ArrayList<>();
@@ -88,7 +95,27 @@ final class OverlayEq {
     /** The host's one look at what is playing: the panel's own root calls stay the EQ's. */
     private java.util.function.Supplier<RouteOverlayStatus> routeReader;
     static final String ROUTE_READING = "Checking speaker route…";
-    static final String ROUTE_UNREAD = "The speaker route could not be read. Tap i to try again.";
+    static final String ROUTE_UNREAD = "The speaker route could not be read.";
+    static final String USB_READING = "Checking USB output…";
+    static final String USB_UNREAD = "The USB output could not be read.";
+
+    private String routeReading() { return headphones ? USB_READING : ROUTE_READING; }
+    private String routeUnread() { return headphones ? USB_UNREAD : ROUTE_UNREAD; }
+
+    /** The panel is the Headphone EQ's. */
+    boolean headphones() { return headphones; }
+
+    /** Told once when the headphone backend says the Headphone EQ is not there: the host opens the Speaker EQ instead. */
+    private Runnable refused;
+    void onRefused(Runnable refused) { this.refused = refused; }
+    /** Under what the "i" shows: the only way a look is ever taken again. */
+    static final String ROUTE_AGAIN = "Tap this text to read again.";
+    /** What the host's look at opening found, as the "i" shows it; null until it has ended. */
+    private String routeAnswer;
+    /** The host's look at opening is still running: the "i" waits for it and takes none of its own. */
+    private boolean routeChecking;
+    /** A path was picked by hand, or a fader, a preset or On/Off was used on the one shown: the look's answer no longer moves the panel. */
+    private boolean pathPicked;
 
     OverlayEq(Context context, RootClient root, Host host) {
         this.context = context;
@@ -104,8 +131,11 @@ final class OverlayEq {
 
     /** The panel, for a route on path (0 Primary, 1 ULL, 2 Media), or -1 for the choice used last. */
     View build(int routePath) {
-        path = routePath >= 0 && routePath <= 2 ? routePath : Math.max(ALL, Math.min(2, preferences.getInt(LAST_PATH, 1)));
+        headphones = routePath == HEADPHONES;
+        path = headphones ? 0 : routePath >= 0 && routePath <= 2 ? routePath : Math.max(ALL, Math.min(2, preferences.getInt(LAST_PATH, 1)));
+        if (headphones) specs[0].set(HeadphoneEqPanel.stored(preferences));
         LinearLayout panel = Ui.column(context);
+        column = panel;
         panel.setBackground(new Ui.PixelBox(context, Palette.alpha(Ui.SURFACE, Math.round(PANEL_OPACITY * 255)),
                 Ui.STROKE, 2, 3, false));
         panel.setPadding(dp(12), dp(8), dp(12), dp(10));
@@ -114,7 +144,7 @@ final class OverlayEq {
 
         LinearLayout header = Ui.row(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.title(context, "Speaker EQ", 17);
+        TextView title = Ui.title(context, headphones ? "Headphone EQ" : "Speaker EQ", 17);
         header.addView(title, new LinearLayout.LayoutParams(-2, -2));
         ImageView markView = new ImageView(context);
         markView.setImageDrawable(mark);
@@ -127,15 +157,24 @@ final class OverlayEq {
         power.setOnClickListener(view -> {
             enabled = !enabled;
             powerDirty = true;
+            // The user is working on this path: the look's answer no longer moves the panel.
+            pathPicked = true;
             showPower();
             queue(0);
         });
         infoChip = quiet(Ui.chip(context, "i"));
-        infoChip.setContentDescription("Show what is playing on the speakers");
+        infoChip.setContentDescription(headphones ? "Show what the USB output is playing" : "Show what is playing on the speakers");
         infoChip.setOnClickListener(view -> toggleRouteInfo());
         infoChip.setVisibility(View.GONE);
         LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(-2, -2);
         infoParams.setMarginEnd(dp(8));
+        visualiserChip = quiet(Ui.chip(context, "Visualiser"));
+        visualiserChip.setContentDescription("Open the visualiser");
+        visualiserChip.setOnClickListener(view -> { if (visualiserOpener != null) visualiserOpener.run(); });
+        visualiserChip.setVisibility(visualiserOpener != null ? View.VISIBLE : View.GONE);
+        LinearLayout.LayoutParams visualiserParams = new LinearLayout.LayoutParams(-2, -2);
+        visualiserParams.setMarginEnd(dp(8));
+        header.addView(visualiserChip, visualiserParams);
         header.addView(infoChip, infoParams);
         header.addView(power, new LinearLayout.LayoutParams(-2, -2));
         TextView close = Ui.title(context, "×", 24);
@@ -150,6 +189,8 @@ final class OverlayEq {
         routeInfo = Ui.label(context, "", 14, Ui.MUTED);
         routeInfo.setVisibility(View.GONE);
         routeInfo.setPadding(0, dp(2), 0, dp(6));
+        // The user's own tap is the only thing that reads again; nothing refreshes by itself.
+        routeInfo.setOnClickListener(view -> readRoute());
         panel.addView(routeInfo, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout paths = Ui.row(context);
@@ -158,6 +199,7 @@ final class OverlayEq {
             pathChips[index] = quiet(Ui.chip(context, index == 0 ? "All paths" : SystemEqPanel.PATH_NAMES[index - 1]));
             pathChips[index].setOnClickListener(view -> {
                 path = chosen - 1;
+                pathPicked = true;
                 preferences.edit().putInt(LAST_PATH, path).apply();
                 if (openingNote != null) {
                     // The note was about the path the panel chose; this one is the user's.
@@ -170,12 +212,14 @@ final class OverlayEq {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
             if (index > 0) params.setMarginStart(dp(6));
             paths.addView(pathChips[index], params);
+            // USB headphones have one curve: no paths to choose.
+            if (headphones) pathChips[index].setVisibility(View.GONE);
         }
         // Save sits with the path it saves, in reach without scrolling. No keyboard over a game:
         // the curve gets a "Custom N" name, renamed on the Equalizer page.
         Button save = quiet(Ui.chip(context, "Save"));
         LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-2, -2);
-        saveParams.setMarginStart(dp(16));
+        saveParams.setMarginStart(headphones ? 0 : dp(16));
         paths.addView(save, saveParams);
         presetChips.add(save);
         Ui.add(panel, paths, 4);
@@ -254,15 +298,182 @@ final class OverlayEq {
             }
         });
         scroller.addView(presets);
-        Ui.add(panel, scroller, 6);
+        // "Preamp" stands before the presets and opens its own small window, to keep the panel clear.
+        LinearLayout presetLine = Ui.row(context);
+        presetLine.setGravity(Gravity.CENTER_VERTICAL);
+        preampChip = quiet(Ui.chip(context, "Preamp"));
+        preampChip.setContentDescription("Open the preamp choices");
+        preampChip.setOnClickListener(view -> openPreamp());
+        presetChips.add(preampChip);
+        LinearLayout.LayoutParams preampParams = new LinearLayout.LayoutParams(-2, -2);
+        preampParams.setMarginEnd(dp(10));
+        presetLine.addView(preampChip, preampParams);
+        presetLine.addView(scroller, new LinearLayout.LayoutParams(0, -2, 1));
+        Ui.add(panel, presetLine, 6);
 
-        state = Ui.label(context, "Reading the Speaker EQ…", 13, Ui.MUTED);
+        state = Ui.label(context, headphones ? "Reading the Headphone EQ…" : "Reading the Speaker EQ…", 13, Ui.MUTED);
         state.setMaxLines(2);
         state.setEllipsize(TextUtils.TruncateAt.END);
         Ui.add(panel, state, 6);
         show();
         read();
-        return panel;
+        // The panel in a frame of its own size, so the "Preamp" window can lie over it.
+        frame = new FrameLayout(context);
+        frame.addView(panel, new FrameLayout.LayoutParams(-1, -2));
+        return frame;
+    }
+
+    private FrameLayout frame;
+    private LinearLayout column;
+    private Button preampChip;
+    private View preampWindow;
+    private final Button[] preampModes = new Button[3];
+    private SeekBar preampSlider;
+    private TextView preampValue;
+    private TextView preampNote;
+
+    /** "−3.5 dB" for a level in half decibels. */
+    static String levelText(int halfDb) {
+        if (halfDb == 0) return "0 dB";
+        return "−" + (Math.abs(halfDb) / 2) + (Math.abs(halfDb) % 2 == 1 ? ".5" : "") + " dB";
+    }
+
+    /** What the "Preamp" button says: the choice in force for the curve shown. */
+    static String preampText(EqSpec spec) {
+        return "Preamp · " + (spec.peak ? "Curve peak" : spec.manual ? levelText(spec.preamp) : "Auto");
+    }
+
+    /** The one line under the choices, in the Equalizer page's own words. */
+    static String preampNote(EqSpec spec) {
+        int positive = 0;
+        for (int gain : spec.gains) positive += Math.max(0, gain);
+        if (spec.manual) {
+            return positive + spec.preamp > 0 ? "Boosts may clip. Lower the manual level if you hear distortion."
+                    : "0 dB adds no overall reduction. Move left to reduce the level.";
+        }
+        return spec.peak ? "Curve peak lowers the level by the curve's highest point, so it stays at 0 dB or below."
+                : "Auto reduces the overall level by the sum of your boosts.";
+    }
+
+    /** The "Preamp" window over the panel: Auto, Curve peak or Manual with its level. A change is written like a fader's. */
+    private void openPreamp() {
+        if (preampWindow != null || frame == null || !usable) return;
+        FrameLayout shade = new FrameLayout(context);
+        shade.setBackgroundColor(Palette.alpha(Ui.SHADOW, 150));
+        shade.setClickable(true);
+        shade.setOnClickListener(view -> closePreamp());
+        LinearLayout box = Ui.column(context);
+        box.setBackground(new Ui.PixelBox(context, Ui.SURFACE, Ui.STROKE, 2, 3, false));
+        box.setPadding(dp(12), dp(8), dp(15), dp(15));
+        box.setClickable(true); // A touch on the window never closes it.
+        LinearLayout header = Ui.row(context);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(Ui.title(context, "Preamp", 17), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView close = Ui.title(context, "×", 24);
+        close.setGravity(Gravity.CENTER);
+        close.setContentDescription("Close the preamp window");
+        close.setOnClickListener(view -> closePreamp());
+        close.setFocusable(false); // B closes it, as it closes the panel.
+        header.addView(close, new LinearLayout.LayoutParams(dp(44), dp(40)));
+        box.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout modes = Ui.row(context);
+        String[] names = {"Auto", "Curve peak", "Manual"};
+        for (int index = 0; index < names.length; index++) {
+            final int mode = index;
+            preampModes[index] = quiet(Ui.chip(context, names[index]));
+            preampModes[index].setOnClickListener(view -> {
+                EqSpec spec = shown();
+                spec.peak = mode == 1;
+                spec.manual = mode == 2;
+                preampChanged();
+                queue(0);
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+            if (index > 0) params.setMarginStart(dp(6));
+            modes.addView(preampModes[index], params);
+        }
+        Ui.add(box, modes, 4);
+        LinearLayout levelRow = Ui.row(context);
+        levelRow.addView(Ui.label(context, "Manual level", 13, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 1));
+        preampValue = Ui.label(context, "0 dB", 13, Ui.ACCENT);
+        levelRow.addView(preampValue, new LinearLayout.LayoutParams(-2, -2));
+        Ui.add(box, levelRow, 10);
+        preampSlider = Ui.slider(context, 48, false);
+        preampSlider.setFocusable(padOn());
+        preampSlider.setFocusableInTouchMode(false);
+        preampSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                if (!fromUser || syncing) return;
+                shown().preamp = progress - 48;
+                preampChanged();
+                if (!tracking) queue(writeDelay());
+            }
+            @Override public void onStartTrackingTouch(SeekBar view) {
+                tracking = true;
+                handler.removeCallbacks(submit);
+            }
+            @Override public void onStopTrackingTouch(SeekBar view) {
+                tracking = false;
+                if (anyDirty()) queue(writeDelay());
+            }
+        });
+        Ui.add(box, preampSlider, 0);
+        preampNote = Ui.label(context, "", 12, Ui.MUTED);
+        Ui.add(box, preampNote, 4);
+        shade.addView(box, new FrameLayout.LayoutParams(dp(380), -2, Gravity.CENTER));
+        preampWindow = shade;
+        frame.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        // While it is open the controller stays inside it.
+        column.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        showPreamp();
+        if (padOn()) focusPreamp();
+    }
+
+    private void preampChanged() {
+        edited();
+        showPreamp();
+        markPreset();
+    }
+
+    private void focusPreamp() {
+        EqSpec spec = shown();
+        Button chosen = preampModes[spec.peak ? 1 : spec.manual ? 2 : 0];
+        if (chosen != null) chosen.requestFocusFromTouch();
+    }
+
+    private void showPreamp() {
+        if (preampChip != null) preampChip.setText(preampText(shown()));
+        if (preampWindow == null) return;
+        EqSpec spec = shown();
+        int chosen = spec.peak ? 1 : spec.manual ? 2 : 0;
+        for (int index = 0; index < preampModes.length; index++) {
+            preampModes[index].setSelected(index == chosen);
+            preampModes[index].setEnabled(usable);
+        }
+        boolean before = syncing;
+        syncing = true;
+        preampSlider.setProgress(spec.preamp + 48);
+        syncing = before;
+        preampSlider.setEnabled(usable && spec.manual);
+        preampValue.setText(levelText(spec.preamp));
+        String note = preampNote(spec);
+        preampNote.setText(note);
+        preampNote.setTextColor(note.startsWith("Boosts may clip") ? Ui.ACCENT : Ui.MUTED);
+    }
+
+    private void closePreamp() {
+        if (preampWindow == null) return;
+        frame.removeView(preampWindow);
+        preampWindow = null;
+        column.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        if (padOn() && preampChip != null) preampChip.requestFocus();
+    }
+
+    /** B: closes the "Preamp" window when it is open, and says so; the host closes the panel otherwise. */
+    boolean back() {
+        if (preampWindow == null) return false;
+        closePreamp();
+        return true;
     }
 
     private interface Preset { boolean apply(); }
@@ -361,6 +572,7 @@ final class OverlayEq {
 
     /** The first controller press: leave touch mode and start on the first fader. */
     void focusFirst() {
+        if (preampWindow != null) { focusPreamp(); return; }
         if (faders.length > 0 && faders[0] != null) faders[0].requestFocusFromTouch();
     }
 
@@ -403,15 +615,54 @@ final class OverlayEq {
      * Offers the "i" beside On. For a panel opened from the volume bar: there is no route tile
      * beside it to say what is playing.
      */
+    private Button visualiserChip;
+    private Runnable visualiserOpener;
+
+    /** Offers "Visualiser" in the header; the host opens it. Only where the host found it can run. */
+    void offerVisualiser(Runnable opener) {
+        visualiserOpener = opener;
+        if (visualiserChip != null && opener != null) visualiserChip.setVisibility(View.VISIBLE);
+    }
+
     void showRouteInfo(java.util.function.Supplier<RouteOverlayStatus> reader) {
         routeReader = reader;
         if (infoChip != null && reader != null) infoChip.setVisibility(View.VISIBLE);
     }
 
+    /** The host has started its look at opening; {@link #routeFound} ends it. */
+    void routeChecking() { routeChecking = true; }
+
+    private static String shownName(int path) { return path == ALL ? "all paths" : SystemEqPanel.PATH_NAMES[path] + " curve"; }
+
     /**
-     * A tap on "i": one read-only look at what is playing, shown as the route tile's two lines.
-     * A second tap hides them. Nothing repeats by itself. The look runs on a thread of its own,
-     * so an EQ change never waits behind it.
+     * The host's look at opening has ended. The panel moves to the path that is playing, unless a
+     * path was picked by hand meanwhile; the note under the state line becomes the look's own; and
+     * the answer is kept for the "i", which shows it without reading again. {@code status} is null
+     * for a look that got no answer.
+     */
+    void routeFound(RouteOverlayStatus status, int playing, String note) {
+        if (disposed) return;
+        routeChecking = false;
+        routeAnswer = routeSaid(status);
+        if (routeInfo != null && routeInfo.getVisibility() == View.VISIBLE && !routeReading) routeInfo.setText(routeAnswer + "\n" + ROUTE_AGAIN);
+        String said = String.valueOf(state.getText());
+        boolean noted = openingNote != null && said.endsWith("\n" + openingNote);
+        if (noted) said = said.substring(0, said.length() - openingNote.length() - 1);
+        openingNote = pathPicked ? null : note;
+        if (!pathPicked && playing >= 0 && playing <= 2 && playing != path) {
+            said = said.replace("On · " + shownName(path) + " shown", "On · " + shownName(playing) + " shown");
+            path = playing;
+        }
+        // The note goes back only under the plain line it stood under.
+        if (noted && openingNote != null) said += "\n" + openingNote;
+        state.setText(said);
+        show();
+    }
+
+    /**
+     * A tap on "i" shows what the look at opening found, without reading again; a second tap hides
+     * it. While that look still runs the lines say so and fill in when it ends. Only a panel that
+     * had no look at opening reads here.
      */
     private void toggleRouteInfo() {
         if (routeInfo.getVisibility() == View.VISIBLE) {
@@ -419,20 +670,36 @@ final class OverlayEq {
             return;
         }
         routeInfo.setVisibility(View.VISIBLE);
-        if (routeReading || routeReader == null) return;
+        if (routeReading) return;
+        if (routeAnswer != null) routeInfo.setText(routeAnswer + "\n" + ROUTE_AGAIN);
+        else if (routeChecking) routeInfo.setText(routeReading());
+        else readRoute();
+    }
+
+    /**
+     * One read-only look at what is playing, shown as the route tile's two lines: on the user's own
+     * tap on those lines, and nowhere else. Nothing repeats by itself. The look runs on a thread of
+     * its own, so an EQ change never waits behind it.
+     */
+    private void readRoute() {
+        if (routeReading || routeChecking || routeReader == null) return;
         routeReading = true;
-        routeInfo.setText(ROUTE_READING);
+        routeInfo.setText(routeReading());
+        final String unread = routeUnread();
         new Thread(() -> {
             String said;
             try {
-                said = routeSaid(routeReader.get());
+                // A look that got no answer (the lock still taken, a fault) is said plainly, not as "trying again".
+                RouteOverlayStatus found = routeReader.get();
+                said = RouteOverlayStatus.answered(found) ? routeSaid(found) : unread;
             } catch (RuntimeException failed) {
-                said = ROUTE_UNREAD;
+                said = unread;
             }
             final String shown = said;
             handler.post(() -> {
                 routeReading = false;
-                if (!disposed) routeInfo.setText(shown);
+                routeAnswer = shown;
+                if (!disposed) routeInfo.setText(shown + "\n" + ROUTE_AGAIN);
             });
         }, "eq-panel-route").start();
     }
@@ -455,6 +722,19 @@ final class OverlayEq {
     private void read() {
         if (disposed || busy) return;
         setBusy(true);
+        if (headphones) {
+            worker.execute(() -> {
+                RootClient.Result result = root.inspectUsbEq();
+                handler.post(() -> {
+                    setBusy(false);
+                    if (disposed) return;
+                    takeHeadphones(result, true);
+                    if (finishedClosing()) return;
+                    if (pending) queue(0);
+                });
+            });
+            return;
+        }
         final long before = SystemEqPanel.WRITES.get();
         worker.execute(() -> {
             RootClient.Result result = root.inspectSystemEq();
@@ -492,6 +772,33 @@ final class OverlayEq {
         if (!usable) { pending = false; finishedClosing(); return; }
         pending = false;
         setBusy(true);
+        if (headphones) {
+            final EqSpec mine = specs[0].copy();
+            final boolean on = enabled;
+            state.setText("Writing…");
+            worker.execute(() -> {
+                RootClient.Result result = root.setUsbEq(on, mine.manual || mine.peak, mine.level(), mine.gains);
+                handler.post(() -> {
+                    setBusy(false);
+                    Map<String, String> data = MainActivity.parseStatus(result.output);
+                    boolean failed = result.timedOut || result.exitCode != 0 || "0".equals(data.get("success"));
+                    if (!failed) {
+                        // What the Equalizer page shows next: the setting and the switch as written here.
+                        HeadphoneEqPanel.store(preferences, mine);
+                        preferences.edit().putBoolean(HeadphoneEqPanel.ON, on).apply();
+                        if (mine.equals(specs[0])) dirty[0] = false;
+                        if (on == enabled) powerDirty = false;
+                    }
+                    HeadphoneEqPanel.overlayWrote();
+                    if (disposed) return;
+                    takeHeadphones(result, false);
+                    if (failed && closing) pending = false; // A failed write is not repeated by itself.
+                    if (pending || anyDirty() && !failed && !tracking) queue(0);
+                    finishedClosing();
+                });
+            });
+            return;
+        }
         final boolean stale = seenWrites != SystemEqPanel.WRITES.get();
         final EqSpec[] mine = {specs[0].copy(), specs[1].copy(), specs[2].copy()};
         final boolean[] edited = dirty.clone();
@@ -573,7 +880,11 @@ final class OverlayEq {
      * included, as the Equalizer page does, so one setting is left everywhere.
      */
     private void edited() {
-        if (path == ALL) {
+        // The user is working on this path: the look's answer no longer moves the panel.
+        pathPicked = true;
+        if (headphones) {
+            dirty[0] = true;
+        } else if (path == ALL) {
             for (int index = 1; index < specs.length; index++) specs[index].set(specs[0]);
             dirty[0] = dirty[1] = dirty[2] = true;
         } else {
@@ -611,6 +922,34 @@ final class OverlayEq {
             return "Earlier five-band settings are active. Open the Equalizer page in the app once.";
         }
         return null;
+    }
+
+    /** Shows one answer of the headphone EQ backend. A setting changed here and not yet written is kept. */
+    private void takeHeadphones(RootClient.Result result, boolean inspect) {
+        Map<String, String> data = MainActivity.parseStatus(result.output);
+        boolean failed = result.timedOut || result.exitCode != 0 || "0".equals(data.get("success"));
+        boolean supported = "1".equals(data.get("usb_eq_supported"));
+        // The backend's own word that the Headphone EQ is not there (never a busy or failed read):
+        // the host opens the Speaker EQ in this panel's place.
+        if (inspect && refused != null && RouteOverlayStatus.usbRefused(result.output, result.timedOut)) {
+            final Runnable tell = refused;
+            refused = null;
+            handler.post(tell);
+        }
+        // Before its first use the backend holds nothing: the page's own stored setting stays.
+        boolean holds = data.containsKey("usb_eq_gains") && !"never_used".equals(data.get("usb_eq_status"));
+        if (supported && holds) {
+            if (!dirty[0]) specs[0].set(HeadphoneEqPanel.backendSpec(data, specs[0]));
+            if (!powerDirty) enabled = "1".equals(data.get("usb_eq_enabled"));
+        } else if (supported && inspect && !powerDirty) {
+            enabled = preferences.getBoolean(HeadphoneEqPanel.ON, false);
+        }
+        if (inspect) loaded = supported;
+        usable = loaded && supported;
+        String text = HeadphoneEqPanel.describe(data, failed, result.timedOut, enabled);
+        state.setText(text);
+        state.setTextColor(!supported || result.timedOut || text.contains("not heard") || text.startsWith("Could not") ? Ui.ACCENT : Ui.MUTED);
+        show();
     }
 
     /** Shows one backend answer. */
@@ -654,9 +993,10 @@ final class OverlayEq {
         for (int index = 0; index < pathChips.length; index++) pathChips[index].setSelected(index - 1 == path);
         for (Button chip : presetChips) chip.setEnabled(usable);
         boolean linked = specs[0].sameSound(specs[1]) && specs[0].sameSound(specs[2]);
-        allWarning.setVisibility(path == ALL && !linked ? View.VISIBLE : View.GONE);
+        allWarning.setVisibility(!headphones && path == ALL && !linked ? View.VISIBLE : View.GONE);
         showPower();
         showValues();
+        showPreamp();
         startFocus();
     }
 

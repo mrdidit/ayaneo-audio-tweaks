@@ -137,7 +137,8 @@ def accepted_hashes(profile):
     rows = re.findall(r'\{"(\w+)", "([0-9a-f]{64})", (\d+)u\}', text)
     result = {int(mask): digest for name, digest, mask in rows if name == profile}
     # Masks 32 to 63 are the same files with the ULL volume stage's unkeyed rows left out (0.8.1).
-    assert sorted(result) == list(range(64)), 'Unexpected factory DSP hash table'
+    # Masks 64 to 127, DMG 0708 only: the same files with the USB headphone filter stage added (0.12.8).
+    assert sorted(result) == list(range(128 if profile == '0708' else 64)), 'Unexpected factory DSP hash table'
     return result
 
 

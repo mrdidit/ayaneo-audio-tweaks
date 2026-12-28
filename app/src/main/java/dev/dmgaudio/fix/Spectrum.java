@@ -27,7 +27,43 @@ final class Spectrum {
     /** {@code decibels} is null when the helper ended: the bars fall to empty. */
     interface Listener { void onLevels(double[] decibels); }
 
+    /** The sound itself, for the visualiser: mono 16-bit at the helper's rate, on the reading thread. */
+    interface Sound {
+        void onSound(short[] samples);
+        /** The hottest processor and graphics chip sensor, in thousandths of a degree; -1 for none. */
+        void onHeat(int cpu, int gpu);
+    }
+
+    /** One helper line of temperatures: "heat" and two whole numbers; null for anything else. */
+    static int[] parseHeat(String line) {
+        String[] parts = line.trim().split(" ");
+        if (parts.length != 3 || !"heat".equals(parts[0])) return null;
+        try {
+            return new int[]{Integer.parseInt(parts[1]), Integer.parseInt(parts[2])};
+        } catch (NumberFormatException wrong) {
+            return null;
+        }
+    }
+
     private static final List<Listener> LISTENERS = new ArrayList<>();
+    /** At most one; the helper sends the sound only while this is set. */
+    private static volatile Sound sound;
+
+    static void sound(Sound wanted) { sound = wanted; }
+
+    /** One helper line of sound: "pcm" and 16-bit little-endian samples in Base64; null for anything else. */
+    static short[] parseSound(String line) {
+        if (!line.startsWith("pcm ")) return null;
+        try {
+            byte[] bytes = java.util.Base64.getDecoder().decode(line.substring(4).trim());
+            if (bytes.length == 0 || bytes.length % 2 != 0) return null;
+            short[] out = new short[bytes.length / 2];
+            for (int i = 0; i < out.length; i++) out[i] = (short) ((bytes[2 * i] & 0xFF) | (bytes[2 * i + 1] << 8));
+            return out;
+        } catch (IllegalArgumentException wrong) {
+            return null;
+        }
+    }
 
     /**
      * The user's sensitivity for the bars: dB added to the device's lift in the helper, so a band that
@@ -267,11 +303,24 @@ final class Spectrum {
             String line;
             double[] curve = null;
             double sent = 0;
+            boolean soundSent = false;
             int count = 0;
             java.io.OutputStream toHelper = process.getOutputStream();
             android.media.AudioManager audio = (android.media.AudioManager) app.getSystemService(android.content.Context.AUDIO_SERVICE);
             while ((line = lines.readLine()) != null) {
+                short[] samples = parseSound(line);
+                if (samples != null) {
+                    Sound to = sound;
+                    if (to != null) to.onSound(samples);
+                    continue;
+                }
                 double[] levels = parseLevels(line);
+                int[] heat = levels == null ? parseHeat(line) : null;
+                if (heat != null) {
+                    Sound to = sound;
+                    if (to != null) to.onHeat(heat[0], heat[1]);
+                    continue;
+                }
                 if (levels == null) {
                     double[] named = parseCurve(line);
                     if (named != null) curve = named;
@@ -282,6 +331,18 @@ final class Spectrum {
                 // The bars level, the switch and the volume step are looked at here, and a change goes
                 // to the running helper: no restart, the bars do not drop.
                 if (count++ % WATCH_LINES != 0 || toHelper == null) continue;
+                // The sound itself is asked for only while the visualiser wants it.
+                boolean soundWanted = sound != null;
+                if (soundWanted != soundSent) {
+                    try {
+                        toHelper.write((soundWanted ? "pcm 1\n" : "pcm 0\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                        toHelper.flush();
+                        soundSent = soundWanted;
+                    } catch (java.io.IOException closed) {
+                        toHelper = null;
+                        continue;
+                    }
+                }
                 int step = 0;
                 try {
                     if (audio != null) step = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);

@@ -11,7 +11,7 @@
 
 A root Android app that makes the built-in speakers of AYANEO handhelds sound better. It supports the Pocket DMG, Pocket EVO, Pocket S mini, Pocket FIT Elite, Pocket ACE and Pocket S2 Pro.
 
-Version 0.12.0 adds eight seasonal themes for Christmas. They are a look only: the sound of every supported device is the same as in 0.11.0. It also fixes the Speaker EQ panel opening on the wrong tab when two audio paths were open at once.
+Version 0.13.0 adds a ten-band Headphone EQ for USB headphones on the Pocket DMG (0708) and an experimental music visualiser on the Pocket DMG. It also fixes the Speaker EQ switching itself off when headphones were pulled during a game.
 
 What it gives you:
 
@@ -23,7 +23,7 @@ What it gives you:
 
 The project is unofficial and is not affiliated with AYANEO. Formerly released as "DMG Audio Fix"; the package name (`dev.dmgaudio.fix`) and the Magisk module (`dmg_audio_fix`) are unchanged, so newer releases install over older ones and keep saved selections.
 
-Current version: 0.12.0.
+Current version: 0.13.0.
 
 ## Contents
 
@@ -33,8 +33,10 @@ Current version: 0.12.0.
 - [Requirements](#requirements)
 - [Features](#features)
   - [Speaker EQ](#speaker-eq)
+  - [Headphone EQ over USB](#headphone-eq-over-usb)
   - [Tweaks](#tweaks)
   - [Themed volume bar](#themed-volume-bar)
+  - [Visualiser](#visualiser)
   - [Diagnostics](#diagnostics)
   - [Interface and settings](#interface-and-settings)
 - [How it works](#how-it-works)
@@ -42,9 +44,11 @@ Current version: 0.12.0.
 - [Restore and removal](#restore-and-removal)
 - [Permissions and privacy](#permissions-and-privacy)
 - [Building from source](#building-from-source)
+- [Current limitations](#current-limitations)
 - [Verification status](#verification-status)
 - [Development plan](#development-plan)
 - [License](#license)
+- [Credits](#credits)
 
 ## Screenshots
 
@@ -97,6 +101,7 @@ Notes per device:
 - **Pocket S2 Pro and ACE.** The GameWindow 1.5.110 (code 230) that came with the AYASettings 1.1.118 update is accepted on both, beside the version each had before.
 - **Pocket S2 Pro.** The factory tuning cuts bass on both game paths and filters the Media path, so the bass switch there reads Disable factory cuts and removes all of them at once; the Speaker EQ then does the shaping. Remove Media volume reduction takes away its −4.5 dB on the Media path.
 - **The same GameWindow version can be a different file.** Ayaneo has shipped different GameWindow files under one version number (1.5.110, code 230). The app checks the exact file, not the number, so after an Ayaneo update it can say "Unknown AYA GameWindow version" although the version is listed here. Nothing is wrong with the device then: the new file needs an update of this app, and the device shows as supported again once that update is installed.
+- **Headphone EQ over USB.** Pocket DMG on firmware 0708 only, as a trial. On the other devices and on the DMG's 0303 firmware the option is not shown.
 
 On other firmware and on other devices the app can still export a compatibility report (see [Diagnostics](#diagnostics)).
 
@@ -139,6 +144,17 @@ Available on the Pocket DMG (0708 and 0303), Pocket EVO 0708, Pocket S mini 0123
   - **When the tile cannot tell.** A single failed route check is retried before the tile shows it; repeated failures are shown. While the Speaker EQ is being written, or the audio backend is busy, the tile keeps its last answer and looks again a moment later; it says the route status is out of date only after 30 seconds without an answer.
 
 Accepted routes are speaker routes with a 44.1 or 48 kHz stereo source, as PCM (16, 24 or 32-bit) or a music codec decoded by the DSP (MP3, AAC, FLAC, ALAC, APE, WMA, Vorbis). On the direct PCM and compressed offload outputs of the Media path, 88.2, 96, 176.4 and 192 kHz sources and mono sources are accepted as well: the filters run after the converter to the speaker's 48 kHz stereo. Headphones, Bluetooth, other sample rates and unknown routes are left untouched.
+
+### Headphone EQ over USB
+
+On the Pocket DMG (0708). A trial.
+
+- **Headphone EQ over USB** on the Tweaks page adds one filter stage to the USB output in the app's calibration file. It needs **Apply selections** and a restart, also to switch it off again.
+- With it on, the USB output runs at 24 bit instead of 32, because the DSP passes the stage over at 32 bit.
+- The **Equalizer** page then offers **Speakers / USB headphones** and follows the plug. The headphone side has its own **Headphone EQ** switch, ten faders, the presets, your own presets (one list shared with the speakers) and **Preamp** with Auto, Curve peak and Manual.
+- It works on every path over USB: Primary, ULL and Media, at 44.1 to 384 kHz.
+- The curve is written again by a small background worker while USB headphones are plugged in, because the DSP forgets it when the last USB stream closes.
+- One curve serves all USB headphones.
 
 ### Tweaks
 
@@ -192,6 +208,7 @@ On every supported device, experimental, off by default. The switch is on the Tw
 With it on, a volume key shows a slim bar in the theme's colours instead of Android's volume panel: one block per volume step, the current step marked with its number, nothing lit at mute. **Position** places it at the top, bottom, left or right. Holding a key keeps stepping. Only media volume is handled; during a call Android's own panel appears. The bar stays for 3 seconds. With a seasonal theme the blocks form a picture and the step number is left out.
 
 - **Speaker EQ from the bar.** A small **EQ** block sits at the end of the bar. A tap on it, or volume up and volume down pressed together, opens the Speaker EQ panel over the game or player, without the floating tile. The panel opens on the path that is playing; when more than one path is open it opens on Media while music plays and says so in its status line. A tap on **i** beside "On" shows what is playing.
+- **USB headphones on the Pocket DMG.** With USB headphones in, the panel opens on the Headphone EQ, and its **i** reads, for example, "USB headphones · ULL", then the rate and bit depth and the Headphone EQ's state.
 - **Pocket DMG.** The DMG has no volume keys. Its wheel belongs to Ayaneo's GameWindow, which changes the volume itself and draws its own strip on the right edge; Android gives the wheel's presses to GameWindow whatever the app does. So on the DMG the app does not draw a bar of its own. It redraws GameWindow's volume strip, brightness strip and function picker in the theme's colours, through an Android overlay in the app's Magisk module: rows of blocks that light with the level, an **EQ** label under the volume strip that opens the Speaker EQ panel by a tap, and pixel icons and lettering in the picker. There is no Position choice and no two-key shortcut. The look needs **Apply selections** and one restart; after that the switch, a change of theme, **Restore** and **Remove everything from this device** take effect at once. It is drawn for GameWindow 1.5.110 (code 230) only: with another GameWindow the app shows its bar over GameWindow's strip instead, and GameWindow's own look returns by itself if Ayaneo updates it. What GameWindow does is unchanged: the position of the strip, how long it stays, and the animation of the picker are its own.
 
   ![The Pocket DMG's volume and brightness strips in all eight themes](screenshots/dmg-strips-themes.png)
@@ -210,6 +227,16 @@ With it on, a volume key shows a slim bar in the theme's colours instead of Andr
 - **Updates.** Before installing an update from an APK file, switch the bar off, and on again afterwards. An update from inside the app needs nothing. If the bar was on and an update switched it off, the app switches it on again the next time the Tweaks page is opened.
 - **If Android does not know the service yet,** the switch says so and asks for one restart.
 - **Restore original settings** and **Remove everything** switch the bar off.
+
+### Visualiser
+
+On the Pocket DMG. Experimental.
+
+- Music visuals drawn from the sound that is playing, opened with the **Visualiser** button on the Speaker EQ panel, also over a game.
+- It shows MilkDrop presets from a folder of your own, chosen with **Visualiser presets folder** on the Tweaks page. The app reads that folder and nothing else. No presets come with the app.
+- A preset browser with folders, favourites, hidden presets and a "Crashed" list; auto change; a sleep timer; a usage panel with frame rate, CPU, GPU and battery figures; "Visualisation Settings" with a "Controls" screen.
+- **Visualiser button combination:** one button, or two held together, that open it from anywhere. It works only while **Themed volume bar** is on. Every button still reaches the game.
+- A preset that crashes the drawing engine is put on the "Crashed" list and passed over next time. A file is deleted only when you ask for it there, and the app asks first.
 
 ### Diagnostics
 
@@ -288,7 +315,7 @@ The app also declares one accessibility service, used only for the themed volume
 
 The app's only network connection is the update check. It contacts GitHub only (`api.github.com` and the release downloads of `github.com/mrdidit/ayaneo-audio-tweaks`), only when you tap Check for updates, Download and install, or, with "Notify me about updates" on, once a day at the chosen hour. The request sends no personal or device data: no query, no account, and a fixed user agent (`AyaneoAudioTweaks-update-check`). The only web link is a card at the end of the Settings page, which opens in the browser only after a confirmation.
 
-There are no third-party runtime dependencies.
+The app carries one third-party library, projectM 4.1.8, which draws the visualiser. It is used on the Pocket DMG only, makes no network connection, and its licence texts are in the APK.
 
 ## Building from source
 
@@ -303,9 +330,19 @@ python3 tools/package_release.py          # release folder named after the versi
 - The build script downloads the official Android API 35 platform and build tools when no SDK is present, on Linux or Windows.
 - The native EQ helper is built from `tools/native` with a pinned clang (`DMG_EQ_CLANG` and `DMG_EQ_LLD` select others; `DMG_JAVA_HOME` selects a JDK).
 - The sample music's native library is kept in the tree and rebuilt by `tools/build_tune_native.py` when an Android NDK is present.
+- The visualiser's library, `libprojectM-4.so`, is kept in the tree and rebuilt by `tools/build_visualiser.py`, which needs an Android NDK and the projectM 4.1.8 source (see `THIRD-PARTY-NOTICES.md`).
 - Releases must be signed with the same key for updates to install over earlier versions.
 
 The offline test suite covers the calibration generator byte for byte, the backend scripts, the native helper against a mocked transport, and the interface logic. It does not touch a device.
+
+## Current limitations
+
+- The Headphone EQ over USB is on the Pocket DMG (0708) only. The other devices do not detect USB headphones and show no hint about it.
+- Bluetooth and 3.5 mm headphones have no EQ on any device.
+- One curve serves all USB headphones.
+- The visualiser is on the Pocket DMG only.
+- Pocket DMG: with a music player on Media, pulling USB headphones can still make the Speaker EQ ask for a restore. **Restore** on the Equalizer page brings it back. Seen once, on 26 December.
+- Pocket DMG: after long use with several plug cycles, a game over USB headphones can land on Primary instead of ULL until the device is restarted. The panel's **i** shows the path. Seen on one day, cause not found.
 
 ## Verification status
 
@@ -317,6 +354,7 @@ The app changes the factory audio processing on a small number of exact firmware
 - **Checked on version 0.9.0 before its release:** the release build was installed and checked on a Pocket DMG (0708 and 0303), a Pocket EVO, a Pocket S mini, a Pocket FIT Elite, a Pocket ACE and a Pocket S2 Pro. On the S2 Pro that included Restore original settings, Remove everything and a fresh install. On a Pocket DMG the Accessibility entry was tried by hand: Android refused to switch it on as a restricted setting, also after "Allow restricted settings".
 - **Checked on version 0.11.0 before its release:** the release build was installed and checked on a Pocket DMG (0708 and 0303), a Pocket EVO, a Pocket S mini, a Pocket FIT Elite, a Pocket ACE and a Pocket S2 Pro. On the DMG that included the retro strips and picker in GameWindow, the switch off and on without a restart, and a change of theme.
 - **Checked on version 0.12.0 before its release:** the release build was installed and checked on a Pocket DMG (0708) and a Pocket ACE: a seasonal theme with its tree and snowfall, the Equalizer page and the volume bar, an ordinary theme, the sound, and the Speaker EQ panel opened from the bar.
+- **Checked before the 0.13.0 release, on its test builds:** on a Pocket DMG (0708) the Headphone EQ over USB, the visualiser, and the Speaker EQ carrying on after USB headphones were pulled during a game; on a Pocket S2 Pro and a Pocket FIT Elite the same with 3.5 mm headphones; on a Pocket ACE the Speaker EQ with a USB output plugged in and out. Not checked on this version: Pocket DMG (0303), Pocket EVO, Pocket S mini, and Bluetooth headphones disconnecting during a game.
 - **Pocket S2 Pro (1126):** set up and used on the device before the 0.9.0 release. The tweaks were applied and read back after a restart, 24-bit output was read on the primary output, a game was read on the Ultra low latency path with the Speaker EQ on it, the spectrum bars follow the volume, a game coming back from the background did not pop, and the game audio path was switched to Primary. The themed volume bar was used in all four positions, switched off and on, and through a restart.
 - **Pocket S mini (0123):** the tweaks were applied and load after a restart, and the Speaker EQ and the spectrum bars are in use there through the app.
 - **Exact volume for low latency games and the return pop:** heard and recorded on a Pocket DMG (0708) on 2026-12-13 and 2026-12-14, with a game on the low latency path. With the switch on and the calibration of versions up to 0.8.0 the speakers popped when the game came back; with the calibration 0.8.1 loads there was no pop, and the volume keys worked as before with the switch on and off. The files for the Pocket DMG 0303, EVO, S mini and ACE are made by the same five-byte change. With version 0.8.1 installed and the tweaks applied by the app, a game coming back was listened to on a Pocket DMG (0708 and 0303), an EVO, an S mini and an ACE: no pop on any of them.
@@ -330,12 +368,14 @@ Use at own risk. Speaker protection, limiters and hardware compressors are not d
 
 ## Development plan
 
-- **More audio paths.** The Media switch and the Media curve of the Speaker EQ cover every Media output: deep buffer, direct PCM (used by the stock Music app, read live on a DMG 0708 on 2026-12-07) and compressed offload. Still outside the app: VoIP calls, the haptics output and headphones.
+- **More audio paths.** The Media switch and the Media curve of the Speaker EQ cover every Media output: deep buffer, direct PCM (used by the stock Music app, read live on a DMG 0708 on 2026-12-07) and compressed offload. Still outside the app: VoIP calls, the haptics output and headphones. The one exception among headphones is the Headphone EQ over USB on the Pocket DMG.
 
 ## License
 
-The app's own code, scripts and tests are under the [MIT License](LICENSE). The licence does not cover the AYANEO factory audio files kept in this repository for the build and the tests (calibration, mixer, policy and volume files under `diagnostics/`, `EVO/` and `app/src/main/assets/payload/config/`, and the files the app derives from them); those remain AYANEO's. The Jersey 15 typeface is under its own licence, see [Credits](#credits).
+The app's own code, scripts and tests are under the [MIT License](LICENSE). The licence does not cover the AYANEO factory audio files kept in this repository for the build and the tests (calibration, mixer, policy and volume files under `diagnostics/`, `EVO/` and `app/src/main/assets/payload/config/`, and the files the app derives from them); those remain AYANEO's. The Jersey 15 typeface is under its own licence, see [Credits](#credits). The visualiser's library file, `libprojectM-4.so`, is not under the MIT licence either: it is projectM, under the GNU LGPL 2.1, see [Credits](#credits) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Credits
 
 The interface typeface is Jersey 15, under the SIL Open Font License 1.1; the licence text is included in the APK next to the font. On the Pocket DMG the module also holds sixteen small overlay packages for GameWindow, `dev.dmgaudio.fix.wheelstrip` and one for each further theme; each carries the same font with its licence text.
+
+The visualiser is drawn by [projectM](https://github.com/projectM-visualizer/projectm) 4.1.8 (commit `4967dc003e5206d7df3ff447287f7609c47d2343`), an unchanged copy under the GNU LGPL 2.1, shipped as its own library file beside the app's MIT code. Its licence texts are in the APK and in `THIRD-PARTY-NOTICES.md`, its source is attached to each release that carries it, and `tools/build_visualiser.py` builds it from that source.

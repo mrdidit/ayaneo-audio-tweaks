@@ -1833,5 +1833,192 @@
       "63": "06a5315f5960b0608fd9a04b13b5fde2326ee5b234a7920f1bf9e9a9558a664c"
     },
     "limits": "Five bytes of the variant of mask - 32: the unkeyed rows of the ULL volume stage (b00000c6/450b, b000014a/48b5) are left out, so the stage does not open at 0 dB. Heard and recorded on a Pocket DMG 0708 only."
+  },
+  "usb_stage": {
+    "mask_bit": 64,
+    "asset": "usb-stage.pool",
+    "asset_sha256": "2923ee78cfca257023e0d426e08cfc95126bf84ce315ae5b4f6f8f25f387555d",
+    "subgraph": "0xb0000097",
+    "module": "0x7001014",
+    "instance": "0x4935",
+    "sgit_insert": 196658,
+    "sgit_bytes_hex": "1410000735490000",
+    "pool_start": 213270,
+    "pool_size_offset": 213266,
+    "values": [
+      {
+        "offset": 186670,
+        "value": 26596
+      },
+      {
+        "offset": 196606,
+        "value": 56
+      },
+      {
+        "offset": 196614,
+        "value": 6
+      }
+    ],
+    "pointers": [
+      {
+        "offset": 1406,
+        "delta": 0
+      },
+      {
+        "offset": 2302,
+        "delta": 788
+      },
+      {
+        "offset": 2322,
+        "delta": 2452
+      },
+      {
+        "offset": 2550,
+        "delta": 4116
+      },
+      {
+        "offset": 2570,
+        "delta": 6852
+      },
+      {
+        "offset": 2670,
+        "delta": 9860
+      },
+      {
+        "offset": 4026,
+        "delta": 11948
+      },
+      {
+        "offset": 4194,
+        "delta": 14620
+      },
+      {
+        "offset": 4458,
+        "delta": 17712
+      },
+      {
+        "offset": 4482,
+        "delta": 20384
+      },
+      {
+        "offset": 4698,
+        "delta": 23056
+      },
+      {
+        "offset": 4914,
+        "delta": 26100
+      },
+      {
+        "offset": 4938,
+        "delta": 28724
+      },
+      {
+        "offset": 5082,
+        "delta": 31348
+      },
+      {
+        "offset": 6002,
+        "delta": 34020
+      },
+      {
+        "offset": 6026,
+        "delta": 35824
+      },
+      {
+        "offset": 6050,
+        "delta": 49188
+      },
+      {
+        "offset": 6074,
+        "delta": 50992
+      },
+      {
+        "offset": 6098,
+        "delta": 52892
+      },
+      {
+        "offset": 6122,
+        "delta": 37644
+      },
+      {
+        "offset": 6146,
+        "delta": 39448
+      },
+      {
+        "offset": 8946,
+        "delta": 41316
+      },
+      {
+        "offset": 8974,
+        "delta": 45276
+      }
+    ],
+    "variants": {
+      "64": "f305fa0901c69408fc162d7e724bc4771fe2fab2e4d7b3f13097df67a1d17d77",
+      "65": "a147b2678ab74e71fb9fd08b1fc489daefb590f8df258cdc93150155e935ffb8",
+      "66": "d980daf45a34869ddb171a2ef73240dab6acd9f93949f246b085c63601bec9a5",
+      "67": "24777e58b0b90bbdd51d9964fca825b9aba26a166cd7398860d90ac34d22d7e4",
+      "68": "3f52cdf1ff20771c265673f9c3a14d7da703ff2c0d390f1b3e3baac6db9c8d99",
+      "69": "b0f65a6fa4b09c52083343912225b03364333af60118d3799f5f02ee14096bb4",
+      "70": "1eda1ca010b36f62d745a2c22d53175a97d078bd0f0d7ed8d88bcdd991cf3ea4",
+      "71": "ad0fbde4f8b53a7472aa226121753deaf497e6cb2fe3b8806dafb380d2e846f1",
+      "72": "380ef662ced05507e94b202a0f64d0fe91af9484bd2965f4462db934c7272212",
+      "73": "74aa51e9dc3c06d24494a6a42bbebd994b2f6e03a034bec089355a5488267d70",
+      "74": "6578891256c1a2f9ac1cf0ef54f30cd57c3f50012c4453eb00d2d790c2ce9b84",
+      "75": "3b3b6eb772216100bf98e16c4cee024707400236c97b44188437df0b5e933a54",
+      "76": "55c1d839b96b4620d16779e0153b00b55ee77a79b47a8cd0f9f2c53a838e0a9b",
+      "77": "03c27c7715bcf34450ee50613b1d563ecc8e705f7aff2e0d88b48993139998b5",
+      "78": "11c4c81e943948d4b73f09aea1d54fcfe214fec6c49b7a2693495f59a92c8ad6",
+      "79": "4e1993d3233e0bb206c846b24d8cb4404870f568b2bb95ced4c4d42f25bb0fb1",
+      "80": "a411c34624f6af20b58e69650b216e579aeccc11607b3d405a3b7f6b469c3103",
+      "81": "3df2a914a03a782047cb509672f70c40abbbe936bbb98a567f559596615e4234",
+      "82": "75c6b1d245bf880d57a4d8f695a262791c8971a7696ed646a070cfb3bdfb6ea0",
+      "83": "780c97b3fdac46547bdb3e37d3497ab54470e14985eb42eb89dd54d5f5a09938",
+      "84": "9fdd507c4e279beeb8f64a541494179c61973d385d6ae2a9c8551e7c376e4d6d",
+      "85": "f60d58d25725e9d34eb4bdf979c8ef3eb51331241ba4c97c3b65e29ed26c9545",
+      "86": "17e494b03e1ec61e70a257688ef3c185290311d34e86cf662c047044cd97991e",
+      "87": "0576d6a4c84877b8d75abd6cfbd089451de8e69404cca166a94d039134ef31ad",
+      "88": "2b721cf1e974da5dbc709b14607dc261ad64aec1f12949530eeadf1befd7ffc5",
+      "89": "a944a0d44328d93f4df6e3fcc3da5c0bc7f2a7fa2d45f9cc97bc74e0f01a900c",
+      "90": "50665d9ecafaabb1308e269f743d8bf1198aeb9bc056733f91979759323d65c0",
+      "91": "cfdbdb4fa4bcee390c6366e71b46aa19b179fa0964c4e7807d7efea4ab1efaeb",
+      "92": "dc23beee2ef5b7fe107bb1896c654132c3b21bdd422230919951f7c5237154fc",
+      "93": "a52b0ffbf7e8a126a5e32875f309aeb7e3906f6db6286cc8bd4dea02bd1e8b6e",
+      "94": "dfa6059afdba090a0d744baee443815b380e43d8fd73f4b2ab44e93bb9b620a4",
+      "95": "0fd09c65bf837adab147e75e60b6dc4b0d078f7d655e737710f5dbc5675bbc9b",
+      "96": "299ab15c2a9456893ab6228529b92604ee0088d82982e5e3f4952da10489ef7f",
+      "97": "2f6dc699277a3a713595da29f8ccb411abd601f6bd6d207cbffab14119b43b35",
+      "98": "7440cd6a3d2282ecf73ab775e4a0429d54f0f5b168553b6513b51c81e5c23a8e",
+      "99": "1f2c3a2c09861d10278423f0c12761999c84961464331a7fe3dbb1997f271e28",
+      "100": "fc7f578f4216e66977867db9a7200404916c22a1a21a211ead49bbbe1759ba94",
+      "101": "569add6eb45401970210f81efabf1181fa9aefdead16deed5c7dd4f1dc2c1567",
+      "102": "a65e0de30738abe99f1787742c1fdd236de8e5ac2f1006f505c3030e0650cf6c",
+      "103": "9004b60ce28d4684cabd8bfddd24062f52c08fe772af8ccb6596686d405f90c5",
+      "104": "beec72dc70751620e99e1805be742223015cccbea034e2a7b3d210b576d0cd61",
+      "105": "08f6a04c3e20f91a22d231a5ac35ca59b94f4fa7043d1daeaffbbbe4fc72b653",
+      "106": "3e5af90c6d0f3007a9bc78896e5d061836c06656f6e70ee5217787d67add2bd3",
+      "107": "b9d9d718f9e82ec59aa36806e81cabeb9c9d7175e4d79926c1edf1997c74e9b1",
+      "108": "e40416e7e2b686b03c86a34cd773b2b0a349508b5812be331a977c7bd8d6c2b5",
+      "109": "35ab8921ffa11b9630892b778caa63a22d075ccd996336b33ef5045f3513f203",
+      "110": "8a6be975896c3c5b2c1e49dcb246bb4873b56b79237d285b6402e690d463aa6c",
+      "111": "445068e005febe192f7ec387dfa0390727bb7f97165e927abbc00633d5ceb39e",
+      "112": "d3665469b3b4b10d9760050139527480c2dd97ac415ab6cbf1e97dd495329874",
+      "113": "e05edacfbd314a982c73cbf47f8c77d8a5d9638bf2345e32f1e3156ff20408d0",
+      "114": "0e196e5f1ee4bdf3e4ad315271a5e9740a204f8f2279d1303797131214e04274",
+      "115": "fe55e93d42d058914dd3cba272bbd7bdb50dcc11459ef59b67b96624b54bbfe6",
+      "116": "fd15c1d364aee6da0432d705a4906a20ad9fa0e63c6e4ce158c511590caa2347",
+      "117": "a7d00b0d1f9bf0370e8b65a64080285be443d088965bbfd566912014c81d63fb",
+      "118": "2df5322d83fd0805fed7131046a35425d7b00183197821ecea3657de93817845",
+      "119": "fd26e32837ddc131eab9af315c1e9f816e67cab0f231acaea13814bcf40c865c",
+      "120": "7bede1af509fa8a56ed8ae919920faa021dac508b7e07aacc252c399aaa0c90d",
+      "121": "4969863ef2522e779c9f9587edb891293ce6aaff0644ce05e7d4b97aa6f02873",
+      "122": "1465867e514741ba63740b7048e634596372b2e9a2ebaa50a240df09857044f5",
+      "123": "f07005cd0a955e65395190c06750aae74e81c1247bfdaf990fcb68f581d4c07c",
+      "124": "3dc7e729a59d73c5ad4e680b986c912abc07b3dfd80853694ad3f31a5713becd",
+      "125": "467093f662f36bd0c45e29f6a666688301286d9100514d08bd6dca7ea1e7b8e2",
+      "126": "56742b60713f15570e7f35de27db15e37006fa8f4c23520faf2ca3d8e15a4db8",
+      "127": "ad03998cc1b08ee0bee529dc0ae495afb6c7f60ff4d9d1bc548c73b99eeb7b64"
+    },
+    "limits": "The file of mask - 64 with one MSIIR module (no calibration entry) added to the USB device subgraph. It works when the USB end runs at 16 or 24 bit, so it goes with the resource manager variant that asks for 24 bit on USB. Heard on a Pocket DMG 0708 only."
   }
 }

@@ -229,7 +229,8 @@ class FactoryDspCalibrationTests(unittest.TestCase):
         self.assertEqual(native.read_text(), factory.render_native(manifests))
         native_rows = re.findall(r'\{"([^"]+)", "([0-9a-f]{64})", (\d+)u\}', native.read_text())
         # Six profiles here plus the FIT Elite, and since 0.8.1 the 32 open-level images of each of the six.
-        self.assertEqual(len(native_rows), 224 + 192)
+        # 0.12.8: plus the 64 images of the DMG 0708 with the USB headphone filter stage (mask bit 64).
+        self.assertEqual(len(native_rows), 224 + 192 + 64)
         lines = []
         for profile, manifest in self.manifests.items():
             self.assertEqual(manifest['factory_options_default'],
@@ -247,7 +248,15 @@ class FactoryDspCalibrationTests(unittest.TestCase):
                 lines.append(f'test "$(factory_dsp_hash_mask {profile} {digest})" = {mask} || exit 2')
             expected_masks = ' '.join(map(str, self.assets[profile]))
             lines.append(f'test "$(factory_dsp_masks {profile})" = "{expected_masks}" || exit 3')
-        for profile, value in (('0708', '64'), ('0303', '64'), ('evo0708', '64'), ('smini0123', '64'), ('ace0728', '64'),
+        # 0.12.8: mask bit 64 exists on the DMG 0708 alone (the USB headphone filter stage), up to 127.
+        usb = json.loads((ROOT / 'app/src/main/assets/payload/config/factory-dsp-variants.json').read_text())['usb_stage']['variants']
+        self.assertEqual(sorted(map(int, usb)), list(range(64, 128)))
+        for mask, digest in usb.items():
+            self.assertIn(('0708', digest, mask), native_rows)
+            lines.append(f'test "$(factory_dsp_profile_hash 0708 {mask})" = {digest} || exit 6')
+            lines.append(f'test "$(factory_dsp_hash_mask 0708 {digest})" = {mask} || exit 7')
+            lines.append(f'! factory_dsp_hash_mask 0303 {digest} || exit 8')
+        for profile, value in (('0708', '128'), ('0303', '64'), ('evo0708', '64'), ('smini0123', '64'), ('ace0728', '64'),
                                ('s2pro1126', '64'),
                                ('fitelite0409', '32'), ('fitelite0409', '63'),
                                ('unknown', '0'), ('0708', '-1'), ('0708', '08')):
@@ -342,9 +351,9 @@ class FactoryDspCalibrationTests(unittest.TestCase):
             ull_open.apply((ROOT / 'app/src/main/assets/payload/config/fitelite0409/QRD_DVT_acdb_cal.expander_31.acdb').read_bytes())
         # The backend sets the bit only with Exact volume for low latency games, and only where the profile has it.
         self.assertIn('if [ "${6:-0}" = 1 ] && ull_open_supported; then calibration_open=32; fi', backend)
-        self.assertIn('calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}" "${11:-0}")', backend)
-        self.assertIn('"$media_gain_unity" "$exact_volume_ull") || fail', backend)
-        self.assertIn('"${requested_media_gain_unity:-0}" "${requested_exact_volume_ull:-0}") || return', backend)
+        self.assertIn('calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}" "${11:-0}" "${13:-0}")', backend)
+        self.assertIn('"$media_gain_unity" "$exact_volume_ull" "$usb_eq") || fail', backend)
+        self.assertIn('"${requested_media_gain_unity:-0}" "${requested_exact_volume_ull:-0}" "${requested_usb_eq:-0}") || return', backend)
         self.assertIn('stage_calibration "$staged_expander_mask" "$STAGING/system/$ACDB_REL" || fail', backend)
         self.assertIn('[ "$(file_sha256 "$STAGING/system/$ACDB_REL")" = "$(expander_profile_hash "$staged_expander_mask")" ] || '
                       "fail 'Staged speaker calibration validation failed'", backend)

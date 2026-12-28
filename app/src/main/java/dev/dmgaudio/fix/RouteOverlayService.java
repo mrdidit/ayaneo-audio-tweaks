@@ -45,6 +45,8 @@ public final class RouteOverlayService extends Service {
     private static final String STOP = "dev.dmgaudio.fix.STOP_ROUTE_OVERLAY";
     /** From the themed volume bar: open the Speaker EQ panel, with or without the tile on screen. */
     static final String OPEN_EQ = "dev.dmgaudio.fix.OPEN_EQ_PANEL";
+    /** From the user's own buttons: the visualiser at once, with no panel before or after it. */
+    static final String OPEN_VISUALISER = "dev.dmgaudio.fix.OPEN_VISUALISER";
     private static final int NOTIFICATION_ID = 17;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -64,8 +66,13 @@ public final class RouteOverlayService extends Service {
     private int lastEqPath = -1;
     /** What the panel says about the path it opened on, or null; see RouteOverlayStatus.openedNote. */
     private String lastEqNote;
-    /** A look from the bar that found another audio operation running is taken again, this often and after this long. */
-    static final int OPEN_BUSY_RETRIES = 2;
+    /** A look for the panel without the tile that found no real answer is taken again, this often and after this long: about 4 s. */
+    /**
+     * How long a look asked for by the user waits its turn. The panel's own first read of the EQ can
+     * hold the app's audio commands for five seconds and more (seen on the Pocket DMG, 2026-12-26:
+     * 5.5 s), and a look that gave up after 3.6 s never ran at all.
+     */
+    static final long OPEN_WAIT_MS = 10000;
     static final long OPEN_BUSY_WAIT_MS = 400;
     private FrameLayout cover;
     private OverlayEq eqPanel;
@@ -110,6 +117,12 @@ public final class RouteOverlayService extends Service {
                 : displayContext;
         windows = overlayContext.getSystemService(WindowManager.class);
         overlayContext.registerComponentCallbacks(windowChanges);
+        try {
+            android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+            if (audio != null) audio.registerAudioDeviceCallback(outputs, handler);
+        } catch (RuntimeException unavailable) {
+            // Without it the panel still decides at opening, as before.
+        }
         NotificationManager manager = getSystemService(NotificationManager.class);
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Speaker route overlay",
                 NotificationManager.IMPORTANCE_LOW);
@@ -134,6 +147,23 @@ public final class RouteOverlayService extends Service {
             }
             panelOnly = true;
             openOnPlayingPath();
+            return START_NOT_STICKY;
+        }
+        if (intent != null && OPEN_VISUALISER.equals(intent.getAction())) {
+            if (visualiser != null || opening) return START_NOT_STICKY;
+            boolean trial = overlayContext.getSharedPreferences(EqPrefs.FILE, 0).getBoolean(VisualiserEngine.TRIAL, false);
+            // Started for this alone: the service ends with the visualiser, as it does with the panel.
+            if (tile == null && cover == null) panelOnly = true;
+            if (!trial) {
+                if (cover == null && panelOnly && tile == null) stopSelf();
+                return START_NOT_STICKY;
+            }
+            Spectrum.checkAvailable(overlayContext, available -> {
+                if (stopped) return;
+                // With the panel open the visualiser takes its place and gives it back; otherwise it comes and goes alone.
+                if (available && visualiser == null) openVisualiser(cover == null);
+                if (visualiser == null && cover == null && panelOnly && tile == null) stopSelf();
+            });
             return START_NOT_STICKY;
         }
         if (panelOnly) {
@@ -327,11 +357,22 @@ public final class RouteOverlayService extends Service {
         inFlight = true;
         if (!shown) render(RouteOverlayStatus.checking());
         worker.execute(() -> {
-            RootClient.Result result = root.inspectRouteOverlay();
-            RouteOverlayStatus status = RouteOverlayStatus.parse(result.exitCode, result.output, result.timedOut);
+            // With USB headphones in use the tile shows their output and the Headphone EQ instead.
+            boolean phones = phones();
+            RootClient.Result asked = phones ? root.inspectUsbEqOverlay() : root.inspectRouteOverlay();
+            // The backend says the Headphone EQ is not there: the speakers' answer is shown instead.
+            final boolean refused = phones && RouteOverlayStatus.usbRefused(asked.output, asked.timedOut);
+            if (refused) {
+                phones = false;
+                asked = root.inspectRouteOverlay();
+            }
+            final RootClient.Result result = asked;
+            RouteOverlayStatus status = phones ? RouteOverlayStatus.usb(result.exitCode, result.output, result.timedOut)
+                    : RouteOverlayStatus.parse(result.exitCode, result.output, result.timedOut);
             handler.post(() -> {
                 inFlight = false;
                 if (stopped) return;
+                if (refused) headphonesRefused();
                 boolean busy = status.state == RouteOverlayStatus.State.BUSY;
                 // A read that failed once, while a real answer is shown, is retried before it is
                 // shown; one that fails again is shown. Root refusal is never held back.
@@ -380,6 +421,12 @@ public final class RouteOverlayService extends Service {
      */
     private void openEqPanel() {
         if (stopped || cover != null) return;
+        // The panel was asked for while the visualiser shows: it takes the visualiser's place.
+        if (visualiser != null) {
+            panelFollows = true;
+            visualiser.close(false);
+            panelFollows = false;
+        }
         boolean pad = overlayContext.getSharedPreferences(EqPrefs.FILE, 0).getBoolean(EqPrefs.OVERLAY_CONTROLLER, false);
         cover = new FrameLayout(overlayContext) {
             // With the controller on: B (or Back) closes the panel once nothing inside used it,
@@ -403,7 +450,8 @@ public final class RouteOverlayService extends Service {
                 if (super.dispatchKeyEvent(event)) return true;
                 if (code != android.view.KeyEvent.KEYCODE_BUTTON_B && code != android.view.KeyEvent.KEYCODE_BACK
                         && code != android.view.KeyEvent.KEYCODE_ESCAPE) return false;
-                if (event.getAction() == android.view.KeyEvent.ACTION_UP) closeEqPanel();
+                // B first closes the "Preamp" window when it is open, then the panel.
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP && (eqPanel == null || !eqPanel.back())) closeEqPanel();
                 return true;
             }
         };
@@ -414,11 +462,22 @@ public final class RouteOverlayService extends Service {
         cover.setFocusable(false);
         cover.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
         eqPanel = new OverlayEq(overlayContext, root, this::closeEqPanel);
-        View panel = eqPanel.build(lastEqPath);
-        eqPanel.noteOpening(lastEqNote);
+        // While USB headphones are in use the panel is the Headphone EQ's; unplugged, the Speaker EQ's as always.
+        final boolean phones = phones();
+        eqPanel.onRefused(this::headphonesRefused);
+        View panel = eqPanel.build(phones ? OverlayEq.HEADPHONES : lastEqPath);
+        if (!phones) eqPanel.noteOpening(lastEqNote);
+        // The visualiser: a trial, where the device is named for it and has the sound helper.
+        if (overlayContext.getSharedPreferences(EqPrefs.FILE, 0).getBoolean(VisualiserEngine.TRIAL, false)) {
+            final OverlayEq asked = eqPanel;
+            Spectrum.checkAvailable(overlayContext, available -> {
+                if (available && eqPanel == asked && !stopped) asked.offerVisualiser(this::openVisualiser);
+            });
+        }
         // Opened from the volume bar, with no route tile to say what is playing: the panel offers its own "i".
+        // For USB headphones it shows what the route tile would: the output's rate and the Headphone EQ.
         if (panelOnly && tile == null) {
-            eqPanel.showRouteInfo(this::lookAtRoute);
+            eqPanel.showRouteInfo(phones ? this::lookAtHeadphonesUntilAnswered : this::lookUntilAnswered);
         }
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(dp(560), -2, Gravity.CENTER);
         panelParams.setMargins(dp(12), dp(12), dp(12), dp(12));
@@ -469,33 +528,113 @@ public final class RouteOverlayService extends Service {
         }
     }
 
+    /**
+     * The look for a panel without the tile. The Speaker EQ's own worker holds the audio lock for
+     * seconds at a time, and the panel's own first read holds the app's audio commands, so one look
+     * often finds them taken: it is taken again every OPEN_BUSY_WAIT_MS while they are taken or
+     * playback is just changing, for OPEN_WAIT_MS at most. A look that failed for good (refused root, a fault, no answer in time) is not repeated.
+     * Read only, like every look.
+     */
+    private RouteOverlayStatus lookUntilAnswered() { return lookUntilAnswered(this::lookAtRoute); }
+
+    private RouteOverlayStatus lookAtHeadphonesUntilAnswered() {
+        return lookUntilAnswered(() -> {
+            RootClient.Result result = root.inspectUsbEqOverlay();
+            return RouteOverlayStatus.usbForInfo(result.exitCode, result.output, result.timedOut);
+        });
+    }
+
+    /** Waits its turn behind the app's other audio commands, for OPEN_WAIT_MS at most. */
+    private RouteOverlayStatus lookUntilAnswered(java.util.function.Supplier<RouteOverlayStatus> look) {
+        long until = android.os.SystemClock.uptimeMillis() + OPEN_WAIT_MS;
+        RouteOverlayStatus status = look.get();
+        while (RouteOverlayStatus.worthAgain(status) && !stopped && android.os.SystemClock.uptimeMillis() < until) {
+            android.os.SystemClock.sleep(OPEN_BUSY_WAIT_MS);
+            status = look.get();
+        }
+        return status;
+    }
+
+    /** The headphone backend said the Headphone EQ is not there; forgotten when an output is plugged in or pulled. */
+    private boolean headphonesRefused;
+
+    /** USB headphones are in use and their EQ is there: the tile and the panel are theirs. */
+    private boolean phones() { return !headphonesRefused && HeadphoneEqPanel.inUse(this); }
+
+    private void headphonesRefused() {
+        if (stopped || headphonesRefused) return;
+        headphonesRefused = true;
+        turnPanel();
+    }
+
+    /** The panel is closing only to open again for the other output: the service stays. */
+    private boolean turning;
+
+    /** An open panel that shows the wrong output is opened again for the right one. */
+    private void turnPanel() {
+        if (stopped || cover == null || eqPanel == null || eqPanel.headphones() == phones()) return;
+        turning = true;
+        closeEqPanel();
+        turning = false;
+        if (tile != null) openEqPanel(); else openOnPlayingPath();
+    }
+
+    /** Plugged in or pulled while the panel is open: it follows at once, with no tap. */
+    private final android.media.AudioDeviceCallback outputs = new android.media.AudioDeviceCallback() {
+        @Override public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] added) { outputsChanged(); }
+        @Override public void onAudioDevicesRemoved(android.media.AudioDeviceInfo[] removed) { outputsChanged(); }
+    };
+
+    private void outputsChanged() {
+        if (stopped) return;
+        // Another output may be another answer: the backend is asked again.
+        headphonesRefused = false;
+        turnPanel();
+    }
+
+    /**
+     * From the volume bar, with no tile: the panel opens at once on the path used last and says that
+     * it is checking. The look goes on behind it; its answer moves the panel to the path that is
+     * playing, unless the user has picked a path meanwhile, and is what the panel's "i" then shows.
+     */
     private void openOnPlayingPath() {
-        opening = true;
+        if (phones()) {
+            // The Headphone EQ has no paths to look for: its panel opens at once.
+            openEqPanel();
+            if (cover == null && panelOnly && tile == null) stopSelf();
+            return;
+        }
+        lastEqPath = -1;
+        lastEqNote = RouteOverlayStatus.CHECKING_NOTE;
+        openEqPanel();
+        if (cover == null || eqPanel == null) {
+            if (cover == null && panelOnly && tile == null) stopSelf();
+            return;
+        }
+        final OverlayEq asked = eqPanel;
+        asked.routeChecking();
         worker.execute(() -> {
-            int path = -1;
             RouteOverlayStatus status = null;
+            int path = -1;
             try {
-                status = lookAtRoute();
-                // Another audio operation (a Speaker EQ write, the tile's own look) held the lock: look again shortly.
-                for (int again = 0; again < OPEN_BUSY_RETRIES && status.state == RouteOverlayStatus.State.BUSY && !stopped; again++) {
-                    android.os.SystemClock.sleep(OPEN_BUSY_WAIT_MS);
-                    status = lookAtRoute();
-                }
+                status = lookUntilAnswered();
+                // An answer that is none (still busy, a fault) counts as not read.
+                if (!RouteOverlayStatus.answered(status)) status = null;
                 path = RouteOverlayStatus.opensOn(status, musicActive());
             } catch (RuntimeException failed) {
-                // The panel opens on the path used last, and says so.
+                // The panel stays on the path used last, and says so.
                 status = null;
             }
+            final RouteOverlayStatus found = status;
             final int playing = path;
             final String note = RouteOverlayStatus.openedNote(status, path);
             handler.post(() -> {
-                opening = false;
                 if (stopped) return;
                 // A tile started meanwhile keeps its own answer.
                 if (tile == null) lastEqPath = playing;
                 if (tile == null) lastEqNote = note;
-                openEqPanel();
-                if (cover == null && panelOnly && tile == null) stopSelf();
+                // The panel that asked may be closed by now, or another one open.
+                if (eqPanel == asked) asked.routeFound(found, playing, note);
             });
         });
     }
@@ -511,6 +650,31 @@ public final class RouteOverlayService extends Service {
         }
     }
 
+    private Visualiser visualiser;
+    /** The visualiser is being closed for the panel that opens next: the service stays. */
+    private boolean panelFollows;
+
+    /** The panel closes and the visualiser takes the screen. Closed by the user, it gives the panel back. */
+    private void openVisualiser() { openVisualiser(false); }
+
+    /** {@code alone}: opened by the user's own buttons with no panel, so closing it opens none. */
+    private void openVisualiser(boolean alone) {
+        if (stopped || visualiser != null) return;
+        Visualiser opening = new Visualiser(overlayContext, windows, back -> {
+            visualiser = null;
+            if (stopped || panelFollows) return;
+            if (back && !alone) openEqPanel();
+            if (cover == null && panelOnly && tile == null) stopSelf();
+        });
+        if (!opening.open()) return;
+        visualiser = opening;
+        // The panel goes, the service stays: a service started only for the panel would stop with it.
+        boolean only = panelOnly;
+        panelOnly = false;
+        closeEqPanel();
+        panelOnly = only;
+    }
+
     private void closeEqPanel() {
         if (cover == null) return;
         if (eqPanel != null) eqPanel.close();
@@ -518,7 +682,7 @@ public final class RouteOverlayService extends Service {
         if (cover.isAttachedToWindow()) windows.removeView(cover);
         cover = null;
         Sfx.mute(false);
-        if (panelOnly && tile == null) stopSelf();
+        if (panelOnly && tile == null && !turning) stopSelf();
     }
 
     private void render(RouteOverlayStatus status) {
@@ -569,8 +733,15 @@ public final class RouteOverlayService extends Service {
         handler.removeCallbacksAndMessages(null);
         // This dedicated command only reads route metadata, so interruption is safe.
         worker.shutdownNow();
+        if (visualiser != null) visualiser.close(false);
         closeEqPanel();
         if (overlayContext != null) overlayContext.unregisterComponentCallbacks(windowChanges);
+        try {
+            android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+            if (audio != null) audio.unregisterAudioDeviceCallback(outputs);
+        } catch (RuntimeException ignored) {
+            // Never registered, or the audio service is gone with the device shutting down.
+        }
         if (tile != null && tile.isAttachedToWindow()) windows.removeView(tile);
         tile = null;
         stopForeground(STOP_FOREGROUND_REMOVE);

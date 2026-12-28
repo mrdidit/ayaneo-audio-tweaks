@@ -67,6 +67,70 @@ factory_dsp_profile_hash() {
         0708:61) printf '%s\n' 1530b9d979ea54e43428d4f0becb9102e124b3b617ade874427a52bd843e76e3;;
         0708:62) printf '%s\n' 35cff688f181ee57d766f77e47bb2774a9fa46f1c516abf0d6f3be9f0cea1147;;
         0708:63) printf '%s\n' 06a5315f5960b0608fd9a04b13b5fde2326ee5b234a7920f1bf9e9a9558a664c;;
+        0708:64) printf '%s\n' f305fa0901c69408fc162d7e724bc4771fe2fab2e4d7b3f13097df67a1d17d77;;
+        0708:65) printf '%s\n' a147b2678ab74e71fb9fd08b1fc489daefb590f8df258cdc93150155e935ffb8;;
+        0708:66) printf '%s\n' d980daf45a34869ddb171a2ef73240dab6acd9f93949f246b085c63601bec9a5;;
+        0708:67) printf '%s\n' 24777e58b0b90bbdd51d9964fca825b9aba26a166cd7398860d90ac34d22d7e4;;
+        0708:68) printf '%s\n' 3f52cdf1ff20771c265673f9c3a14d7da703ff2c0d390f1b3e3baac6db9c8d99;;
+        0708:69) printf '%s\n' b0f65a6fa4b09c52083343912225b03364333af60118d3799f5f02ee14096bb4;;
+        0708:70) printf '%s\n' 1eda1ca010b36f62d745a2c22d53175a97d078bd0f0d7ed8d88bcdd991cf3ea4;;
+        0708:71) printf '%s\n' ad0fbde4f8b53a7472aa226121753deaf497e6cb2fe3b8806dafb380d2e846f1;;
+        0708:72) printf '%s\n' 380ef662ced05507e94b202a0f64d0fe91af9484bd2965f4462db934c7272212;;
+        0708:73) printf '%s\n' 74aa51e9dc3c06d24494a6a42bbebd994b2f6e03a034bec089355a5488267d70;;
+        0708:74) printf '%s\n' 6578891256c1a2f9ac1cf0ef54f30cd57c3f50012c4453eb00d2d790c2ce9b84;;
+        0708:75) printf '%s\n' 3b3b6eb772216100bf98e16c4cee024707400236c97b44188437df0b5e933a54;;
+        0708:76) printf '%s\n' 55c1d839b96b4620d16779e0153b00b55ee77a79b47a8cd0f9f2c53a838e0a9b;;
+        0708:77) printf '%s\n' 03c27c7715bcf34450ee50613b1d563ecc8e705f7aff2e0d88b48993139998b5;;
+        0708:78) printf '%s\n' 11c4c81e943948d4b73f09aea1d54fcfe214fec6c49b7a2693495f59a92c8ad6;;
+        0708:79) printf '%s\n' 4e1993d3233e0bb206c846b24d8cb4404870f568b2bb95ced4c4d42f25bb0fb1;;
+        0708:80) printf '%s\n' a411c34624f6af20b58e69650b216e579aeccc11607b3d405a3b7f6b469c3103;;
+        0708:81) printf '%s\n' 3df2a914a03a782047cb509672f70c40abbbe936bbb98a567f559596615e4234;;
+        0708:82) printf '%s\n' 75c6b1d245bf880d57a4d8f695a262791c8971a7696ed646a070cfb3bdfb6ea0;;
+        0708:83) printf '%s\n' 780c97b3fdac46547bdb3e37d3497ab54470e14985eb42eb89dd54d5f5a09938;;
+        0708:84) printf '%s\n' 9fdd507c4e279beeb8f64a541494179c61973d385d6ae2a9c8551e7c376e4d6d;;
+        0708:85) printf '%s\n' f60d58d25725e9d34eb4bdf979c8ef3eb51331241ba4c97c3b65e29ed26c9545;;
+        0708:86) printf '%s\n' 17e494b03e1ec61e70a257688ef3c185290311d34e86cf662c047044cd97991e;;
+        0708:87) printf '%s\n' 0576d6a4c84877b8d75abd6cfbd089451de8e69404cca166a94d039134ef31ad;;
+        0708:88) printf '%s\n' 2b721cf1e974da5dbc709b14607dc261ad64aec1f12949530eeadf1befd7ffc5;;
+        0708:89) printf '%s\n' a944a0d44328d93f4df6e3fcc3da5c0bc7f2a7fa2d45f9cc97bc74e0f01a900c;;
+        0708:90) printf '%s\n' 50665d9ecafaabb1308e269f743d8bf1198aeb9bc056733f91979759323d65c0;;
+        0708:91) printf '%s\n' cfdbdb4fa4bcee390c6366e71b46aa19b179fa0964c4e7807d7efea4ab1efaeb;;
+        0708:92) printf '%s\n' dc23beee2ef5b7fe107bb1896c654132c3b21bdd422230919951f7c5237154fc;;
+        0708:93) printf '%s\n' a52b0ffbf7e8a126a5e32875f309aeb7e3906f6db6286cc8bd4dea02bd1e8b6e;;
+        0708:94) printf '%s\n' dfa6059afdba090a0d744baee443815b380e43d8fd73f4b2ab44e93bb9b620a4;;
+        0708:95) printf '%s\n' 0fd09c65bf837adab147e75e60b6dc4b0d078f7d655e737710f5dbc5675bbc9b;;
+        0708:96) printf '%s\n' 299ab15c2a9456893ab6228529b92604ee0088d82982e5e3f4952da10489ef7f;;
+        0708:97) printf '%s\n' 2f6dc699277a3a713595da29f8ccb411abd601f6bd6d207cbffab14119b43b35;;
+        0708:98) printf '%s\n' 7440cd6a3d2282ecf73ab775e4a0429d54f0f5b168553b6513b51c81e5c23a8e;;
+        0708:99) printf '%s\n' 1f2c3a2c09861d10278423f0c12761999c84961464331a7fe3dbb1997f271e28;;
+        0708:100) printf '%s\n' fc7f578f4216e66977867db9a7200404916c22a1a21a211ead49bbbe1759ba94;;
+        0708:101) printf '%s\n' 569add6eb45401970210f81efabf1181fa9aefdead16deed5c7dd4f1dc2c1567;;
+        0708:102) printf '%s\n' a65e0de30738abe99f1787742c1fdd236de8e5ac2f1006f505c3030e0650cf6c;;
+        0708:103) printf '%s\n' 9004b60ce28d4684cabd8bfddd24062f52c08fe772af8ccb6596686d405f90c5;;
+        0708:104) printf '%s\n' beec72dc70751620e99e1805be742223015cccbea034e2a7b3d210b576d0cd61;;
+        0708:105) printf '%s\n' 08f6a04c3e20f91a22d231a5ac35ca59b94f4fa7043d1daeaffbbbe4fc72b653;;
+        0708:106) printf '%s\n' 3e5af90c6d0f3007a9bc78896e5d061836c06656f6e70ee5217787d67add2bd3;;
+        0708:107) printf '%s\n' b9d9d718f9e82ec59aa36806e81cabeb9c9d7175e4d79926c1edf1997c74e9b1;;
+        0708:108) printf '%s\n' e40416e7e2b686b03c86a34cd773b2b0a349508b5812be331a977c7bd8d6c2b5;;
+        0708:109) printf '%s\n' 35ab8921ffa11b9630892b778caa63a22d075ccd996336b33ef5045f3513f203;;
+        0708:110) printf '%s\n' 8a6be975896c3c5b2c1e49dcb246bb4873b56b79237d285b6402e690d463aa6c;;
+        0708:111) printf '%s\n' 445068e005febe192f7ec387dfa0390727bb7f97165e927abbc00633d5ceb39e;;
+        0708:112) printf '%s\n' d3665469b3b4b10d9760050139527480c2dd97ac415ab6cbf1e97dd495329874;;
+        0708:113) printf '%s\n' e05edacfbd314a982c73cbf47f8c77d8a5d9638bf2345e32f1e3156ff20408d0;;
+        0708:114) printf '%s\n' 0e196e5f1ee4bdf3e4ad315271a5e9740a204f8f2279d1303797131214e04274;;
+        0708:115) printf '%s\n' fe55e93d42d058914dd3cba272bbd7bdb50dcc11459ef59b67b96624b54bbfe6;;
+        0708:116) printf '%s\n' fd15c1d364aee6da0432d705a4906a20ad9fa0e63c6e4ce158c511590caa2347;;
+        0708:117) printf '%s\n' a7d00b0d1f9bf0370e8b65a64080285be443d088965bbfd566912014c81d63fb;;
+        0708:118) printf '%s\n' 2df5322d83fd0805fed7131046a35425d7b00183197821ecea3657de93817845;;
+        0708:119) printf '%s\n' fd26e32837ddc131eab9af315c1e9f816e67cab0f231acaea13814bcf40c865c;;
+        0708:120) printf '%s\n' 7bede1af509fa8a56ed8ae919920faa021dac508b7e07aacc252c399aaa0c90d;;
+        0708:121) printf '%s\n' 4969863ef2522e779c9f9587edb891293ce6aaff0644ce05e7d4b97aa6f02873;;
+        0708:122) printf '%s\n' 1465867e514741ba63740b7048e634596372b2e9a2ebaa50a240df09857044f5;;
+        0708:123) printf '%s\n' f07005cd0a955e65395190c06750aae74e81c1247bfdaf990fcb68f581d4c07c;;
+        0708:124) printf '%s\n' 3dc7e729a59d73c5ad4e680b986c912abc07b3dfd80853694ad3f31a5713becd;;
+        0708:125) printf '%s\n' 467093f662f36bd0c45e29f6a666688301286d9100514d08bd6dca7ea1e7b8e2;;
+        0708:126) printf '%s\n' 56742b60713f15570e7f35de27db15e37006fa8f4c23520faf2ca3d8e15a4db8;;
+        0708:127) printf '%s\n' ad03998cc1b08ee0bee529dc0ae495afb6c7f60ff4d9d1bc548c73b99eeb7b64;;
         0303:0) printf '%s\n' 28d2e528e44bf9abb5167c6cc065f9e7ed1a9329b2c28a5288b9f35c72298a34;;
         0303:1) printf '%s\n' a94cdd8defee8713bb1a231fa70de2d9882cd9d77b4a0445d69e808d2c73e8fc;;
         0303:2) printf '%s\n' f40bae0129eb2648899dc2f0bf6285842a05ce014584325072b35b98a31db504;;
@@ -488,6 +552,70 @@ factory_dsp_hash_mask() {
         0708:1530b9d979ea54e43428d4f0becb9102e124b3b617ade874427a52bd843e76e3) printf '%s\n' 61;;
         0708:35cff688f181ee57d766f77e47bb2774a9fa46f1c516abf0d6f3be9f0cea1147) printf '%s\n' 62;;
         0708:06a5315f5960b0608fd9a04b13b5fde2326ee5b234a7920f1bf9e9a9558a664c) printf '%s\n' 63;;
+        0708:f305fa0901c69408fc162d7e724bc4771fe2fab2e4d7b3f13097df67a1d17d77) printf '%s\n' 64;;
+        0708:a147b2678ab74e71fb9fd08b1fc489daefb590f8df258cdc93150155e935ffb8) printf '%s\n' 65;;
+        0708:d980daf45a34869ddb171a2ef73240dab6acd9f93949f246b085c63601bec9a5) printf '%s\n' 66;;
+        0708:24777e58b0b90bbdd51d9964fca825b9aba26a166cd7398860d90ac34d22d7e4) printf '%s\n' 67;;
+        0708:3f52cdf1ff20771c265673f9c3a14d7da703ff2c0d390f1b3e3baac6db9c8d99) printf '%s\n' 68;;
+        0708:b0f65a6fa4b09c52083343912225b03364333af60118d3799f5f02ee14096bb4) printf '%s\n' 69;;
+        0708:1eda1ca010b36f62d745a2c22d53175a97d078bd0f0d7ed8d88bcdd991cf3ea4) printf '%s\n' 70;;
+        0708:ad0fbde4f8b53a7472aa226121753deaf497e6cb2fe3b8806dafb380d2e846f1) printf '%s\n' 71;;
+        0708:380ef662ced05507e94b202a0f64d0fe91af9484bd2965f4462db934c7272212) printf '%s\n' 72;;
+        0708:74aa51e9dc3c06d24494a6a42bbebd994b2f6e03a034bec089355a5488267d70) printf '%s\n' 73;;
+        0708:6578891256c1a2f9ac1cf0ef54f30cd57c3f50012c4453eb00d2d790c2ce9b84) printf '%s\n' 74;;
+        0708:3b3b6eb772216100bf98e16c4cee024707400236c97b44188437df0b5e933a54) printf '%s\n' 75;;
+        0708:55c1d839b96b4620d16779e0153b00b55ee77a79b47a8cd0f9f2c53a838e0a9b) printf '%s\n' 76;;
+        0708:03c27c7715bcf34450ee50613b1d563ecc8e705f7aff2e0d88b48993139998b5) printf '%s\n' 77;;
+        0708:11c4c81e943948d4b73f09aea1d54fcfe214fec6c49b7a2693495f59a92c8ad6) printf '%s\n' 78;;
+        0708:4e1993d3233e0bb206c846b24d8cb4404870f568b2bb95ced4c4d42f25bb0fb1) printf '%s\n' 79;;
+        0708:a411c34624f6af20b58e69650b216e579aeccc11607b3d405a3b7f6b469c3103) printf '%s\n' 80;;
+        0708:3df2a914a03a782047cb509672f70c40abbbe936bbb98a567f559596615e4234) printf '%s\n' 81;;
+        0708:75c6b1d245bf880d57a4d8f695a262791c8971a7696ed646a070cfb3bdfb6ea0) printf '%s\n' 82;;
+        0708:780c97b3fdac46547bdb3e37d3497ab54470e14985eb42eb89dd54d5f5a09938) printf '%s\n' 83;;
+        0708:9fdd507c4e279beeb8f64a541494179c61973d385d6ae2a9c8551e7c376e4d6d) printf '%s\n' 84;;
+        0708:f60d58d25725e9d34eb4bdf979c8ef3eb51331241ba4c97c3b65e29ed26c9545) printf '%s\n' 85;;
+        0708:17e494b03e1ec61e70a257688ef3c185290311d34e86cf662c047044cd97991e) printf '%s\n' 86;;
+        0708:0576d6a4c84877b8d75abd6cfbd089451de8e69404cca166a94d039134ef31ad) printf '%s\n' 87;;
+        0708:2b721cf1e974da5dbc709b14607dc261ad64aec1f12949530eeadf1befd7ffc5) printf '%s\n' 88;;
+        0708:a944a0d44328d93f4df6e3fcc3da5c0bc7f2a7fa2d45f9cc97bc74e0f01a900c) printf '%s\n' 89;;
+        0708:50665d9ecafaabb1308e269f743d8bf1198aeb9bc056733f91979759323d65c0) printf '%s\n' 90;;
+        0708:cfdbdb4fa4bcee390c6366e71b46aa19b179fa0964c4e7807d7efea4ab1efaeb) printf '%s\n' 91;;
+        0708:dc23beee2ef5b7fe107bb1896c654132c3b21bdd422230919951f7c5237154fc) printf '%s\n' 92;;
+        0708:a52b0ffbf7e8a126a5e32875f309aeb7e3906f6db6286cc8bd4dea02bd1e8b6e) printf '%s\n' 93;;
+        0708:dfa6059afdba090a0d744baee443815b380e43d8fd73f4b2ab44e93bb9b620a4) printf '%s\n' 94;;
+        0708:0fd09c65bf837adab147e75e60b6dc4b0d078f7d655e737710f5dbc5675bbc9b) printf '%s\n' 95;;
+        0708:299ab15c2a9456893ab6228529b92604ee0088d82982e5e3f4952da10489ef7f) printf '%s\n' 96;;
+        0708:2f6dc699277a3a713595da29f8ccb411abd601f6bd6d207cbffab14119b43b35) printf '%s\n' 97;;
+        0708:7440cd6a3d2282ecf73ab775e4a0429d54f0f5b168553b6513b51c81e5c23a8e) printf '%s\n' 98;;
+        0708:1f2c3a2c09861d10278423f0c12761999c84961464331a7fe3dbb1997f271e28) printf '%s\n' 99;;
+        0708:fc7f578f4216e66977867db9a7200404916c22a1a21a211ead49bbbe1759ba94) printf '%s\n' 100;;
+        0708:569add6eb45401970210f81efabf1181fa9aefdead16deed5c7dd4f1dc2c1567) printf '%s\n' 101;;
+        0708:a65e0de30738abe99f1787742c1fdd236de8e5ac2f1006f505c3030e0650cf6c) printf '%s\n' 102;;
+        0708:9004b60ce28d4684cabd8bfddd24062f52c08fe772af8ccb6596686d405f90c5) printf '%s\n' 103;;
+        0708:beec72dc70751620e99e1805be742223015cccbea034e2a7b3d210b576d0cd61) printf '%s\n' 104;;
+        0708:08f6a04c3e20f91a22d231a5ac35ca59b94f4fa7043d1daeaffbbbe4fc72b653) printf '%s\n' 105;;
+        0708:3e5af90c6d0f3007a9bc78896e5d061836c06656f6e70ee5217787d67add2bd3) printf '%s\n' 106;;
+        0708:b9d9d718f9e82ec59aa36806e81cabeb9c9d7175e4d79926c1edf1997c74e9b1) printf '%s\n' 107;;
+        0708:e40416e7e2b686b03c86a34cd773b2b0a349508b5812be331a977c7bd8d6c2b5) printf '%s\n' 108;;
+        0708:35ab8921ffa11b9630892b778caa63a22d075ccd996336b33ef5045f3513f203) printf '%s\n' 109;;
+        0708:8a6be975896c3c5b2c1e49dcb246bb4873b56b79237d285b6402e690d463aa6c) printf '%s\n' 110;;
+        0708:445068e005febe192f7ec387dfa0390727bb7f97165e927abbc00633d5ceb39e) printf '%s\n' 111;;
+        0708:d3665469b3b4b10d9760050139527480c2dd97ac415ab6cbf1e97dd495329874) printf '%s\n' 112;;
+        0708:e05edacfbd314a982c73cbf47f8c77d8a5d9638bf2345e32f1e3156ff20408d0) printf '%s\n' 113;;
+        0708:0e196e5f1ee4bdf3e4ad315271a5e9740a204f8f2279d1303797131214e04274) printf '%s\n' 114;;
+        0708:fe55e93d42d058914dd3cba272bbd7bdb50dcc11459ef59b67b96624b54bbfe6) printf '%s\n' 115;;
+        0708:fd15c1d364aee6da0432d705a4906a20ad9fa0e63c6e4ce158c511590caa2347) printf '%s\n' 116;;
+        0708:a7d00b0d1f9bf0370e8b65a64080285be443d088965bbfd566912014c81d63fb) printf '%s\n' 117;;
+        0708:2df5322d83fd0805fed7131046a35425d7b00183197821ecea3657de93817845) printf '%s\n' 118;;
+        0708:fd26e32837ddc131eab9af315c1e9f816e67cab0f231acaea13814bcf40c865c) printf '%s\n' 119;;
+        0708:7bede1af509fa8a56ed8ae919920faa021dac508b7e07aacc252c399aaa0c90d) printf '%s\n' 120;;
+        0708:4969863ef2522e779c9f9587edb891293ce6aaff0644ce05e7d4b97aa6f02873) printf '%s\n' 121;;
+        0708:1465867e514741ba63740b7048e634596372b2e9a2ebaa50a240df09857044f5) printf '%s\n' 122;;
+        0708:f07005cd0a955e65395190c06750aae74e81c1247bfdaf990fcb68f581d4c07c) printf '%s\n' 123;;
+        0708:3dc7e729a59d73c5ad4e680b986c912abc07b3dfd80853694ad3f31a5713becd) printf '%s\n' 124;;
+        0708:467093f662f36bd0c45e29f6a666688301286d9100514d08bd6dca7ea1e7b8e2) printf '%s\n' 125;;
+        0708:56742b60713f15570e7f35de27db15e37006fa8f4c23520faf2ca3d8e15a4db8) printf '%s\n' 126;;
+        0708:ad03998cc1b08ee0bee529dc0ae495afb6c7f60ff4d9d1bc548c73b99eeb7b64) printf '%s\n' 127;;
         0303:28d2e528e44bf9abb5167c6cc065f9e7ed1a9329b2c28a5288b9f35c72298a34) printf '%s\n' 0;;
         0303:a94cdd8defee8713bb1a231fa70de2d9882cd9d77b4a0445d69e808d2c73e8fc) printf '%s\n' 1;;
         0303:f40bae0129eb2648899dc2f0bf6285842a05ce014584325072b35b98a31db504) printf '%s\n' 2;;
@@ -865,6 +993,38 @@ factory_dsp_ull_open_edits() {
         ace0728) printf '%s\n' "76214:007 88142:007 116870:007 1414158:024 1428870:024";;
         smini0123) printf '%s\n' "74702:007 86630:007 114918:007 1338866:024 1353566:024";;
         s2pro1126) printf '%s\n' "78282:007 90742:007 122050:007 690358:024 698514:024";;
+        *) return 1;;
+    esac
+}
+# The same places with the stock bytes: the file of mask 32 becomes the stock file again, which
+# the app does not carry. Only where the USB headphone stage needs the stock file as its base.
+factory_dsp_ull_open_undo() {
+    case "$1" in
+        0708) printf '%s\n' "74694:015 86622:015 115298:015 1412322:030 1427034:030";;
+        *) return 1;;
+    esac
+}
+# The USB headphone filter stage (mask bit 64): how the file of mask - 64 becomes the file of the
+# mask. "<offset of the 8 bytes for SGIT> <offset of the POOL size> <POOL start> <size of the new
+# records> <their sha256>", offsets of the file before the change. Profiles without it return 1.
+factory_dsp_usb_stage() {
+    case "$1" in
+        0708) printf '%s\n' "196658 213266 213270 8 2923ee78cfca257023e0d426e08cfc95126bf84ce315ae5b4f6f8f25f387555d";;
+        *) return 1;;
+    esac
+}
+# The 8 bytes SGIT gains, as octal escapes for printf.
+factory_dsp_usb_stage_module() {
+    case "$1" in
+        0708) printf '%s\n' '\024\020\000\007\065\111\000\000';;
+        *) return 1;;
+    esac
+}
+# Four-byte values of the changed file, "<offset before the change>:<value>": constants first,
+# then after "+" the graph rows, whose value is the old POOL size plus the number given.
+factory_dsp_usb_stage_values() {
+    case "$1" in
+        0708) printf '%s\n' "186670:26596 196606:56 196614:6 + 1406:0 2302:788 2322:2452 2550:4116 2570:6852 2670:9860 4026:11948 4194:14620 4458:17712 4482:20384 4698:23056 4914:26100 4938:28724 5082:31348 6002:34020 6026:35824 6050:49188 6074:50992 6098:52892 6122:37644 6146:39448 8946:41316 8974:45276";;
         *) return 1;;
     esac
 }

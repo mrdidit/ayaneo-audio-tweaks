@@ -378,6 +378,51 @@ class SystemEqBackendTest(unittest.TestCase):
                 self.assertEqual(self.config()['enabled'], '0')
                 self.assertEqual(self.config()['restore_required'], '1')
 
+    def test_worker_keeps_why_it_stopped_and_nothing_else_changes(self):
+        # 0.12.12: proof for a stop seen on the DMG (2026-12-26). Only the worker's two give-ups write it.
+        kept = self.runtime.parent / 'speaker-eq-last-stop.txt'
+        self.on()
+        self.assertFalse(kept.exists())
+        response = self.miss_response('partial_or_blocked', 'parameter_read_or_route_changed', eq_changed_count='1')
+        self.native_response(response, 7)
+        self.assertEqual(self.tick(misses=2).returncode, 1)
+        self.assertEqual(self.config()['enabled'], '0')
+        self.assertEqual(self.config()['restore_required'], '1')
+        text = kept.read_text()
+        self.assertRegex(text, r'\Atime=\d+\nreason=helper\nmisses=2\nexit=7\n')
+        self.assertTrue(text.endswith(response), text)
+        self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+        self.assertFalse((self.runtime.parent / 'speaker-eq-last-stop.new').exists())
+        # Not inside the runtime folder: every build's check there refuses a file it does not know.
+        self.assertEqual(sorted(e.name for e in self.runtime.iterdir() if 'last-stop' in e.name), [])
+        # A clean miss that is taken again keeps nothing new, and neither does a round that went well.
+        (self.envdir / 'native-mode').write_text('ok')
+        self.on()
+        self.native_response(self.miss_response('waiting_for_stable_route', 'discovery_failed'), 5)
+        self.assertEqual(self.tick().returncode, 0)
+        (self.envdir / 'native-mode').write_text('ok')
+        self.assertEqual(self.tick(misses=1).returncode, 0)
+        self.assertEqual(kept.read_text(), text)
+        # A long answer is cut at 4 KiB, and a link in its place is left alone.
+        self.native_response(response + 'x' * 9000 + '\n', 7)
+        self.assertEqual(self.tick().returncode, 1)
+        self.assertEqual(kept.stat().st_size, 4096)
+        (self.envdir / 'native-mode').write_text('ok')
+        self.on()
+        kept.unlink()
+        target = self.envdir / 'elsewhere'
+        target.write_text('mine')
+        kept.symlink_to(target)
+        self.native_response(response, 7)
+        self.assertEqual(self.tick().returncode, 1)
+        self.assertEqual(self.config()['restore_required'], '1')
+        self.assertEqual(target.read_text(), 'mine')
+        kept.unlink()
+        script = self.script
+        self.assertEqual(script.count('eq_keep_stop '), 2)
+        self.assertEqual(script.count('"$BASE/speaker-eq-last-stop.'), 6)
+        self.assertNotIn('$EQ_RUNTIME/last-stop', script)
+
     def test_a_request_from_the_app_that_misses_is_still_reported_as_failed(self):
         # Only the worker repeats a request by itself; the app shows the miss and keeps the draft.
         self.native_response(self.miss_response('waiting_for_stable_route', 'discovery_failed'), 5)

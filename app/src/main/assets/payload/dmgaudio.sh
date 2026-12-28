@@ -54,6 +54,13 @@ RM_ORIGINAL_KALAMA=$RM_ORIGINAL
 RM_MUSIC_KALAMA=$RM_MUSIC
 RM_ULL_KALAMA=$RM_ULL
 RM_BOTH_KALAMA=$RM_BOTH
+# The same four files with 24 bit asked for on the two USB outputs: bit 4 of the same mask. They
+# go with the USB headphone filter stage (calibration mask bit 64) and are known only where that
+# stage exists, the Pocket DMG 0708: see usb_eq_supported.
+RM_USB=dc592b483756cf2fad8ea04800d1628ea6ed34d714ab5851d716115c1c576265
+RM_MUSIC_USB=9ba8eeec7b8db07c358381b044d3210d7f69cc043b3ef0b45c0c36a67e2ca932
+RM_ULL_USB=93041a5b613f14c3d9519141c53357a3efaf5cf9606cce8e9d8cc68277f8f607
+RM_BOTH_USB=b5efc19816b491dc5bdc7663a62a4c96bc355efac6fdb13540b7f2ee0394b6e6
 EXACT_VOLUME_SUPPORTED=0
 EXACT_VOLUME_REASON=
 EXACT_VOLUME_MOUNTED_MASK=unknown
@@ -675,22 +682,46 @@ exact_volume_choice() {
     case "$1" in exact_volume_music|exact_volume_ull) choice=$(cfg "$1");; *) return 1;; esac
     printf '%s' "${choice:-0}"
 }
+# The USB headphone filter stage and its 24-bit USB configuration: Pocket DMG 0708 only, where it
+# was heard (2026-12-25). Everything about it below asks this first.
+usb_eq_supported() {
+    [ "$FIRMWARE_PROFILE" = 0708 ] && load_factory_dsp_profiles && factory_dsp_usb_stage "$FIRMWARE_PROFILE" >/dev/null 2>&1
+}
+usb_eq_choice() {
+    choice=$(cfg usb_eq)
+    printf '%s' "${choice:-0}"
+}
+# Bits 1 and 2: the exact-volume switches. Bit 4 (argument 3): 24 bit on the USB outputs.
 exact_volume_mask() {
-    case "$1:$2" in [01]:[01]) printf '%s' "$(($1 + 2*$2))";; *) return 1;; esac
+    case "$1:$2:${3:-0}" in [01]:[01]:[01]) printf '%s' "$(($1 + 2*$2 + 4*${3:-0}))";; *) return 1;; esac
 }
 exact_volume_variant() {
-    case "$1" in 1) printf music;; 2) printf ull;; 3) printf both;; *) return 1;; esac
+    case "$1" in
+        1) printf music;; 2) printf ull;; 3) printf both;;
+        4) printf usb;; 5) printf music_usb;; 6) printf ull_usb;; 7) printf both_usb;; *) return 1;;
+    esac
 }
 exact_volume_hash() {
     case "$1" in
         0) printf '%s' "$RM_ORIGINAL";; 1) printf '%s' "$RM_MUSIC";;
-        2) printf '%s' "$RM_ULL";; 3) printf '%s' "$RM_BOTH";; *) return 1;;
+        2) printf '%s' "$RM_ULL";; 3) printf '%s' "$RM_BOTH";;
+        [4567]) usb_eq_supported || return 1
+            case "$1" in
+                4) printf '%s' "$RM_USB";; 5) printf '%s' "$RM_MUSIC_USB";;
+                6) printf '%s' "$RM_ULL_USB";; 7) printf '%s' "$RM_BOTH_USB";;
+            esac;;
+        *) return 1;;
     esac
 }
 exact_volume_hash_mask() {
     case "$1" in
         "$RM_ORIGINAL") printf 0;; "$RM_MUSIC") printf 1;;
-        "$RM_ULL") printf 2;; "$RM_BOTH") printf 3;; *) return 1;;
+        "$RM_ULL") printf 2;; "$RM_BOTH") printf 3;;
+        *) [ -n "$1" ] && usb_eq_supported || return 1
+            case "$1" in
+                "$RM_USB") printf 4;; "$RM_MUSIC_USB") printf 5;;
+                "$RM_ULL_USB") printf 6;; "$RM_BOTH_USB") printf 7;; *) return 1;;
+            esac;;
     esac
 }
 # Only the exact-volume switches depend on this file: an unknown file turns them
@@ -722,13 +753,74 @@ calibration_mask() {
     [ "$5" = 0 ] || media_gain_unity_supported || return 1
     calibration_open=0
     if [ "${6:-0}" = 1 ] && ull_open_supported; then calibration_open=32; fi
-    printf '%s' "$((calibration_expanders + 8*$4 + 16*$5 + calibration_open))"
+    # Bit 64 (argument 7): the USB headphone filter stage. Asked for where it does not exist is an error.
+    calibration_usb=0
+    case "${7:-0}" in 0) :;; 1) usb_eq_supported || return 1; calibration_usb=64;; *) return 1;; esac
+    printf '%s' "$((calibration_expanders + 8*$4 + 16*$5 + calibration_open + calibration_usb))"
+}
+# Writes a four-byte little-endian <value> at <offset> of <file>.
+usb_stage_value() {
+    case "$2:$3" in *[!0-9:]*|:*|*:) return 1;; esac
+    printf "\\$(printf '%03o' "$(($3 & 255))")\\$(printf '%03o' "$((($3 >> 8) & 255))")\\$(printf '%03o' "$((($3 >> 16) & 255))")\\$(printf '%03o' "$((($3 >> 24) & 255))")" |
+        dd of="$1" bs=1 seek="$2" conv=notrunc 2>/dev/null
+}
+# Makes the file with the USB headphone filter stage, <output>, from the file without it, <base>
+# (tools/patch_usb_stage.py: 8 bytes more in SGIT, the new graph records at the end of POOL, and
+# 28 four-byte values). The caller checks the result against the hash of its mask.
+usb_stage_compose() {
+    usb_stage_layout=$(load_factory_dsp_profiles && factory_dsp_usb_stage "$FIRMWARE_PROFILE") || return 1
+    usb_stage_module=$(factory_dsp_usb_stage_module "$FIRMWARE_PROFILE") || return 1
+    usb_stage_values=$(factory_dsp_usb_stage_values "$FIRMWARE_PROFILE") || return 1
+    usb_stage_base=$1; usb_stage_output=$2
+    set -- $usb_stage_layout
+    [ "$#" = 5 ] || return 1
+    case "$1$2$3$4" in *[!0-9]*) return 1;; esac
+    usb_stage_records=$PAYLOAD/config$PROFILE_SUFFIX/usb-stage.pool
+    [ -f "$usb_stage_records" ] && [ ! -L "$usb_stage_records" ] && [ "$(file_sha256 "$usb_stage_records")" = "$5" ] || return 1
+    usb_stage_pool=$(od -An -tu4 -j"$2" -N4 "$usb_stage_base" | tr -d ' \n') || return 1
+    case "$usb_stage_pool" in ''|*[!0-9]*) return 1;; esac
+    usb_stage_total=$(wc -c < "$usb_stage_base") && usb_stage_added=$(wc -c < "$usb_stage_records") || return 1
+    usb_stage_total=$((usb_stage_total)); usb_stage_added=$((usb_stage_added))
+    usb_stage_end=$(($3 + usb_stage_pool))
+    [ "$1" -lt "$2" ] && [ "$2" -lt "$3" ] && [ "$usb_stage_end" -le "$usb_stage_total" ] || return 1
+    { head -c "$1" "$usb_stage_base" && printf "$usb_stage_module" &&
+        tail -c "+$(($1 + 1))" "$usb_stage_base" | head -c "$((usb_stage_end - $1))" &&
+        cat "$usb_stage_records" && tail -c "+$((usb_stage_end + 1))" "$usb_stage_base"; } > "$usb_stage_output" || return 1
+    usb_stage_plus=0
+    for usb_stage_item in $usb_stage_values; do
+        if [ "$usb_stage_item" = + ]; then usb_stage_plus=$usb_stage_pool; continue; fi
+        case "$usb_stage_item" in *[!0-9:]*|*:*:*|:*|*:) return 1;; *:*) ;; *) return 1;; esac
+        [ "${usb_stage_item%%:*}" -lt "$1" ] || return 1
+        usb_stage_value "$usb_stage_output" "${usb_stage_item%%:*}" "$((${usb_stage_item#*:} + usb_stage_plus))" || return 1
+    done
+    usb_stage_value "$usb_stage_output" "$(($2 + $4))" "$((usb_stage_pool + usb_stage_added))" &&
+        usb_stage_value "$usb_stage_output" 8 "$((usb_stage_total - 12 + usb_stage_added + $4))"
 }
 # Writes the calibration file of <mask> to <path>. Masks up to 32 are files of the app. Masks
 # 33 to 63 are the file of mask - 32 with the profile's five open-level bytes set; the caller
 # checks the result against the hash of the mask, so a wrong byte is never mounted.
 stage_calibration() {
     case "$1" in ''|*[!0-9]*) return 1;; esac
+    # Masks 64 to 127: the file of mask - 64 with the USB headphone filter stage added. The stock
+    # file (mask 64) is not in the app: it is the file of mask 32 with its five bytes set back.
+    if [ "$1" -ge 64 ]; then
+        [ "$1" -le 127 ] && usb_eq_supported || return 1
+        if [ "$1" = 64 ]; then
+            stage_edits=$(load_factory_dsp_profiles && factory_dsp_ull_open_undo "$FIRMWARE_PROFILE") || return 1
+            cp "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_32.acdb" "$2.base" || return 1
+            for stage_edit in $stage_edits; do
+                case "$stage_edit" in *[!0-9:]*|*:*:*|:*|*:) rm -f "$2.base"; return 1;; *:*) ;; *) rm -f "$2.base"; return 1;; esac
+                printf "\\${stage_edit#*:}" | dd of="$2.base" bs=1 seek="${stage_edit%%:*}" conv=notrunc 2>/dev/null || { rm -f "$2.base"; return 1; }
+            done
+        else
+            stage_calibration "$(($1 - 64))" "$2.base" || { rm -f "$2.base"; return 1; }
+        fi
+        # The base is itself checked before anything is built on it.
+        if [ "$(file_sha256 "$2.base")" != "$(expander_profile_hash "$(($1 - 64))")" ]; then rm -f "$2.base"; return 1; fi
+        usb_stage_compose "$2.base" "$2"; stage_result=$?
+        rm -f "$2.base"
+        return "$stage_result"
+    fi
     if [ "$1" -le 32 ]; then
         cp "$PAYLOAD/config$PROFILE_SUFFIX/QRD_DVT_acdb_cal.expander_$1.acdb" "$2"
         return
@@ -987,7 +1079,7 @@ recover_apply() {
             # configuration then; that Apply stops for review on the leftover transaction.
             if [ "${RECOVERING_AT_APPLY:-0}" != 1 ] && mixer_is_quiet "$(file_sha256 "$MODULE/system/$MIXER_REL")"; then
                 rm -f "$MODULE/disable"
-                write_config "${volume:-0}" "${gate:-0}" "${eq:-aya}" 0 "${precision:-0}" 1 "${expander_ll:-0}" "${expander_ull:-0}" "${expander_media:-0}" "${eq_periodic:-0}" "${volume_mode:-recommended}" "${volume_custom_curve:-}" "${ull_bass_bypass:-0}" "${media_gain_unity:-0}" "${exact_volume_music:-0}" "${exact_volume_ull:-0}" "${game_path:-}" || :
+                write_config "${volume:-0}" "${gate:-0}" "${eq:-aya}" 0 "${precision:-0}" 1 "${expander_ll:-0}" "${expander_ull:-0}" "${expander_media:-0}" "${eq_periodic:-0}" "${volume_mode:-recommended}" "${volume_custom_curve:-}" "${ull_bass_bypass:-0}" "${media_gain_unity:-0}" "${exact_volume_music:-0}" "${exact_volume_ull:-0}" "${game_path:-}" "${usb_eq:-0}" || :
             fi
             kv recovery 'Media mute could not be verified. The quiet profile was retained to avoid a speaker gain increase; retry Restore before restarting.'
         fi
@@ -1315,6 +1407,7 @@ write_config() {
     if [ -n "$config_volume_curve" ]; then config_volume_curve=$(normalize_volume_curve "$config_volume_curve") || return 1; fi
     case "${13:-0}:${14:-0}:${15:-0}:${16:-0}" in [01]:[01]:[01]:[01]) :;; *) return 1;; esac
     case "${17:-$FACTORY_GAME_PATH}" in ull|primary) :;; *) return 1;; esac
+    case "${18:-0}" in 0|1) :;; *) return 1;; esac
     # The exact-volume keys are written only when a switch is on, so a config
     # without them is byte for byte the one earlier versions wrote.
     config_exact=
@@ -1322,6 +1415,9 @@ write_config() {
     # Likewise the game path, only when it is not the firmware's own.
     if [ "${17:-$FACTORY_GAME_PATH}" != "$FACTORY_GAME_PATH" ]; then config_exact=${config_exact:+$config_exact
 }game_path=${17}; fi
+    # And the USB headphone filter stage, only when it is on.
+    if [ "${18:-0}" = 1 ]; then config_exact=${config_exact:+$config_exact
+}usb_eq=1; fi
     printf 'volume=%s\ngate=%s\neq=%s\nenabled=%s\nprecision=%s\nquiet=%s\nexpander=%s\nexpander_ll=%s\nexpander_ull=%s\nexpander_media=%s\neq_periodic=%s\npending_boot_id=%s\nvolume_mode=%s\nvolume_custom_curve=%s\null_bass_bypass=%s\nmedia_gain_unity=%s\n' "$1" "$2" "$3" "$4" "${5:-0}" "${6:-0}" "${7:-0}" "${7:-0}" "${8:-0}" "${9:-0}" "${10:-0}" "$(boot_id)" "$config_volume_mode" "$config_volume_curve" "${13:-0}" "${14:-0}" > "$STATE/config.new" &&
     { [ -z "$config_exact" ] || printf '%s\n' "$config_exact" >> "$STATE/config.new"; } &&
     mv "$STATE/config.new" "$STATE/config"
@@ -1423,13 +1519,13 @@ stage_module() {
         cp "$PAYLOAD/$primary_source" "$STAGING/system/$PRIMARY_REL" || fail 'Cannot stage primary precision policy'
         [ "$(file_sha256 "$STAGING/system/$PRIMARY_REL")" = "$(primary_policy_hash "${3:-0}" "$staged_game_path")" ] || fail 'Staged primary policy validation failed'
     fi
-    staged_expander_mask=$(calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}" "${11:-0}") || fail 'Invalid speaker calibration options'
+    staged_expander_mask=$(calibration_mask "${5:-0}" "${6:-0}" "${7:-0}" "${8:-0}" "${9:-0}" "${11:-0}" "${13:-0}") || fail 'Invalid speaker calibration options'
     if [ "$staged_expander_mask" != 0 ]; then
         mkdir -p "$STAGING/system/${ACDB_REL%/*}" || fail 'Cannot create speaker calibration directory'
         stage_calibration "$staged_expander_mask" "$STAGING/system/$ACDB_REL" || fail 'Cannot stage speaker expander calibration'
         [ "$(file_sha256 "$STAGING/system/$ACDB_REL")" = "$(expander_profile_hash "$staged_expander_mask")" ] || fail 'Staged speaker calibration validation failed'
     fi
-    staged_exact_mask=$(exact_volume_mask "${10:-0}" "${11:-0}") || fail 'Invalid exact volume options'
+    staged_exact_mask=$(exact_volume_mask "${10:-0}" "${11:-0}" "${13:-0}") || fail 'Invalid exact volume options'
     if [ "$staged_exact_mask" != 0 ]; then
         staged_exact_variant=$(exact_volume_variant "$staged_exact_mask") || fail 'Invalid exact volume options'
         mkdir -p "$STAGING/system/${RM_REL%/*}" || fail 'Cannot create exact volume directory'
@@ -1612,7 +1708,7 @@ expander_status() {
         EXPANDER_MOUNTED_MASK=$(acdb_superseded_mask "${ACDB_HASH:-}") || { EXPANDER_MOUNTED_MASK=unknown; return; }
         ACDB_SUPERSEDED=1
     fi
-    saved_expander_mask=$(calibration_mask "${requested_expander_ll:-${requested_expander:-0}}" "${requested_expander_ull:-0}" "${requested_expander_media:-0}" "${requested_ull_bass_bypass:-0}" "${requested_media_gain_unity:-0}" "${requested_exact_volume_ull:-0}") || return
+    saved_expander_mask=$(calibration_mask "${requested_expander_ll:-${requested_expander:-0}}" "${requested_expander_ull:-0}" "${requested_expander_media:-0}" "${requested_ull_bass_bypass:-0}" "${requested_media_gain_unity:-0}" "${requested_exact_volume_ull:-0}" "${requested_usb_eq:-0}") || return
     [ "${MODULE_STATUS:-absent}" != conflict ] || return
     if [ "$EXPANDER_MOUNTED_MASK" != 0 ]; then is_owned "$MODULE" || return; fi
     EXPANDER_DESIRED_MASK=0
@@ -1653,7 +1749,7 @@ exact_volume_status() {
     if [ "$EXACT_VOLUME_SUPPORTED" != 1 ]; then
         EXACT_VOLUME_MUSIC_STATUS=unsupported; EXACT_VOLUME_ULL_STATUS=unsupported; return
     fi
-    saved_exact_mask=$(exact_volume_mask "$requested_exact_volume_music" "$requested_exact_volume_ull") || return
+    saved_exact_mask=$(exact_volume_mask "$requested_exact_volume_music" "$requested_exact_volume_ull" "${requested_usb_eq:-0}") || return
     [ "${MODULE_STATUS:-absent}" != conflict ] || return
     EXACT_VOLUME_DESIRED_MASK=0
     if [ "${enabled:-0}" = 1 ]; then
@@ -1673,6 +1769,22 @@ exact_volume_status() {
         *[!0-9:]*) ;;
         *) [ "$((EXPANDER_MOUNTED_MASK & 32))" = "$((EXPANDER_DESIRED_MASK & 32))" ] || EXACT_VOLUME_ULL_STATUS=pending;;
     esac
+}
+
+# The USB headphone filter stage is in force when both of its files are loaded: the calibration
+# file with the stage (mask bit 64) and the configuration asking for 24 bit on USB (mask bit 4).
+usb_eq_status() {
+    USB_EQ_STATUS=unsupported
+    usb_eq_supported && [ "$EXACT_VOLUME_SUPPORTED" = 1 ] || return 0
+    USB_EQ_STATUS=unknown
+    case "${EXPANDER_MOUNTED_MASK:-unknown}:${EXPANDER_DESIRED_MASK:-unknown}:${EXACT_VOLUME_MOUNTED_MASK:-unknown}:${EXACT_VOLUME_DESIRED_MASK:-unknown}" in
+        *[!0-9:]*) return 0;;
+    esac
+    usb_eq_mounted=$(((EXPANDER_MOUNTED_MASK & 64) / 64 + (EXACT_VOLUME_MOUNTED_MASK & 4) / 4))
+    usb_eq_desired=$(((EXPANDER_DESIRED_MASK & 64) / 64 + (EXACT_VOLUME_DESIRED_MASK & 4) / 4))
+    if [ "$usb_eq_mounted" != "$usb_eq_desired" ] || [ "$usb_eq_mounted" = 1 ]; then USB_EQ_STATUS=pending
+    elif [ "$usb_eq_mounted" = 2 ]; then USB_EQ_STATUS=configured
+    else USB_EQ_STATUS=original; fi
 }
 
 module_current_state() {
@@ -1732,6 +1844,7 @@ report() {
     requested_media_gain_unity=$(factory_dsp_choice media_gain_unity)
     requested_exact_volume_music=$(exact_volume_choice exact_volume_music)
     requested_exact_volume_ull=$(exact_volume_choice exact_volume_ull)
+    requested_usb_eq=$(usb_eq_choice)
     requested_game_path=$(cfg game_path); requested_game_path=${requested_game_path:-$FACTORY_GAME_PATH}
     requested_expander=$requested_expander_ll
     enabled=$(cfg enabled)
@@ -1783,6 +1896,7 @@ report() {
     quiet_status
     expander_status
     exact_volume_status
+    usb_eq_status
     # One snapshot serves both observations; it creates neither audio nor effects.
     FLINGER_SNAPSHOT=$(dumpsys media.audio_flinger 2>/dev/null) || FLINGER_SNAPSHOT=
     FLINGER_SNAPSHOT_READY=1
@@ -1824,6 +1938,7 @@ report() {
     kv exact_volume_music_state "$EXACT_VOLUME_MUSIC_STATUS"; kv exact_volume_music_requested "$requested_exact_volume_music"
     kv exact_volume_ull_state "$EXACT_VOLUME_ULL_STATUS"; kv exact_volume_ull_requested "$requested_exact_volume_ull"
     kv exact_volume_mounted_mask "$EXACT_VOLUME_MOUNTED_MASK"; kv exact_volume_desired_mask "$EXACT_VOLUME_DESIRED_MASK"
+    kv usb_eq_state "$USB_EQ_STATUS"; kv usb_eq_requested "$requested_usb_eq"
     kv expander_delta_state "$EXPANDER_DELTA_STATUS"
     kv quiet_raw_left "${QUIET_RAW_LEFT:-unknown}"; kv quiet_raw_right "${QUIET_RAW_RIGHT:-unknown}"
     kv eq_state "$EQ_STATUS"; kv eq_mode "$EQ_MODE"; kv reboot_required "$REBOOT_REQUIRED"
@@ -2111,7 +2226,7 @@ case "$command" in
         fi
         DO_PROBE=1; report; kv success 1;;
     apply)
-        [ "$#" = 4 ] || [ "$#" = 5 ] || [ "$#" = 6 ] || [ "$#" = 7 ] || [ "$#" = 9 ] || [ "$#" = 10 ] || [ "$#" = 11 ] || [ "$#" = 12 ] || [ "$#" = 14 ] || [ "$#" = 16 ] || [ "$#" = 17 ] || fail 'Usage: apply <volume 0|1> <gate 0|1> <aya|off> [precision 0|1 [quiet 0|1 [ll 0|1]]] or apply <volume> <gate> <aya|off> <precision> <quiet> <ll> <ull> <media> [eq_periodic 0|1 [recommended|custom [15 comma-separated dB levels [ull_bass_bypass 0|1 media_gain_unity 0|1 [exact_volume_music 0|1 exact_volume_ull 0|1 [game_path ull|primary]]]]]]'
+        [ "$#" = 4 ] || [ "$#" = 5 ] || [ "$#" = 6 ] || [ "$#" = 7 ] || [ "$#" = 9 ] || [ "$#" = 10 ] || [ "$#" = 11 ] || [ "$#" = 12 ] || [ "$#" = 14 ] || [ "$#" = 16 ] || [ "$#" = 17 ] || [ "$#" = 18 ] || fail 'Usage: apply <volume 0|1> <gate 0|1> <aya|off> [precision 0|1 [quiet 0|1 [ll 0|1]]] or apply <volume> <gate> <aya|off> <precision> <quiet> <ll> <ull> <media> [eq_periodic 0|1 [recommended|custom [15 comma-separated dB levels [ull_bass_bypass 0|1 media_gain_unity 0|1 [exact_volume_music 0|1 exact_volume_ull 0|1 [game_path ull|primary [usb_eq 0|1]]]]]]]'
         volume=$2; gate=$3; eq=$4
         case "$volume:$gate:$eq" in [01]:[01]:aya|[01]:[01]:off) ;; [01]:[01]:repair) eq=aya;; *) fail 'Invalid option';; esac
         is_root || fail 'Root permission is required'
@@ -2160,13 +2275,19 @@ case "$command" in
         else ull_bass_bypass=$(factory_dsp_choice ull_bass_bypass); media_gain_unity=$(factory_dsp_choice media_gain_unity); fi
         if [ "$#" -ge 16 ]; then exact_volume_music=${15}; exact_volume_ull=${16}
         else exact_volume_music=$(exact_volume_choice exact_volume_music); exact_volume_ull=$(exact_volume_choice exact_volume_ull); fi
-        exact_selected_mask=$(exact_volume_mask "$exact_volume_music" "$exact_volume_ull") || fail 'Invalid exact volume option'
-        if [ "$#" = 17 ]; then game_path=${17}; else game_path=$(cfg game_path); game_path=${game_path:-$FACTORY_GAME_PATH}; fi
+        if [ "$#" -ge 18 ]; then usb_eq=${18}; else usb_eq=$(usb_eq_choice); fi
+        case "$usb_eq" in 0|1) ;; *) fail 'Invalid USB headphone EQ option';; esac
+        [ "$usb_eq" = 0 ] || usb_eq_supported || fail 'The USB headphone EQ is not available on this device'
+        exact_selected_mask=$(exact_volume_mask "$exact_volume_music" "$exact_volume_ull" "$usb_eq") || fail 'Invalid exact volume option'
+        if [ "$#" -ge 17 ]; then game_path=${17}; else game_path=$(cfg game_path); game_path=${game_path:-$FACTORY_GAME_PATH}; fi
         case "$game_path" in ull|primary) ;; *) fail 'Invalid game audio path option';; esac
         if [ "$exact_selected_mask" != 0 ] && [ "$EXACT_VOLUME_SUPPORTED" != 1 ]; then
+            if [ "$((exact_selected_mask & 3))" = 0 ]; then
+                fail "The USB headphone EQ is not available: ${EXACT_VOLUME_REASON:-unknown audio resource manager configuration}"
+            fi
             fail "Exact volume is not available: ${EXACT_VOLUME_REASON:-unknown audio resource manager configuration}"
         fi
-        expander_selected_mask=$(calibration_mask "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_ull") || fail 'Invalid speaker calibration option; Media volume reduction removal requires Pocket EVO'
+        expander_selected_mask=$(calibration_mask "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_ull" "$usb_eq") || fail 'Invalid speaker calibration option; Media volume reduction removal requires Pocket EVO'
         if [ "$expander_selected_mask" != 0 ]; then
             expander_delta_clear || fail 'Saved audio calibration overrides are present or unreadable; speaker calibration changes require review'
         fi
@@ -2176,11 +2297,11 @@ case "$command" in
         begin_apply_transaction
         stop_daemon
         snapshot_apply_eq || fail 'Cannot preserve the current EQ settings'
-        stage_module "$volume" "$gate" "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path"
-        write_config "$volume" "$gate" "$eq" 0 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path" || fail 'Cannot record the staged options'
+        stage_module "$volume" "$gate" "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path" "$usb_eq"
+        write_config "$volume" "$gate" "$eq" 0 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path" "$usb_eq" || fail 'Cannot record the staged options'
         touch "$ROLLBACK/eq.mutated" || fail 'Cannot record the EQ rollback state'
         enforce_eq "$eq" || fail 'Immediate EQ setting update failed. Restore is available.'
-        write_config "$volume" "$gate" "$eq" 1 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path" || fail 'Cannot commit the requested options'
+        write_config "$volume" "$gate" "$eq" 1 "$precision" "$quiet" "$expander_ll" "$expander_ull" "$expander_media" "$eq_periodic" "$volume_mode" "$volume_custom_curve" "$ull_bass_bypass" "$media_gain_unity" "$exact_volume_music" "$exact_volume_ull" "$game_path" "$usb_eq" || fail 'Cannot commit the requested options'
         # On disk before the module is enabled: a power cut must not leave it enabled with files
         # that come back empty.
         sync

@@ -257,6 +257,7 @@ public final class VolumeBarService extends AccessibilityService {
         if (audio == null) return false;
         int key = event.getKeyCode();
         boolean up = key == KeyEvent.KEYCODE_VOLUME_UP;
+        watchShortcut(event, key);
         boolean taken = up ? upTaken : key == KeyEvent.KEYCODE_VOLUME_DOWN && downTaken;
         boolean media = audio.getMode() == AudioManager.MODE_NORMAL;
         int action = VolumeBar.action(key, event.getAction(), event.getRepeatCount(), media, taken);
@@ -287,6 +288,39 @@ public final class VolumeBarService extends AccessibilityService {
         handler.removeCallbacks(repeat);
         handler.postDelayed(repeat, VolumeBar.REPEAT_FIRST_MS);
         return true;
+    }
+
+    private final java.util.Set<Integer> padHeld = new java.util.HashSet<>();
+    private boolean shortcutDone;
+
+    /**
+     * The user's own button or two buttons for the visualiser. Only looked at: this takes no key, so
+     * every controller button goes on to the game as before. Nothing happens unless the visualiser is
+     * on trial on this device and the user has set buttons.
+     */
+    private void watchShortcut(KeyEvent event, int key) {
+        if (!VisualiserShortcut.allowed(key)) return;
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            padHeld.remove(key);
+            shortcutDone = false;
+            return;
+        }
+        if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) return;
+        // A release that never came would hold a button for good.
+        if (padHeld.size() >= 8) padHeld.clear();
+        padHeld.add(key);
+        if (shortcutDone || VisualiserShortcut.capturing) return;
+        android.content.SharedPreferences preferences = getSharedPreferences(EqPrefs.FILE, MODE_PRIVATE);
+        if (!preferences.getBoolean(VisualiserEngine.TRIAL, false)) return;
+        if (!VisualiserShortcut.complete(padHeld, VisualiserShortcut.parse(preferences.getString(VisualiserShortcut.KEY, "")))) return;
+        shortcutDone = true;
+        try {
+            if (!Settings.canDrawOverlays(this)) return;
+            startForegroundService(new android.content.Intent(this, RouteOverlayService.class)
+                    .setAction(RouteOverlayService.OPEN_VISUALISER));
+        } catch (RuntimeException refused) {
+            // Android did not allow it now.
+        }
     }
 
     /** One step without Android's own panel (flags 0), then the bar. */

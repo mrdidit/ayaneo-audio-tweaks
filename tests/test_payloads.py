@@ -335,7 +335,8 @@ class AndroidSurfaceTests(unittest.TestCase):
         ]
         # The floating route tile, its foreground-service notification, and
         # switching the speaker EQ back on after a restart; GitHub for the
-        # update check, and Android's installer as the update fallback. Nothing else.
+        # update check, and Android's installer as the update fallback. Nothing else:
+        # MODIFY_AUDIO_SETTINGS, asked for by the 0.12.7 trial switch alone, went with it in 0.12.8.
         self.assertEqual(sorted(permissions), [
             "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.FOREGROUND_SERVICE",

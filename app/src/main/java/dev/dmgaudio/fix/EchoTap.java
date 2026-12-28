@@ -16,7 +16,8 @@ import java.nio.charset.StandardCharsets;
  * Android's mixer. The backend runs it only on devices where this was measured.
  *
  * Reads only. Prints one line per frame, about 25 a second: "levels" and one level per EQ band, in dB
- * of a full-scale sine, with the device's offset from the backend added. Nothing is saved. It ends
+ * of a full-scale sine, with the device's offset from the backend added. While the app asks for it
+ * (the visualiser is shown), a "pcm" line with that frame's new sound follows. Nothing is saved. It ends
  * when the app stops reading (the write fails), after {@link #MAX_SECONDS}, or on a read error.
  */
 public final class EchoTap {
@@ -30,6 +31,8 @@ public final class EchoTap {
     static final double ADD_MAX_DB = 64;
     /** Added to the start offset; changed by the app through the helper's input while it runs. */
     private static volatile double added;
+    /** Whether the app wants the sound itself as well, for the visualiser; off until it asks. */
+    private static volatile boolean sound;
 
     private EchoTap() { }
 
@@ -46,13 +49,89 @@ public final class EchoTap {
         }
     }
 
+    /** One input line, "pcm 1" or "pcm 0"; anything else leaves the choice as it is. */
+    static boolean parseSound(String line, boolean current) {
+        String text = line.trim();
+        return "pcm 1".equals(text) || (!"pcm 0".equals(text) && current);
+    }
+
+    /**
+     * One line of sound: "pcm" and the samples, 16-bit little-endian in Base64, lifted by the same
+     * dB as the bars and held to full scale. Display only: nothing here reaches the speakers.
+     */
+    static String soundLine(short[] frame, int from, int count, double lift) {
+        double gain = Math.pow(10, lift / 20);
+        byte[] bytes = new byte[count * 2];
+        for (int i = 0; i < count; i++) {
+            int value = (int) Math.max(-32768, Math.min(32767, Math.round(frame[from + i] * gain)));
+            bytes[2 * i] = (byte) value;
+            bytes[2 * i + 1] = (byte) (value >> 8);
+        }
+        return "pcm " + java.util.Base64.getEncoder().encodeToString(bytes) + "\n";
+    }
+
+    /** One line of temperatures, in thousandths of a degree; -1 for one the device does not give. */
+    static String heatLine(int cpu, int gpu) { return "heat " + cpu + " " + gpu + "\n"; }
+
+    /** The hottest of the sensors whose name starts with {@code prefix}; -1 when there is none. */
+    static int hottest(String[] names, int[] temperatures, String prefix) {
+        int hottest = -1;
+        for (int i = 0; i < names.length; i++) {
+            if (names[i] != null && names[i].startsWith(prefix) && temperatures[i] > hottest) hottest = temperatures[i];
+        }
+        return hottest;
+    }
+
+    /** The device's temperature sensors by name, read as root: an app is refused them. Reads only. */
+    private static String[] zoneNames;
+    private static java.io.File[] zoneFiles;
+
+    private static String heat() {
+        if (zoneNames == null) {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            java.util.List<java.io.File> files = new java.util.ArrayList<>();
+            java.io.File[] zones = new java.io.File("/sys/class/thermal").listFiles();
+            if (zones != null) for (java.io.File zone : zones) {
+                String name = firstLine(new java.io.File(zone, "type"));
+                if (name == null || !(name.startsWith("cpu") || name.startsWith("gpu"))) continue;
+                names.add(name);
+                files.add(new java.io.File(zone, "temp"));
+            }
+            zoneNames = names.toArray(new String[0]);
+            zoneFiles = files.toArray(new java.io.File[0]);
+        }
+        int[] temperatures = new int[zoneNames.length];
+        for (int i = 0; i < temperatures.length; i++) {
+            try {
+                temperatures[i] = Integer.parseInt(String.valueOf(firstLine(zoneFiles[i])).trim());
+            } catch (NumberFormatException unreadable) {
+                temperatures[i] = -1;
+            }
+        }
+        return heatLine(hottest(zoneNames, temperatures, "cpu"), hottest(zoneNames, temperatures, "gpu"));
+    }
+
+    private static String firstLine(java.io.File file) {
+        try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(file))) {
+            return in.readLine();
+        } catch (IOException | RuntimeException unreadable) {
+            return null;
+        }
+    }
+
+    /** With the sound, about once a second. */
+    static final int HEAT_EVERY = 25;
+
     /** Reads the app's lines until the input closes. Only the bars' height depends on it. */
     private static void follow() {
         Thread input = new Thread(() -> {
             try (java.io.BufferedReader lines = new java.io.BufferedReader(
                     new java.io.InputStreamReader(System.in, StandardCharsets.US_ASCII))) {
                 String line;
-                while ((line = lines.readLine()) != null) added = parseAdd(line, added);
+                while ((line = lines.readLine()) != null) {
+                    added = parseAdd(line, added);
+                    sound = parseSound(line, sound);
+                }
             } catch (IOException | RuntimeException closed) {
                 // No more changes: the last value stays.
             }
@@ -90,6 +169,7 @@ public final class EchoTap {
             record.startRecording();
             write(out, "ready\n");
             short[] frame = new short[FRAME];
+            int hops = 0;
             long end = android.os.SystemClock.elapsedRealtime() + MAX_SECONDS * 1000;
             // The first frame fills fully; after that each read moves it on by one hop.
             if (!fill(record, frame, 0, FRAME)) { code = 3; return; }
@@ -98,6 +178,10 @@ public final class EchoTap {
                 write(out, line(levels, offset + added));
                 System.arraycopy(frame, HOP, frame, 0, FRAME - HOP);
                 if (!fill(record, frame, FRAME - HOP, HOP)) { code = 3; return; }
+                if (sound) {
+                    write(out, soundLine(frame, FRAME - HOP, HOP, offset + added));
+                    if (hops++ % HEAT_EVERY == 0) write(out, heat());
+                }
             }
         } catch (IOException readerGone) {
             // The app closed the bars, or it ended.

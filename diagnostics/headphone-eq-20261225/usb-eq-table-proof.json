@@ -1,0 +1,237 @@
+{
+  "rates": [
+    44100,
+    48000,
+    88200,
+    96000,
+    176400,
+    192000,
+    352800,
+    384000
+  ],
+  "bands": [
+    [
+      "low_shelf",
+      31.5
+    ],
+    [
+      "peak",
+      63
+    ],
+    [
+      "peak",
+      125
+    ],
+    [
+      "peak",
+      250
+    ],
+    [
+      "peak",
+      500
+    ],
+    [
+      "peak",
+      1000
+    ],
+    [
+      "peak",
+      2000
+    ],
+    [
+      "peak",
+      4000
+    ],
+    [
+      "peak",
+      8000
+    ],
+    [
+      "high_shelf",
+      16000
+    ]
+  ],
+  "rounding_limit_db": 0.1,
+  "per_rate": [
+    {
+      "rate": 44100,
+      "worst_rounding_error_db": 0.0005009931485355779,
+      "several_section_bands": [],
+      "worst_distance_from_one_section_shape_db": 0.0005009931485355779,
+      "maximum_combined_gain_db_bound": -0.04929453750911202
+    },
+    {
+      "rate": 48000,
+      "worst_rounding_error_db": 0.0005913281619890354,
+      "several_section_bands": [],
+      "worst_distance_from_one_section_shape_db": 0.0005913281619890354,
+      "maximum_combined_gain_db_bound": -0.04946468344938357
+    },
+    {
+      "rate": 88200,
+      "worst_rounding_error_db": 0.001693363677914561,
+      "several_section_bands": [],
+      "worst_distance_from_one_section_shape_db": 0.001693363677914561,
+      "maximum_combined_gain_db_bound": -0.04731404206499486
+    },
+    {
+      "rate": 96000,
+      "worst_rounding_error_db": 0.0033003235743804815,
+      "several_section_bands": [],
+      "worst_distance_from_one_section_shape_db": 0.0033003235743804815,
+      "maximum_combined_gain_db_bound": -0.04847620011884268
+    },
+    {
+      "rate": 176400,
+      "worst_rounding_error_db": 0.007511009250035006,
+      "several_section_bands": [
+        [
+          16000,
+          5.0,
+          2
+        ],
+        [
+          16000,
+          5.5,
+          2
+        ],
+        [
+          16000,
+          6.0,
+          2
+        ]
+      ],
+      "worst_distance_from_one_section_shape_db": 0.033430761520816255,
+      "maximum_combined_gain_db_bound": -0.0436499057491557
+    },
+    {
+      "rate": 192000,
+      "worst_rounding_error_db": 0.00904640623302111,
+      "several_section_bands": [
+        [
+          16000,
+          4.5,
+          2
+        ],
+        [
+          16000,
+          5.0,
+          2
+        ],
+        [
+          16000,
+          5.5,
+          2
+        ],
+        [
+          16000,
+          6.0,
+          2
+        ]
+      ],
+      "worst_distance_from_one_section_shape_db": 0.03343664508175914,
+      "maximum_combined_gain_db_bound": -0.04080055296078075
+    },
+    {
+      "rate": 352800,
+      "worst_rounding_error_db": 0.03085126989543152,
+      "several_section_bands": [
+        [
+          16000,
+          2.5,
+          2
+        ],
+        [
+          16000,
+          3.0,
+          2
+        ],
+        [
+          16000,
+          3.5,
+          2
+        ],
+        [
+          16000,
+          4.0,
+          2
+        ],
+        [
+          16000,
+          4.5,
+          3
+        ],
+        [
+          16000,
+          5.0,
+          3
+        ],
+        [
+          16000,
+          5.5,
+          3
+        ],
+        [
+          16000,
+          6.0,
+          3
+        ]
+      ],
+      "worst_distance_from_one_section_shape_db": 0.03976045048917953,
+      "maximum_combined_gain_db_bound": -0.009439954822818146
+    },
+    {
+      "rate": 384000,
+      "worst_rounding_error_db": 0.05081845426255871,
+      "several_section_bands": [
+        [
+          16000,
+          2.0,
+          2
+        ],
+        [
+          16000,
+          2.5,
+          2
+        ],
+        [
+          16000,
+          3.0,
+          2
+        ],
+        [
+          16000,
+          3.5,
+          2
+        ],
+        [
+          16000,
+          4.0,
+          3
+        ],
+        [
+          16000,
+          4.5,
+          3
+        ],
+        [
+          16000,
+          5.0,
+          3
+        ],
+        [
+          16000,
+          5.5,
+          4
+        ],
+        [
+          16000,
+          6.0,
+          4
+        ]
+      ],
+      "worst_distance_from_one_section_shape_db": 0.05081845426255871,
+      "maximum_combined_gain_db_bound": -0.014932327746133591
+    }
+  ]
+}

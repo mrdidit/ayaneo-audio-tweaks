@@ -950,7 +950,7 @@ cmd() {{
         client = (JAVA / 'RootClient.java').read_text()
         inspect = client.split('if ("inspect".equals(arguments)) {', 1)[1].split('\n                }\n', 1)[0]
         self.assertIn('"SHA256SUMS"', inspect)
-        self.assertEqual(client.split('static String[] assetsForCommand(', 1)[1].split('\n    }\n', 1)[0].count('"SHA256SUMS"'), 3)
+        self.assertEqual(client.split('static String[] assetsForCommand(', 1)[1].split('\n    }\n', 1)[0].count('"SHA256SUMS"'), 4)
         with tempfile.TemporaryDirectory() as d:
             payload, module = Path(d) / 'payload', Path(d) / 'module'
             payload.mkdir()

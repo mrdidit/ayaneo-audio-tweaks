@@ -60,6 +60,9 @@ public final class MainActivity extends Activity implements Help.Shower {
     private static final int EXPORT_PRESETS = 45;
     private static final int IMPORT_PRESETS = 46;
     private static final int UPDATE_NOTIFICATION_PERMISSION = 47;
+    private static final int VISUALISER_FOLDER = 48;
+    private static final int VISUALISER_LISTS_EXPORT = 49;
+    private static final int VISUALISER_LISTS_IMPORT = 50;
     private static final int PAGE_OVERVIEW = 0;
     // Tweaks comes before Equalizer (asked for by the owner on 2026-12-07).
     private static final int PAGE_TWEAKS = 1;
@@ -346,6 +349,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         mediaGainUnitySwitch.setChecked(state.getBoolean("media_gain_unity", false));
         exactMusicSwitch.setChecked(state.getBoolean("exact_volume_music", false));
         exactUllSwitch.setChecked(state.getBoolean("exact_volume_ull", false));
+        if (usbEqSwitch != null) usbEqSwitch.setChecked(state.getBoolean("usb_eq", false));
         gamePathControl.setSelection(state.getInt("game_path", 0));
         eqModeControl.setSelection(state.getInt("eq", 1));
         configurationLoaded = state.getBoolean("configurationLoaded", false);
@@ -960,6 +964,40 @@ public final class MainActivity extends Activity implements Help.Shower {
         scroll.requestLayout();
     }
 
+    /** Which EQ the Equalizer page shows. The headphone one only where it is set up. */
+    private void showEqOutput(boolean headphones) {
+        if (systemEqPanel == null || headphoneEqPanel == null) return;
+        boolean shown = headphones && usbEqConfigured(status);
+        systemEqPanel.setVisibility(shown ? View.GONE : View.VISIBLE);
+        headphoneEqPanel.setVisibility(shown ? View.VISIBLE : View.GONE);
+        if (shown) headphoneEqPanel.refresh();
+    }
+
+    /** The page follows the output in use: USB headphones plugged in show the Headphone EQ. */
+    private void followEqOutput() {
+        if (eqOutputModes == null || !usbEqConfigured(status)) return;
+        eqOutputModes.check(HeadphoneEqPanel.usbConnected(this) ? eqOutputHeadphones.getId() : eqOutputSpeakers.getId());
+    }
+
+    /** The option exists on this device (Pocket DMG 0708). */
+    static boolean usbEqOffered(Map<String, String> status) {
+        String state = status.get("usb_eq_state");
+        return state != null && !"unsupported".equals(state);
+    }
+
+    /** Both of the option's files are loaded: the headphone EQ can be used. */
+    static boolean usbEqConfigured(Map<String, String> status) { return "configured".equals(status.get("usb_eq_state")); }
+
+    /** The note under the option's switch: a selection waiting for Apply, or a restart that is still due. */
+    static String usbEqNote(Map<String, String> status, boolean selected) {
+        if (!usbEqOffered(status)) return "";
+        if (selected != "1".equals(status.get("usb_eq_requested"))) {
+            return "Headphone EQ change selected. Tap Apply selections, then restart.";
+        }
+        if ("pending".equals(status.get("usb_eq_state"))) return "Restart the device to finish this change.";
+        return selected && usbEqConfigured(status) ? "Ready. Set the curve on the Equalizer page." : "";
+    }
+
     private View buildEqualizer() {
         LinearLayout body = Ui.column(this);
         systemEqPanel = new SystemEqPanel(this, root, (action, result) -> {
@@ -988,7 +1026,42 @@ public final class MainActivity extends Activity implements Help.Shower {
         // A change waits while a speaker path the app let go of is still closing.
         systemEqPanel.setSettleWait(() -> Math.max(Sfx.settledAt(), TunePlayer.settledAt())
                 - android.os.SystemClock.uptimeMillis());
+        // Speakers or USB headphones: offered only where the headphone EQ is set up (Pocket DMG 0708 trial).
+        eqOutputModes = Ui.segments(this);
+        eqOutputSpeakers = Ui.segment(this, "Speakers");
+        eqOutputHeadphones = Ui.segment(this, "USB headphones");
+        Ui.addSegment(eqOutputModes, eqOutputSpeakers);
+        Ui.addSegment(eqOutputModes, eqOutputHeadphones);
+        Help.set(eqOutputSpeakers, "Speakers", "Shows the Speaker EQ: the curve of the built-in speakers.");
+        Help.set(eqOutputHeadphones, "USB headphones", "Shows the Headphone EQ: the curve of USB headphones. "
+                + "The page turns to it by itself while USB headphones are plugged in.");
+        eqOutputModes.check(eqOutputSpeakers.getId());
+        eqOutputModes.setVisibility(View.GONE);
+        // Lined up with the cards: a card's frame ends before its shadow edge (4 dp), and cards stand 12 dp apart.
+        LinearLayout.LayoutParams outputParams = new LinearLayout.LayoutParams(-1, -2);
+        outputParams.setMarginEnd(Ui.dp(this, 4));
+        outputParams.bottomMargin = Ui.dp(this, 12);
+        body.addView(eqOutputModes, outputParams);
         body.addView(systemEqPanel, new LinearLayout.LayoutParams(-1, -2));
+        headphoneEqPanel = new HeadphoneEqPanel(this, root);
+        // One list of own presets for speakers and headphones: the Speaker EQ's, with its dialogs.
+        headphoneEqPanel.setPresets(new HeadphoneEqPanel.Presets() {
+            @Override public Library library() { return systemEqPanel.presetLibrary(); }
+            @Override public void askName(String suggestion, EqSpec spec) {
+                MainActivity.this.askName("Save preset", "Saves what the faders show, with its preamp choice. "
+                        + "A preset of the same name is replaced.", suggestion, "Save",
+                        name -> systemEqPanel.saveCustom(name, spec) ? null
+                                : Library.cleanName(name).isEmpty() ? "Enter a name."
+                                : "The list is full. Delete a preset first.");
+            }
+            @Override public void manage() { manageEqPresets(); }
+        });
+        systemEqPanel.setLibraryListener(headphoneEqPanel::presetsChanged);
+        headphoneEqPanel.setWorkingSync(this::showWorking);
+        headphoneEqPanel.setVisibility(View.GONE);
+        body.addView(headphoneEqPanel, new LinearLayout.LayoutParams(-1, -2));
+        eqOutputModes.setOnCheckedChangeListener((group, checked) -> showEqOutput(checked == eqOutputHeadphones.getId()));
+        headphoneEqPanel.watchOutputs(this::followEqOutput);
         LinearLayout overlay = Ui.card(this);
         Ui.add(body, overlay, 12);
         overlay.addView(Ui.caption(this, "Floating route status"));
@@ -1024,6 +1097,7 @@ public final class MainActivity extends Activity implements Help.Shower {
                 + "path in use and says whether Speaker EQ can reach it. The app allows itself to draw over other "
                 + "apps and to show the tile's notification through root; if that fails, Android asks as usual. Drag the tile to move it; its corner button closes it.");
         Help.set(hideOverlayButton, "Hide overlay", "Removes the floating tile and stops its checks.");
+
         return scrolling(body, PAGE_EQUALIZER);
     }
 
@@ -1098,6 +1172,25 @@ public final class MainActivity extends Activity implements Help.Shower {
         exactMusicSwitch.setOnCheckedChangeListener((button, checked) -> updateControls());
         exactUllSwitch.setOnCheckedChangeListener((button, checked) -> updateControls());
 
+        // A trial, Pocket DMG 0708 only: the files the headphone EQ over USB needs.
+        usbEqCard = Ui.card(this);
+        Ui.add(body, usbEqCard, 12);
+        usbEqCard.addView(Ui.caption(this, "USB headphones · Trial"));
+        usbEqSwitch = option(usbEqCard, "Headphone EQ over USB",
+                Ui.label(this, "Adds a ten-band EQ for USB headphones, set on the Equalizer page. The USB output "
+                        + "then runs at 24 bit instead of 32.", 13, Ui.MUTED), 8);
+        usbEqNote = Ui.label(this, "", 12, Ui.ACCENT);
+        LinearLayout.LayoutParams usbEqNoteParams = new LinearLayout.LayoutParams(-1, -2);
+        usbEqNoteParams.topMargin = dp(8);
+        usbEqNoteParams.setMarginStart(dp(8));
+        usbEqCard.addView(usbEqNote, usbEqNoteParams);
+        Help.set(usbEqSwitch, "Headphone EQ over USB", "A trial on the Pocket DMG. On, the app loads its sound file "
+                + "with one more filter stage on the USB output, and asks for 24 bit there, because the DSP passes "
+                + "the stage over at 32 bit. Needs Apply selections and a restart, like the other sound file "
+                + "options. Off and a restart puts both back. The speakers are not changed by it.");
+        usbEqSwitch.setOnCheckedChangeListener((button, checked) -> updateControls());
+        usbEqCard.setVisibility(View.GONE);
+
         // Which output games that ask for low latency (MMAP) land on: the ULL or the Primary path.
         gamePathCard = Ui.card(this);
         Ui.add(body, gamePathCard, 12);
@@ -1149,6 +1242,51 @@ public final class MainActivity extends Activity implements Help.Shower {
             if (!volumeBarSetting) volumeBar(checked ? "on" : "off");
         });
         volumeBarCard.setVisibility(View.GONE);
+
+        // Visualiser: a trial. Only its presets folder is set here; it opens from the Speaker EQ panel.
+        visualiserCard = Ui.card(this);
+        Ui.add(body, visualiserCard, 12);
+        visualiserCard.addView(Ui.caption(this, "Visualiser · Experimental"));
+        visualiserFolderLabel = Ui.label(this, "", 13, Ui.MUTED);
+        Ui.add(visualiserCard, visualiserFolderLabel, 8);
+        Button visualiserFolderButton = Ui.button(this, "Visualiser presets folder", Ui.BUTTON_TONAL);
+        visualiserFolderButton.setOnClickListener(v -> chooseVisualiserFolder());
+        Ui.add(visualiserCard, visualiserFolderButton, 10);
+        Help.set(visualiserFolderButton, "Visualiser presets folder", "The folder with your MilkDrop presets "
+                + "(.milk files), and their picture files if they have any. The app can read this folder and "
+                + "nothing else, and deletes a preset from it only when you ask for that in the visualiser's "
+                + "\"Crashed\" list. Choosing a folder keeps your favourites and hidden presets. The visualiser "
+                + "opens from the Speaker EQ panel over a game.");
+        // The user's own buttons that open it from anywhere, seen by the volume bar's service.
+        visualiserShortcutLabel = Ui.label(this, "", 13, Ui.MUTED);
+        Ui.add(visualiserCard, visualiserShortcutLabel, 12);
+        Button visualiserShortcutButton = Ui.button(this, "Visualiser button combination", Ui.BUTTON_TONAL);
+        visualiserShortcutButton.setOnClickListener(v -> askVisualiserShortcut());
+        Ui.add(visualiserCard, visualiserShortcutButton, 10);
+        Help.set(visualiserShortcutButton, "Visualiser button combination", "One controller button, or two held "
+                + "together, that open the visualiser from anywhere. It works only while Themed volume bar is on, "
+                + "because that is what sees the buttons. Every button still reaches the game as before, so pick "
+                + "two that a game does not use together.");
+        // The three lists as a file: a backup, or for another device.
+        LinearLayout visualiserLists = Ui.row(this);
+        Button visualiserExport = Ui.button(this, "Export lists", Ui.BUTTON_TONAL);
+        visualiserExport.setOnClickListener(v -> exportVisualiserLists());
+        Button visualiserImport = Ui.button(this, "Import lists", Ui.BUTTON_TONAL);
+        visualiserImport.setOnClickListener(v -> importVisualiserLists());
+        visualiserLists.addView(visualiserExport, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(0, -2, 1);
+        importParams.leftMargin = dp(8);
+        visualiserLists.addView(visualiserImport, importParams);
+        Ui.add(visualiserCard, visualiserLists, 10);
+        Help.set(visualiserExport, "Export lists", "Saves your favourites, hidden and crashed presets as one "
+                + "small text file, where you choose.");
+        Help.set(visualiserImport, "Import lists", "Adds the presets of a saved lists file to your favourites, "
+                + "hidden and crashed presets. Nothing is taken away.");
+        // Its other settings are inside the visualiser: Start there.
+        Ui.add(visualiserCard, Ui.label(this, "Its settings are inside the visualiser: press Start there.", 12, Ui.MUTED), 10);
+        showVisualiserShortcut();
+        showVisualiserFolder();
+        visualiserCard.setVisibility(View.GONE);
 
         LinearLayout volume = Ui.card(this);
         Ui.add(body, volume, 12);
@@ -3078,6 +3216,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         final boolean exactUll = exactSupported && exactUllSwitch.isChecked();
         // Before the first check the backend keeps its saved (or the firmware's) path.
         final String gamePath = gamePathFactory(status) != null ? selectedGamePath() : null;
+        final boolean usbEq = usbEqOffered(status) && usbEqSwitch.isChecked();
         final String eqMode = eqModeControl.getSelectedItemPosition() == 0 ? "off" : "aya";
         busy = true;
         headline.setText("apply".equals(action) ? "Saving your audio settings…"
@@ -3104,7 +3243,7 @@ public final class MainActivity extends Activity implements Help.Shower {
                     ? root.apply(volume, gate, eqMode, precision,
                             expanderLl, expanderUll, expanderMedia, periodicEq,
                             selectedVolumeMode, selectedCustomCurve,
-                            ullBassBypass, mediaGainUnity, exactMusic, exactUll, gamePath)
+                            ullBassBypass, mediaGainUnity, exactMusic, exactUll, gamePath, usbEq)
                     : verifying ? guidedChecks() : root.run(action);
             // A check that found the audio backend busy for a moment tries again by itself.
             for (int again = 0; verifying && again < 4 && audioBusy(attempt); again++) {
@@ -3222,6 +3361,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         if (status.containsKey("exact_volume_ull_requested")) {
             exactUllSwitch.setChecked("1".equals(status.get("exact_volume_ull_requested")));
         }
+        if (status.containsKey("usb_eq_requested")) usbEqSwitch.setChecked("1".equals(status.get("usb_eq_requested")));
         if (status.containsKey("game_path_requested")) {
             gamePathControl.setSelection("primary".equals(status.get("game_path_requested")) ? 1 : 0);
         }
@@ -3639,11 +3779,12 @@ public final class MainActivity extends Activity implements Help.Shower {
 
     /**
      * The faders of the app's mark move while a request to the device is running: reading or
-     * changing the Speaker EQ, applying tweaks, a check. The mark is in the menu, and in the
+     * changing the Speaker EQ or the Headphone EQ, applying tweaks, a check. The mark is in the menu, and in the
      * full-screen editor while that is open.
      */
     private void showWorking() {
-        boolean working = busy || (systemEqPanel != null && systemEqPanel.working());
+        boolean working = busy || (systemEqPanel != null && systemEqPanel.working())
+                || (headphoneEqPanel != null && headphoneEqPanel.working());
         if (railMark != null) railMark.setWorking(working);
         if (editorMark != null) editorMark.setWorking(working);
     }
@@ -3748,12 +3889,35 @@ public final class MainActivity extends Activity implements Help.Shower {
         String exactNote = exactVolumeNote(status, exactMusicSwitch.isChecked(), exactUllSwitch.isChecked());
         exactVolumeNote.setText(exactNote);
         exactVolumeNote.setVisibility(exactNote.isEmpty() ? View.GONE : View.VISIBLE);
+        usbEqCard.setVisibility(usbEqOffered(status) ? View.VISIBLE : View.GONE);
+        usbEqSwitch.setEnabled(!busy && eligible && usbEqOffered(status));
+        String usbEqSaid = usbEqNote(status, usbEqSwitch.isChecked());
+        usbEqNote.setText(usbEqSaid);
+        usbEqNote.setVisibility(usbEqSaid.isEmpty() ? View.GONE : View.VISIBLE);
         // Offered on the S2 Pro and the S mini. Anywhere else the card shows only while the service is switched on
         // (after a firmware or GameWindow update, say), and then only to switch it off.
         boolean volumeBarOffered = volumeBarOffered(status);
         boolean volumeBarListed = VolumeBarService.listed(this);
         // The service works only where the app has seen a device the bar is offered on.
         if (status.get("device_profile") != null) {
+            // The visualiser trial: offered where the backend names a device it is tried on.
+            boolean visualiser = VisualiserEngine.onTrial(status.get("device_profile"));
+            android.content.SharedPreferences eqPrefs = getSharedPreferences(EqPrefs.FILE, MODE_PRIVATE);
+            // The overlay service reads this: whether the Headphone EQ's two files are loaded.
+            if (eqPrefs.getBoolean(HeadphoneEqPanel.READY, false) != usbEqConfigured(status)) {
+                eqPrefs.edit().putBoolean(HeadphoneEqPanel.READY, usbEqConfigured(status)).apply();
+            }
+            if (eqPrefs.getBoolean(VisualiserEngine.TRIAL, false) != visualiser) {
+                eqPrefs.edit().putBoolean(VisualiserEngine.TRIAL, visualiser).apply();
+            }
+            visualiserCard.setVisibility(visualiser ? View.VISIBLE : View.GONE);
+            // The Headphone EQ: its choice on the Equalizer page shows once both of its files are loaded.
+            boolean headphoneEq = usbEqConfigured(status);
+            if (eqOutputModes != null && (eqOutputModes.getVisibility() == View.VISIBLE) != headphoneEq) {
+                eqOutputModes.setVisibility(headphoneEq ? View.VISIBLE : View.GONE);
+                if (headphoneEq) followEqOutput(); else eqOutputModes.check(eqOutputSpeakers.getId());
+                showEqOutput(headphoneEq && eqOutputModes.getCheckedRadioButtonId() == eqOutputHeadphones.getId());
+            }
             android.content.SharedPreferences bar = getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE);
             boolean device = volumeBarDevice(status);
             if (bar.getBoolean(VolumeBar.OFFERED, false) != device) bar.edit().putBoolean(VolumeBar.OFFERED, device).apply();
@@ -4077,6 +4241,190 @@ public final class MainActivity extends Activity implements Help.Shower {
         } catch (android.content.ActivityNotFoundException error) {
             notice("No document picker is available on this device.");
         }
+    }
+
+    private LinearLayout visualiserCard;
+    private LinearLayout usbEqCard;
+    private Switch usbEqSwitch;
+    private TextView usbEqNote;
+    private HeadphoneEqPanel headphoneEqPanel;
+    private android.widget.RadioGroup eqOutputModes;
+    private android.widget.RadioButton eqOutputSpeakers;
+    private android.widget.RadioButton eqOutputHeadphones;
+    private TextView visualiserFolderLabel;
+
+    private void showVisualiserFolder() {
+        android.net.Uri folder = VisualiserPresets.folder(this);
+        visualiserFolderLabel.setText(folder == null ? "No folder chosen. The visualiser shows its built-in picture."
+                : "Presets from: " + VisualiserPresets.folderName(folder));
+    }
+
+    private TextView visualiserShortcutLabel;
+
+    private void showVisualiserShortcut() {
+        int[] codes = VisualiserShortcut.parse(getSharedPreferences(EqPrefs.FILE, MODE_PRIVATE).getString(VisualiserShortcut.KEY, ""));
+        visualiserShortcutLabel.setText(codes.length == 0 ? "No button combination. The visualiser opens from the Speaker EQ panel."
+                : "Opens with: " + VisualiserShortcut.label(codes) + " (while Themed volume bar is on)");
+    }
+
+    /** Asks for the buttons: what is held when the first one is let go is kept. */
+    private void askVisualiserShortcut() {
+        LinearLayout body = dialogBody("Visualiser button combination",
+                "Hold one controller button, or two together, then let go. Tap None for no combination.");
+        final TextView held = Ui.label(this, "Waiting for a button…", 15, Ui.ACCENT);
+        Ui.add(body, held, 12);
+        Button none = Ui.button(this, "None", Ui.BUTTON_TONAL);
+        Button cancel = Ui.cancel(this, "Cancel");
+        LinearLayout actions = Ui.row(this);
+        actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        actions.addView(none, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(-2, -2);
+        cancelParams.leftMargin = dp(8);
+        actions.addView(cancel, cancelParams);
+        Ui.add(body, actions, 14);
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(body).create();
+        final java.util.Set<Integer> pressed = new java.util.TreeSet<>();
+        none.setOnClickListener(v -> { saveVisualiserShortcut(""); dialog.dismiss(); });
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        dialog.setOnDismissListener(shown -> VisualiserShortcut.capturing = false);
+        present(dialog, 440);
+        VisualiserShortcut.capturing = true;
+        // Every controller button is the answer here, so none of them moves the focus or presses a button.
+        dialog.setOnKeyListener((shown, code, event) -> {
+            if (!VisualiserShortcut.allowed(code)) return false;
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                if (pressed.size() < VisualiserShortcut.MOST) pressed.add(code);
+                int[] codes = new int[pressed.size()];
+                int at = 0;
+                for (int one : pressed) codes[at++] = one;
+                held.setText(VisualiserShortcut.label(codes));
+            } else if (event.getAction() == android.view.KeyEvent.ACTION_UP && !pressed.isEmpty()) {
+                saveVisualiserShortcut(VisualiserShortcut.store(pressed));
+                dialog.dismiss();
+            }
+            return true;
+        });
+    }
+
+    private void saveVisualiserShortcut(String stored) {
+        getSharedPreferences(EqPrefs.FILE, MODE_PRIVATE).edit().putString(VisualiserShortcut.KEY, stored).apply();
+        showVisualiserShortcut();
+        int[] codes = VisualiserShortcut.parse(stored);
+        notice(codes.length == 0 ? "No button combination for the visualiser."
+                : "The visualiser opens with " + VisualiserShortcut.label(codes) + ".");
+    }
+
+    private void exportVisualiserLists() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TITLE, "Ayaneo-Audio-Tweaks-visualiser-lists.txt");
+        try {
+            startActivityForResult(intent, VISUALISER_LISTS_EXPORT);
+        } catch (android.content.ActivityNotFoundException error) {
+            notice("No document picker is available on this device.");
+        }
+    }
+
+    private void importVisualiserLists() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        try {
+            startActivityForResult(intent, VISUALISER_LISTS_IMPORT);
+        } catch (android.content.ActivityNotFoundException error) {
+            notice("No document picker is available on this device.");
+        }
+    }
+
+    private java.util.Set<String> visualiserList(String key) {
+        return new java.util.HashSet<>(getSharedPreferences(EqPrefs.FILE, MODE_PRIVATE).getStringSet(key, new java.util.HashSet<>()));
+    }
+
+    private void finishVisualiserListsExport(Uri destination) {
+        final String text = VisualiserPresets.listsText(visualiserList(VisualiserPresets.FAVOURITES),
+                visualiserList(VisualiserPresets.HIDDEN), visualiserList(VisualiserPresets.SKIPPED));
+        worker.execute(() -> {
+            String message;
+            try (OutputStream output = getContentResolver().openOutputStream(destination, "wt")) {
+                if (output == null) throw new java.io.IOException("No output stream");
+                output.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                message = "Visualiser lists saved.";
+            } catch (java.io.IOException | RuntimeException failed) {
+                message = "The lists could not be saved there.";
+            }
+            final String shown = message;
+            runOnUiThread(() -> notice(shown));
+        });
+    }
+
+    private void finishVisualiserListsImport(Uri source) {
+        worker.execute(() -> {
+            String text = null;
+            try (InputStream input = getContentResolver().openInputStream(source)) {
+                if (input != null) {
+                    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                    byte[] buffer = new byte[16384];
+                    int count;
+                    while ((count = input.read(buffer)) != -1 && bytes.size() <= VisualiserPresets.LISTS_BYTES_MOST) bytes.write(buffer, 0, count);
+                    if (bytes.size() <= VisualiserPresets.LISTS_BYTES_MOST) text = new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                }
+            } catch (java.io.IOException | RuntimeException failed) {
+                text = null;
+            }
+            final String read = text;
+            runOnUiThread(() -> {
+                java.util.Set<String> favourites = visualiserList(VisualiserPresets.FAVOURITES), hidden = visualiserList(VisualiserPresets.HIDDEN),
+                        crashed = visualiserList(VisualiserPresets.SKIPPED);
+                int lines = VisualiserPresets.addLists(read, favourites, hidden, crashed);
+                if (lines < 0) {
+                    notice("This is not a visualiser lists file.");
+                    return;
+                }
+                getSharedPreferences(EqPrefs.FILE, MODE_PRIVATE).edit().putStringSet(VisualiserPresets.FAVOURITES, favourites)
+                        .putStringSet(VisualiserPresets.HIDDEN, hidden).putStringSet(VisualiserPresets.SKIPPED, crashed).apply();
+                notice(lines + " presets read from the lists file.");
+            });
+        });
+    }
+
+    private void chooseVisualiserFolder() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), VISUALISER_FOLDER);
+        } catch (android.content.ActivityNotFoundException error) {
+            notice("No document picker is available on this device.");
+        }
+    }
+
+    /**
+     * The chosen folder is kept across restarts, to read and, for deleting a crashed preset on the
+     * user's own press, to write; the one chosen before is given back. The user's lists stay: they
+     * name presets by their place inside the folder.
+     */
+    private void finishVisualiserFolder(android.net.Uri chosen) {
+        android.net.Uri before = VisualiserPresets.folder(this);
+        try {
+            getContentResolver().takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException refused) {
+            notice("This folder cannot be kept. Choose another one.");
+            return;
+        }
+        try {
+            getContentResolver().takePersistableUriPermission(chosen, Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (SecurityException readOnly) {
+            // A folder that may only be read: the visualiser then says that it cannot delete there.
+        }
+        if (before != null && !before.equals(chosen)) {
+            try {
+                getContentResolver().releasePersistableUriPermission(before,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (SecurityException gone) {
+                // Already given back.
+            }
+        }
+        getSharedPreferences(EqPrefs.FILE, MODE_PRIVATE).edit().putString(VisualiserPresets.FOLDER, chosen.toString())
+                .remove(VisualiserPresets.LAST).remove(VisualiserPresets.LOADING).apply();
+        showVisualiserFolder();
     }
 
     private void importPresets() {
@@ -4898,6 +5246,16 @@ public final class MainActivity extends Activity implements Help.Shower {
             finishCompatibilityExport(result, data);
             return;
         }
+        if (request == VISUALISER_FOLDER) {
+            if (result == RESULT_OK && data != null && data.getData() != null) finishVisualiserFolder(data.getData());
+            return;
+        }
+        if (request == VISUALISER_LISTS_EXPORT || request == VISUALISER_LISTS_IMPORT) {
+            if (result != RESULT_OK || data == null || data.getData() == null) return;
+            if (request == VISUALISER_LISTS_EXPORT) finishVisualiserListsExport(data.getData());
+            else finishVisualiserListsImport(data.getData());
+            return;
+        }
         if (request == EXPORT_PRESETS || request == IMPORT_PRESETS) {
             if (result != RESULT_OK || data == null || data.getData() == null) {
                 pendingPresets = "";
@@ -4940,6 +5298,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         state.putBoolean("media_gain_unity", mediaGainUnitySwitch.isChecked());
         state.putBoolean("exact_volume_music", exactMusicSwitch.isChecked());
         state.putBoolean("exact_volume_ull", exactUllSwitch.isChecked());
+        if (usbEqSwitch != null) state.putBoolean("usb_eq", usbEqSwitch.isChecked());
         state.putInt("game_path", gamePathControl.getSelectedItemPosition());
         state.putInt("eq", eqModeControl.getSelectedItemPosition());
         state.putInt("page", page);
@@ -5119,6 +5478,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         if (eqEditor != null) eqEditor.dismiss();
         // First: this may send a fader change that was still waiting.
         if (systemEqPanel != null) systemEqPanel.dispose();
+        if (headphoneEqPanel != null) headphoneEqPanel.dispose();
         stopSampleAfterWrites();
         worker.shutdown(); // Let an already-started write finish; do not interrupt root halfway through.
         // Leaving the app ends its idle root shell. A write still in progress keeps it.

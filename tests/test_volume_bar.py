@@ -662,9 +662,18 @@ class VolumeBarAppTests(unittest.TestCase):
         # 2026-12-20: an "i" beside On, only where no route tile is beside the panel.
         service = (JAVA / 'RouteOverlayService.java').read_text()
         opened = service.split('private void openEqPanel() {', 1)[1]
+        # Since 0.12.11 (his word, 2026-12-26) the Headphone EQ's panel has it too, with the headphone look.
         offer = opened.split('if (panelOnly && tile == null) {', 1)[1].split('\n        }\n', 1)[0]
-        # The same read-only look the tile takes, handed to the panel by the service.
-        self.assertIn('eqPanel.showRouteInfo(this::lookAtRoute);', offer)
+        # The same read-only look the tile takes, handed to the panel by the service. Since 0.12.6 (his plan,
+        # 2026-12-25) it is taken again while the audio side is busy; since 0.12.11 for 10 s at most.
+        self.assertIn('eqPanel.showRouteInfo(phones ? this::lookAtHeadphonesUntilAnswered : this::lookUntilAnswered);', offer)
+        self.assertIn('private RouteOverlayStatus lookUntilAnswered() { return lookUntilAnswered(this::lookAtRoute); }', service)
+        patient = service.split('private RouteOverlayStatus lookUntilAnswered(java.util.function.Supplier<RouteOverlayStatus> look) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertEqual(patient.count('look.get()'), 2)
+        self.assertNotIn('root.', patient)  # Nothing but that look.
+        phones = service.split('private RouteOverlayStatus lookAtHeadphonesUntilAnswered() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('root.inspectUsbEqOverlay();', phones)  # The tile's own read-only headphone look, nothing else.
+        self.assertEqual(phones.count('root.'), 1)
         look = service.split('private RouteOverlayStatus lookAtRoute() {', 1)[1].split('\n    }\n', 1)[0]
         self.assertIn('RootClient.Result result = root.inspectRouteOverlay();', look)
         self.assertIn('return RouteOverlayStatus.parse(result.exitCode, result.output, result.timedOut);', look)
@@ -677,15 +686,28 @@ class VolumeBarAppTests(unittest.TestCase):
         self.assertLess(build.index('header.addView(infoChip, infoParams);'), build.index('header.addView(power,'))
         self.assertIn('routeInfo.setVisibility(View.GONE);', build)
         tap = panel.split('private void toggleRouteInfo() {', 1)[1].split('\n    }\n', 1)[0]
-        # A second tap hides; one read at a time; the same read-only look the tile takes; nothing repeats.
-        self.assertLess(tap.index('routeInfo.setVisibility(View.GONE);'), tap.index('routeReader.get()'))
-        self.assertIn('if (routeReading || routeReader == null) return;', tap)
-        self.assertEqual(tap.count('routeReader.get()'), 1)
-        self.assertIn('said = routeSaid(routeReader.get());', tap)
-        self.assertIn('new Thread(', tap)
-        self.assertNotIn('postDelayed', tap)
-        self.assertNotIn('worker.', tap)
-        self.assertIn('if (!disposed) routeInfo.setText(shown);', tap)
+        # A second tap hides. Since 0.12.6 (his plan, 2026-12-25) the "i" shows what the look at opening found
+        # and takes no look of its own for that; while that look runs it waits for it.
+        self.assertLess(tap.index('routeInfo.setVisibility(View.GONE);'), tap.index('routeInfo.setVisibility(View.VISIBLE);'))
+        self.assertNotIn('routeReader.get()', tap)
+        self.assertIn('if (routeAnswer != null) routeInfo.setText(routeAnswer + "\\n" + ROUTE_AGAIN);\n'
+                      '        else if (routeChecking) routeInfo.setText(routeReading());\n        else readRoute();', tap)
+        # Reading again is the user's own tap on the lines, and nothing else: one read at a time, the same
+        # read-only look, nothing repeats, nothing in the background.
+        read = panel.split('private void readRoute() {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('if (routeReading || routeChecking || routeReader == null) return;', read)
+        self.assertEqual(read.count('routeReader.get()'), 1)
+        self.assertEqual(panel.count('routeReader.get()'), 1)
+        # Since 0.12.11 the two texts are the speakers' or, on the Headphone EQ's panel, the USB output's.
+        self.assertIn('final String unread = routeUnread();', read)
+        self.assertIn('said = RouteOverlayStatus.answered(found) ? routeSaid(found) : unread;', read)
+        self.assertIn('private String routeUnread() { return headphones ? USB_UNREAD : ROUTE_UNREAD; }', (JAVA / 'OverlayEq.java').read_text())
+        self.assertIn('new Thread(', read)
+        self.assertNotIn('postDelayed', read)
+        self.assertNotIn('worker.', read)
+        self.assertIn('if (!disposed) routeInfo.setText(shown + "\\n" + ROUTE_AGAIN);', read)
+        self.assertEqual(panel.count('readRoute()'), 3)  # Its definition, the tap on the lines, and a panel that had no look at opening.
+        self.assertIn('routeInfo.setOnClickListener(view -> readRoute());', build)
         # Reading only: the panel's own root calls stay the EQ's.
         self.assertNotIn('inspectRouteOverlay', panel)
         activity = (JAVA / 'MainActivity.java').read_text()
@@ -727,7 +749,14 @@ class VolumeBarAppTests(unittest.TestCase):
         self.assertLess(opening.index('if (!Settings.canDrawOverlays(this)) {'), opening.index('startForegroundService('))
         self.assertIn('new android.content.Intent(this, MainActivity.class)', opening)
         self.assertIn('.setAction(RouteOverlayService.OPEN_EQ)', opening)
-        self.assertEqual(service.count('startForegroundService('), 1)
+        # Until 0.12.4 this was the service's only start. 0.12.5 (his word, 2026-12-25) adds one more and no
+        # other: the visualiser by the user's own buttons, from watchShortcut, behind its own gates.
+        watch = service.split('private void watchShortcut(KeyEvent event, int key) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertEqual(opening.count('startForegroundService('), 1)
+        self.assertEqual(watch.count('startForegroundService('), 1)
+        self.assertLess(watch.index('if (!preferences.getBoolean(VisualiserEngine.TRIAL, false)) return;'), watch.index('startForegroundService('))
+        self.assertLess(watch.index('if (!Settings.canDrawOverlays(this)) return;'), watch.index('startForegroundService('))
+        self.assertEqual(service.count('startForegroundService('), 2)
         self.assertEqual(service.count('startActivity('), 1)
         # 2026-12-24, a FIT Elite where the floating tile was never on: "EQ" opened nothing. The app now gives
         # itself the permission through root first, once per tap, and only then falls back to opening the app.
@@ -776,30 +805,68 @@ class VolumeBarAppTests(unittest.TestCase):
         rest = start.split('if (intent != null && OPEN_EQ.equals(intent.getAction())) {', 1)[1].split('if (panelOnly) {', 1)[0]
         self.assertLess(rest.index('if (tile != null) {'), rest.index('panelOnly = true;'))
         self.assertLess(rest.index('panelOnly = true;'), rest.index('openOnPlayingPath();'))
-        # Without the tile: one read-only route look, then the panel on the path that is playing;
-        # a failed look or no supported path opens it on the path used last.
+        # Without the tile, since 0.12.6 (his plan, 2026-12-25): the panel opens at once on the path used last and
+        # says it is checking; the look goes on behind it and its answer moves the panel to the path that is playing.
         playing = overlay.split('private void openOnPlayingPath() {', 1)[1].split('\n    }\n', 1)[0]
-        # The look itself is one shared method since 2026-12-20 (the panel's "i" uses it too).
-        self.assertIn('RouteOverlayStatus status = null;\n            try {\n                status = lookAtRoute();', playing)
+        # Since 0.12.10 a first branch opens the Headphone EQ's panel at once while USB headphones are in use;
+        # what follows it is the speakers' way, unchanged, and is what is checked here.
+        headphones, playing = playing.split('            return;\n        }\n', 1)
+        self.assertIn('if (phones()) {', headphones)
+        self.assertNotIn('worker.execute', headphones)
+        self.assertLess(playing.index('lastEqNote = RouteOverlayStatus.CHECKING_NOTE;'), playing.index('openEqPanel();'))
+        self.assertLess(playing.index('openEqPanel();'), playing.index('worker.execute(() -> {'))
+        self.assertIn('lastEqPath = -1;', playing)
+        self.assertIn('asked.routeChecking();', playing)
+        self.assertIn('RouteOverlayStatus status = null;', playing)
+        self.assertIn('status = lookUntilAnswered();', playing)
         self.assertIn('root.inspectRouteOverlay();', overlay.split('private RouteOverlayStatus lookAtRoute() {', 1)[1].split('\n    }\n', 1)[0])
         # 2026-12-24 (his yes): one supported path is still that path; with several open the choice is
         # RouteOverlayStatus.opensOn (tests in test_route_overlay_status), no longer "none".
         self.assertIn('path = RouteOverlayStatus.opensOn(status, musicActive());', playing)
-        # A busy answer is looked at again, twice at most, on the worker thread; nothing else is retried.
-        self.assertIn('for (int again = 0; again < OPEN_BUSY_RETRIES && status.state == RouteOverlayStatus.State.BUSY && !stopped; again++) {\n'
-                      '                    android.os.SystemClock.sleep(OPEN_BUSY_WAIT_MS);\n'
-                      '                    status = lookAtRoute();', playing)
-        self.assertIn('static final int OPEN_BUSY_RETRIES = 2;', overlay)
+        # No real answer (the audio side busy) is looked at again every 0.4 s on the worker thread, then it stops
+        # for good. CHANGED in 0.12.11 (his yes, 2026-12-26): for 10 s instead of nine tries (3.6 s). Seen on
+        # his DMG: the panel's own first read held the app's audio commands for 5.5 s, so the look never ran.
+        patient = overlay.split('private RouteOverlayStatus lookUntilAnswered(java.util.function.Supplier<RouteOverlayStatus> look) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('long until = android.os.SystemClock.uptimeMillis() + OPEN_WAIT_MS;', patient)
+        self.assertIn('while (RouteOverlayStatus.worthAgain(status) && !stopped && android.os.SystemClock.uptimeMillis() < until) {\n'
+                      '            android.os.SystemClock.sleep(OPEN_BUSY_WAIT_MS);\n'
+                      '            status = look.get();', patient)
+        self.assertIn('static final long OPEN_WAIT_MS = 10000;', overlay)
+        self.assertNotIn('OPEN_BUSY_RETRIES', overlay)
         self.assertIn('static final long OPEN_BUSY_WAIT_MS = 400;', overlay)
-        self.assertLess(playing.index('worker.execute(() -> {'), playing.index('SystemClock.sleep('))
-        self.assertEqual(playing.count('lookAtRoute()'), 2)
+        self.assertNotIn('SystemClock.sleep(', playing.split('worker.execute(() -> {', 1)[0])  # Never on the main thread.
+        self.assertNotIn('postDelayed', playing)
+        self.assertEqual(overlay.count('lookUntilAnswered()'), 2)  # Its definition and this opening; the "i" gets it by name.
+        # Audit 80, LK1 (his yes 2026-12-25): only a look that can heal by waiting is repeated, never refused root,
+        # a fault or a look that timed out.
+        self.assertIn('return status != null && (status.state == State.BUSY || status.state == State.CHECKING);',
+                      (JAVA / 'RouteOverlayStatus.java').read_text())
+        # Audit 80, TM1 (his yes 2026-12-25): a fader, a preset or On/Off used before the answer keeps the tab too.
+        eq = (JAVA / 'OverlayEq.java').read_text()
+        self.assertIn('pathPicked = true;', eq.split('private void edited() {', 1)[1].split('\n    }\n', 1)[0])
+        self.assertIn('pathPicked = true;', eq.split('power.setOnClickListener(view -> {', 1)[1].split('queue(0);', 1)[0])
+        self.assertEqual(eq.count('pathPicked = true;'), 3)
+        # A look that still has no answer counts as not read.
+        self.assertIn('if (!RouteOverlayStatus.answered(status)) status = null;', playing)
+        status = (JAVA / 'RouteOverlayStatus.java').read_text()
+        self.assertIn('return status != null && (status.state == State.SUPPORTED || status.state == State.UNSUPPORTED\n'
+                      '                || status.state == State.MIXED || status.state == State.IDLE);', status)
         # The panel is told when it fell back or had to choose, and says so under its state line.
         self.assertIn('final String note = RouteOverlayStatus.openedNote(status, path);', playing)
         self.assertIn('if (tile == null) lastEqNote = note;', playing)
-        self.assertIn('View panel = eqPanel.build(lastEqPath);\n        eqPanel.noteOpening(lastEqNote);', overlay)
+        # Since 0.12.10: the Headphone EQ's panel while USB headphones are in use, else the speakers' as before.
+        self.assertIn('View panel = eqPanel.build(phones ? OverlayEq.HEADPHONES : lastEqPath);\n        if (!phones) eqPanel.noteOpening(lastEqNote);', overlay)
         panel = (JAVA / 'OverlayEq.java').read_text()
         self.assertIn('if (openingNote != null && !failed && supported && why == null && loaded) text += "\\n" + openingNote;', panel)
         self.assertIn('openingNote = null;', panel.split('pathChips[index].setOnClickListener(view -> {', 1)[1].split('show();', 1)[0])
+        # The answer moves the panel only where no path was picked by hand, and only the panel that asked.
+        self.assertIn('if (eqPanel == asked) asked.routeFound(found, playing, note);', playing)
+        self.assertIn('pathPicked = true;', panel.split('pathChips[index].setOnClickListener(view -> {', 1)[1].split('show();', 1)[0])
+        found = panel.split('void routeFound(RouteOverlayStatus status, int playing, String note) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('openingNote = pathPicked ? null : note;', found)
+        self.assertIn('if (!pathPicked && playing >= 0 && playing <= 2 && playing != path) {', found)
+        self.assertIn('routeAnswer = routeSaid(status);', found)
+        self.assertNotIn('LAST_PATH', found)  # The path that plays is not stored as the user's choice.
         # Whether music plays is Android's own word, read only; a refusal counts as no.
         music = overlay.split('private boolean musicActive() {', 1)[1].split('\n    }\n', 1)[0]
         self.assertIn('return audio != null && audio.isMusicActive();', music)
@@ -809,13 +876,17 @@ class VolumeBarAppTests(unittest.TestCase):
                       '                    lastEqNote = RouteOverlayStatus.openedNote(status, lastEqPath);', overlay)
         self.assertIn('int path = -1;', playing)
         posted = playing.split('handler.post(() -> {', 1)[1]
-        for line in ('opening = false;', 'if (stopped) return;', 'if (tile == null) lastEqPath = playing;', 'openEqPanel();',
-                     'if (cover == null && panelOnly && tile == null) stopSelf();'):
+        for line in ('if (stopped) return;', 'if (tile == null) lastEqPath = playing;'):
             self.assertIn(line, posted)
-        self.assertLess(posted.index('if (stopped) return;'), posted.index('openEqPanel();'))
-        self.assertEqual(overlay.count('inspectRouteOverlay()'), 2)
+        self.assertLess(posted.index('if (stopped) return;'), posted.index('asked.routeFound('))
+        # A panel that could not be shown ends the service that was started for it alone.
+        self.assertIn('if (cover == null && panelOnly && tile == null) stopSelf();', playing)
+        # CHANGED in 0.12.11: three, not two. The third is the tile's read of the speakers in the same look
+        # where the headphone backend said the Headphone EQ is not there (audit 84, RD1).
+        self.assertEqual(overlay.count('inspectRouteOverlay()'), 3)
         closing = overlay.split('private void closeEqPanel() {', 1)[1].split('\n    }\n', 1)[0]
-        self.assertTrue(closing.rstrip().endswith('if (panelOnly && tile == null) stopSelf();'))
+        # CHANGED in 0.12.11: not while the panel only turns to the other output (plugged in or pulled).
+        self.assertTrue(closing.rstrip().endswith('if (panelOnly && tile == null && !turning) stopSelf();'))
         self.assertIn('service android:name=".RouteOverlayService" android:exported="false"', (MAIN / 'AndroidManifest.xml').read_text())
         self.assertIn('A tap on the EQ block at the end of the bar', (JAVA / 'MainActivity.java').read_text())
 

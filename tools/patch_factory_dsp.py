@@ -24,6 +24,7 @@ import patch_mbdrc_expander_smini as smini0123
 import patch_mbdrc_expander_ace as ace0728
 import patch_mbdrc_expander_s2pro as s2pro1126
 import patch_ull_open_level as ull_open
+import patch_usb_stage as usb_stage
 
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = ROOT / 'app/src/main/assets/payload'
@@ -33,6 +34,11 @@ MEDIA_GAIN_UNITY = 16
 # with "Exact volume for low latency games". Only mask 32 is a file in the app; masks 33 to 63 are
 # made on the device from the file of mask - 32 by the same five byte changes, then checked by hash.
 ULL_OPEN = 32
+# Bit 6: a filter stage for USB headphones in the USB device subgraph (tools/patch_usb_stage.py).
+# Pocket DMG 0708 only. No file of these masks is in the app: masks 64 to 127 are made on the
+# device from the file of mask - 64 by two inserts and 28 four-byte values, then checked by hash.
+USB_STAGE = usb_stage.USB_STAGE
+USB_STAGE_PROFILES = ('0708',)
 MSIIR_CONFIG = 0x08001022
 GAIN_VALUE = 0x08001006
 GLOBAL_ENABLE = 0x08001026
@@ -534,6 +540,31 @@ def build_profile(source, profile):
         'limits': 'Five bytes of the variant of mask - 32: the unkeyed rows of the ULL volume stage '
                   '(b00000c6/450b, b000014a/48b5) are left out, so the stage does not open at 0 dB. '
                   'Heard and recorded on a Pocket DMG 0708 only.'}
+    if profile in USB_STAGE_PROFILES:
+        # Every file the device can hold without the stage: masks 0 to 31 and their bit 32 twins.
+        bases = {mask: data for mask, (data, _) in results.items()}
+        bases.update({mask + ULL_OPEN: data for mask, data in opened.items()})
+        steps = usb_stage.recipe(bases[0])
+        staged = {}
+        for mask, data in bases.items():
+            require(usb_stage.recipe(data) == steps, 'The USB stage steps are not the same in every variant')
+            staged[mask + USB_STAGE] = usb_stage.apply(data)
+            require(usb_stage.compose(data, steps) == staged[mask + USB_STAGE],
+                    'The device steps give another USB stage file')
+        require(len({sha256(data) for data in staged.values()} | {sha256(data) for data in bases.values()})
+                == 2 * len(bases), 'USB stage variants are not distinct')
+        manifest['usb_stage'] = {
+            'mask_bit': USB_STAGE, 'asset': 'usb-stage.pool', 'asset_sha256': sha256(steps['added']),
+            'subgraph': hex(usb_stage.SUBGRAPH), 'module': hex(usb_stage.MSIIR), 'instance': hex(usb_stage.INSTANCE),
+            'sgit_insert': steps['sgit_insert'], 'sgit_bytes_hex': steps['sgit_bytes'].hex(),
+            'pool_start': steps['pool_start'], 'pool_size_offset': steps['pool_size_offset'],
+            'values': [{'offset': offset, 'value': value} for offset, value in steps['values']],
+            'pointers': [{'offset': offset, 'delta': delta} for offset, delta in steps['pointers']],
+            'variants': {str(mask): sha256(data) for mask, data in sorted(staged.items())},
+            'limits': 'The file of mask - 64 with one MSIIR module (no calibration entry) added to the USB '
+                      'device subgraph. It works when the USB end runs at 16 or 24 bit, so it goes with the '
+                      'resource manager variant that asks for 24 bit on USB. Heard on a Pocket DMG 0708 only.'}
+        manifest['usb_stage_pool'] = steps['added'].hex()
     return results, manifest, opened[0]
 
 
@@ -577,11 +608,15 @@ def render_shell(manifests):
             lines.append(f'        {profile}:{mask}) printf \'%s\\n\' {variant["sha256"]};;')
         for mask, digest in manifest.get('ull_open', {}).get('variants', {}).items():
             lines.append(f'        {profile}:{mask}) printf \'%s\\n\' {digest};;')
+        for mask, digest in manifest.get('usb_stage', {}).get('variants', {}).items():
+            lines.append(f'        {profile}:{mask}) printf \'%s\\n\' {digest};;')
     lines += ['        *) return 1;;', '    esac', '}', 'factory_dsp_hash_mask() {', '    case "$1:$2" in']
     for profile, manifest in manifests.items():
         for mask, variant in manifest['variants'].items():
             lines.append(f'        {profile}:{variant["sha256"]}) printf \'%s\\n\' {mask};;')
         for mask, digest in manifest.get('ull_open', {}).get('variants', {}).items():
+            lines.append(f'        {profile}:{digest}) printf \'%s\\n\' {mask};;')
+        for mask, digest in manifest.get('usb_stage', {}).get('variants', {}).items():
             lines.append(f'        {profile}:{digest}) printf \'%s\\n\' {mask};;')
     lines += ['        *) return 1;;', '    esac', '}', 'factory_dsp_masks() {', '    case "$1" in']
     for profile, manifest in manifests.items():
@@ -594,6 +629,41 @@ def render_shell(manifests):
         if 'ull_open' in manifest:
             edits = ' '.join('%d:%03o' % (edit['offset'], edit['to']) for edit in manifest['ull_open']['edits'])
             lines.append(f'        {profile}) printf \'%s\\n\' "{edits}";;')
+    lines += ['        *) return 1;;', '    esac', '}',
+              '# The same places with the stock bytes: the file of mask 32 becomes the stock file again, which',
+              '# the app does not carry. Only where the USB headphone stage needs the stock file as its base.',
+              'factory_dsp_ull_open_undo() {', '    case "$1" in']
+    for profile, manifest in manifests.items():
+        if 'ull_open' in manifest and 'usb_stage' in manifest:
+            edits = ' '.join('%d:%03o' % (edit['offset'], edit['from']) for edit in manifest['ull_open']['edits'])
+            lines.append(f'        {profile}) printf \'%s\\n\' "{edits}";;')
+    lines += ['        *) return 1;;', '    esac', '}',
+              '# The USB headphone filter stage (mask bit 64): how the file of mask - 64 becomes the file of the',
+              '# mask. "<offset of the 8 bytes for SGIT> <offset of the POOL size> <POOL start> <size of the new',
+              '# records> <their sha256>", offsets of the file before the change. Profiles without it return 1.',
+              'factory_dsp_usb_stage() {', '    case "$1" in']
+    for profile, manifest in manifests.items():
+        if 'usb_stage' in manifest:
+            stage = manifest['usb_stage']
+            lines.append(f'        {profile}) printf \'%s\\n\' "{stage["sgit_insert"]} {stage["pool_size_offset"]} '
+                         f'{stage["pool_start"]} {len(stage["sgit_bytes_hex"]) // 2} {stage["asset_sha256"]}";;')
+    lines += ['        *) return 1;;', '    esac', '}',
+              '# The 8 bytes SGIT gains, as octal escapes for printf.',
+              'factory_dsp_usb_stage_module() {', '    case "$1" in']
+    for profile, manifest in manifests.items():
+        if 'usb_stage' in manifest:
+            octal = ''.join('\\%03o' % byte for byte in bytes.fromhex(manifest['usb_stage']['sgit_bytes_hex']))
+            lines.append(f"        {profile}) printf '%s\\n' '{octal}';;")
+    lines += ['        *) return 1;;', '    esac', '}',
+              '# Four-byte values of the changed file, "<offset before the change>:<value>": constants first,',
+              '# then after "+" the graph rows, whose value is the old POOL size plus the number given.',
+              'factory_dsp_usb_stage_values() {', '    case "$1" in']
+    for profile, manifest in manifests.items():
+        if 'usb_stage' in manifest:
+            stage = manifest['usb_stage']
+            constants = ' '.join('%d:%d' % (v['offset'], v['value']) for v in stage['values'])
+            pointers = ' '.join('%d:%d' % (v['offset'], v['delta']) for v in stage['pointers'])
+            lines.append(f'        {profile}) printf \'%s\\n\' "{constants} + {pointers}";;')
     lines += ['        *) return 1;;', '    esac', '}', '# Superseded own files: replaceable by Apply, never current.',
               'factory_dsp_superseded_mask() {', '    case "$1:$2" in']
     for profile, variants in SUPERSEDED.items():
@@ -607,6 +677,7 @@ def render_native(manifests):
     lines = ['/* Generated by tools/patch_factory_dsp.py. Do not edit. */',
              '#ifndef EQ_FACTORY_DSP_PROFILES_H', '#define EQ_FACTORY_DSP_PROFILES_H',
              '#define EQ_FACTORY_ULL_BASS_BYPASS 8u', '#define EQ_FACTORY_MEDIA_GAIN_UNITY 16u',
+             '#define EQ_FACTORY_USB_STAGE 64u',
              'struct eq_factory_dsp_hash { const char *profile; const char *sha256; unsigned mask; };',
              'static const struct eq_factory_dsp_hash eq_factory_dsp_hashes[] = {']
     for profile, manifest in manifests.items():
@@ -614,6 +685,9 @@ def render_native(manifests):
             lines.append(f' {{"{profile}", "{variant["sha256"]}", {mask}u}},')
         # The same variants with mask bit 32: the EQ helper works on them as on mask - 32.
         for mask, digest in manifest.get('ull_open', {}).get('variants', {}).items():
+            lines.append(f' {{"{profile}", "{digest}", {mask}u}},')
+        # And with mask bit 64, the USB headphone stage: nothing of the speaker graphs differs.
+        for mask, digest in manifest.get('usb_stage', {}).get('variants', {}).items():
             lines.append(f' {{"{profile}", "{digest}", {mask}u}},')
     lines += ['};', '#define EQ_FACTORY_DSP_HASH_COUNT (sizeof(eq_factory_dsp_hashes)/sizeof(eq_factory_dsp_hashes[0]))',
               'static const unsigned char eq_factory_ull_bypass_config[76] = {' + ','.join(map(str, ULL_BYPASS)) + '};',
@@ -654,6 +728,9 @@ def generate():
                 require(target.read_bytes() == data, 'Released expander asset mismatch: ' + str(target))
             else:
                 target.write_bytes(data)
+        pool = manifest.pop('usb_stage_pool', None)
+        if pool is not None:
+            (directory / manifest['usb_stage']['asset']).write_bytes(bytes.fromhex(pool))
         (directory / 'factory-dsp-variants.json').write_text(json.dumps(manifest, indent=2) + '\n')
         (directory / 'factory-dsp-variants.sha256').write_text(''.join(
             f'{v["sha256"]}  {v["asset"]}\n' for m, v in manifest['variants'].items() if int(m))

@@ -41,12 +41,16 @@ public final class BootReceiver extends BroadcastReceiver {
         }
         final SharedPreferences prefs = app.getSharedPreferences(EqPrefs.FILE, 0);
         // Never ask for root at boot unless the user left EQ on and wants it back.
-        if (!prefs.getBoolean(EqPrefs.RESTORE_ON_BOOT, true) || !prefs.getBoolean(EqPrefs.ON_INTENT, false)) return;
+        final boolean speakers = prefs.getBoolean(EqPrefs.RESTORE_ON_BOOT, true) && prefs.getBoolean(EqPrefs.ON_INTENT, false);
+        // The headphone EQ over USB (Pocket DMG trial): its worker is started again when it was left on.
+        final boolean headphones = prefs.getBoolean(HeadphoneEqPanel.ON, false);
+        if (!speakers && !headphones) return;
         // Keep the process alive until the root command has finished.
         final PendingResult pending = goAsync();
         new Thread(() -> {
             try {
-                restore(app, prefs);
+                if (speakers) restore(app, prefs);
+                if (headphones) new RootClient(app).bootRestoreUsbEq();
             } finally {
                 pending.finish();
             }

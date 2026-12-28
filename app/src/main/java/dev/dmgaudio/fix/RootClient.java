@@ -434,6 +434,73 @@ public final class RootClient {
                 + (gamePath == null ? "" : gamePathArgument(gamePath)));
     }
 
+    /** As above, plus the headphone EQ over USB option (Pocket DMG 0708); it travels only with a game path. */
+    public Result apply(boolean calmerVolume, boolean disableGate, String eqMode, boolean improveQuietAudio,
+                        boolean disablePrimaryExpander, boolean disableUllExpander,
+                        boolean disableMediaExpander, boolean periodicEq,
+                        String volumeMode, String customCurve,
+                        boolean disableUllBassCut, boolean removeMediaGainReduction,
+                        boolean exactMusicVolume, boolean exactUllVolume, String gamePath, boolean usbEq) {
+        return execute(applyArguments(calmerVolume, disableGate, eqMode, improveQuietAudio,
+                disablePrimaryExpander, disableUllExpander, disableMediaExpander, periodicEq)
+                + volumeCurveArguments(volumeMode, customCurve)
+                + factoryDspArguments(disableUllBassCut, removeMediaGainReduction)
+                + exactVolumeArguments(exactMusicVolume, exactUllVolume)
+                + (gamePath == null ? "" : gamePathArgument(gamePath) + usbEqArgument(usbEq)));
+    }
+
+    static String usbEqArgument(boolean usbEq) { return usbEq ? " 1" : " 0"; }
+
+    /**
+     * "set 1 auto 0 0 0 -4 …": the headphone EQ's switch, its level choice ("manual" with the level
+     * in half decibels, which is also how Curve peak goes out, or "auto") and its ten gains in half decibels.
+     */
+    static String usbEqArguments(boolean enabled, boolean manual, int levelHalfDb, int[] gainsHalfDb) {
+        if (gainsHalfDb == null || gainsHalfDb.length != 10) throw new IllegalArgumentException("Ten EQ bands are required.");
+        int level = manual ? levelHalfDb : 0;
+        if (level < -48 || level > 0) throw new IllegalArgumentException("The preamp must be between −24 and 0 dB.");
+        StringBuilder arguments = new StringBuilder("set ").append(enabled ? "1" : "0")
+                .append(manual ? " manual " : " auto ").append(level);
+        for (int gain : gainsHalfDb) {
+            if (gain < -12 || gain > 12) throw new IllegalArgumentException("EQ bands must be between −6 and +6 dB.");
+            arguments.append(' ').append(gain);
+        }
+        return arguments.toString();
+    }
+
+    public Result inspectUsbEq() {
+        COMMAND_LOCK.lock();
+        try {
+            return executeLocked("usb_system_eq.sh", "inspect");
+        } finally { COMMAND_LOCK.unlock(); }
+    }
+
+    /** The same read-only look for the route tile: it never waits behind another command of this app. */
+    public Result inspectUsbEqOverlay() {
+        if (!COMMAND_LOCK.tryLock()) {
+            return new Result(0, "usb_eq=1\noperation_busy=1\nsuccess=0\n", false);
+        }
+        try {
+            return executeLocked("usb_system_eq.sh", "inspect", 10);
+        } finally { COMMAND_LOCK.unlock(); }
+    }
+
+    public Result setUsbEq(boolean enabled, boolean manual, int levelHalfDb, int[] gainsHalfDb) {
+        String arguments = usbEqArguments(enabled, manual, levelHalfDb, gainsHalfDb);
+        COMMAND_LOCK.lock();
+        try {
+            return executeLocked("usb_system_eq.sh", arguments);
+        } finally { COMMAND_LOCK.unlock(); }
+    }
+
+    /** Switches a headphone EQ that was left on back on after a restart, from the root-owned settings. */
+    public Result bootRestoreUsbEq() {
+        COMMAND_LOCK.lock();
+        try {
+            return executeLocked("usb_system_eq.sh", "boot-restore", 30);
+        } finally { COMMAND_LOCK.unlock(); }
+    }
+
     static String gamePathArgument(String gamePath) {
         if (!"ull".equals(gamePath) && !"primary".equals(gamePath)) {
             throw new IllegalArgumentException("Game audio path must be ull or primary.");
@@ -521,6 +588,10 @@ public final class RootClient {
             }
             return new String[]{"system_eq.sh", "dmgaudio.sh", "system-eq-native",
                     "factory_dsp_profiles.sh", "SHA256SUMS", "config/audio_policy_volumes.original.xml"};
+        }
+        if ("usb_system_eq.sh".equals(scriptName)) {
+            return new String[]{"usb_system_eq.sh", "dmgaudio.sh", "usb-eq-native", "factory_dsp_profiles.sh",
+                    "SHA256SUMS"};
         }
         if ("update.sh".equals(scriptName)) return new String[]{"update.sh"};
         if ("dmgaudio.sh".equals(scriptName)) {

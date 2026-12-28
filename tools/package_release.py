@@ -46,11 +46,70 @@ def main():
 Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
-Merry Christmas! This one is a present, from my handheld to yours. Thank you
-for using the app, for the reports and for the kind words this year. Have a
-warm and peaceful holiday, and happy gaming.
-
 New in this release
+In short: two new things for the Pocket DMG, and a Speaker EQ fix for every
+device.
+- New, Pocket DMG (0708), Headphone EQ over USB: a ten-band equaliser for
+  USB headphones and USB adapters. It works in games and players alike, on
+  Primary, ULL and Media. Marked as a trial.
+- How to switch it on: on the Tweaks page turn on Headphone EQ over USB,
+  then Apply selections and restart. After that the Equalizer page shows a
+  choice Speakers / USB headphones, and follows the plug by itself.
+- What it has: its own Headphone EQ switch, the same ten faders and presets
+  as the Speaker EQ, your own presets shared with the speakers, and Preamp
+  with Auto, Curve peak and Manual.
+- What it costs: with the option on, the USB output runs at 24 bit instead
+  of 32. The filter stage is passed over at 32 bit, so there is no way round
+  that.
+- Volume bar and tile: with USB headphones in, the EQ panel from the themed
+  volume bar opens on the Headphone EQ, and the floating tile reads \"USB
+  headphones\". The panel's i also names the path of what is playing: ULL,
+  Primary or Media.
+- New, Pocket DMG, Visualiser (experimental): music visuals drawn from the
+  sound that is playing, opened with the Visualiser button on the Speaker EQ
+  panel, also over a game. It needs your own folder of MilkDrop presets
+  (.milk files), chosen on the Tweaks page.
+- In the visualiser: a preset browser with folders, favourites and hidden
+  presets, auto change, a sleep timer, a usage panel, and \"Visualisation
+  Settings\" with a \"Controls\" screen that lists every button. A button
+  combination of your choice can open it from anywhere while Themed volume
+  bar is on.
+- Fixed, all devices, Speaker EQ switching itself off after headphones are
+  pulled: when headphones were unplugged during a game, the Speaker EQ could
+  answer \"Active speaker route is not supported\", switch itself off and
+  ask for a restore. It now carries on. Checked with USB headphones on the
+  Pocket DMG and with 3.5 mm headphones on the Pocket S2 Pro and FIT Elite.
+  Bluetooth headphones disconnecting during a game: not tested yet.
+- Changed, all devices, the Equalizer panel from the volume bar: it opens at
+  once and fills in what is playing a moment later, instead of waiting. A
+  Preamp button sits before the presets.
+- After the update: the app offers Apply and restart once on every device.
+- Not checked on this build: the Pocket DMG on firmware 0303, the Pocket EVO
+  and the Pocket S mini. The Speaker EQ part changed on every device, so a
+  report from those is welcome. Checked: Pocket DMG (0708), Pocket ACE,
+  Pocket S2 Pro and Pocket FIT Elite.
+
+Current limitations
+- The Headphone EQ over USB is on the Pocket DMG (0708) only. The other
+  devices do not detect USB headphones and show no hint about it; the
+  Speaker EQ is not affected by plugging them in or out.
+- One curve serves all USB headphones. Bluetooth and 3.5 mm headphones have
+  no EQ.
+- The visualiser is on the Pocket DMG only.
+- Pocket DMG: with a music player on Media, pulling USB headphones can still
+  make the Speaker EQ ask for a restore. Restore on the Equalizer page
+  brings it back. Seen once, on 26 December.
+- Pocket DMG: after long use with several plug cycles, a game over USB
+  headphones can land on Primary instead of ULL until the device is
+  restarted. The panel's i shows the path. Seen on one day, cause not found.
+
+The visualiser is drawn by projectM 4.1.8 (commit 4967dc0,
+https://github.com/projectM-visualizer/projectm), an unchanged copy under
+the GNU LGPL 2.1, shipped as its own library file. Its source is attached to
+this release as projectM-4.1.8-source.tar.gz. The app's own code stays under
+the MIT licence.
+
+From 0.12.0
 - New, seasonal themes: eight Christmas themes join the eight you know.
 - How to find them: open Settings, tap Theme, then tap Seasonal themes at
   the bottom of the list. Pick one and it is applied at once. Classic in the

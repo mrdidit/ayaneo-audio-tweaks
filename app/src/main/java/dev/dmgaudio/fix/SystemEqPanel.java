@@ -52,7 +52,7 @@ final class SystemEqPanel extends LinearLayout {
     static final int LEVEL_IDLE = 0;
     static final int LEVEL_ON = 1;
     static final int LEVEL_ATTENTION = 2;
-    private static final String[] BANDS = {"31.5 Hz · Sub bass", "63 Hz · Bass", "125 Hz · Bass",
+    static final String[] BANDS = {"31.5 Hz · Sub bass", "63 Hz · Bass", "125 Hz · Bass",
             "250 Hz · Warmth", "500 Hz · Low mids", "1 kHz · Midrange", "2 kHz · Upper mids",
             "4 kHz · Presence", "8 kHz · Treble", "16 kHz · Air"};
     static final String[] SHORT_BANDS = {"31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"};
@@ -702,6 +702,17 @@ final class SystemEqPanel extends LinearLayout {
         return true;
     }
 
+    /** Saves a setting of the headphone EQ in the same list: one list of own presets for both outputs. */
+    boolean saveCustom(String name, EqSpec spec) {
+        if (spec == null || !library.put(name, spec.encode())) return false;
+        storeLibrary();
+        return true;
+    }
+
+    /** Told whenever the list of own presets changes: the headphone EQ shows the same list. */
+    void setLibraryListener(Runnable listener) { libraryListener = listener; }
+    private Runnable libraryListener;
+
     boolean renameCustom(int index, String name) {
         if (!library.rename(index, name)) return false;
         storeLibrary();
@@ -751,6 +762,7 @@ final class SystemEqPanel extends LinearLayout {
         rebuildCustomChips();
         updateValues();
         updateControls();
+        if (libraryListener != null) libraryListener.run();
     }
 
     private void storeLibrary() {
@@ -758,6 +770,7 @@ final class SystemEqPanel extends LinearLayout {
         rebuildCustomChips();
         updateValues();
         updateControls();
+        if (libraryListener != null) libraryListener.run();
     }
 
     private static String canonicalPreset(String value) {

@@ -162,7 +162,10 @@ class SpectrumTests(unittest.TestCase):
     def test_app_asks_no_audio_permission(self):
         manifest = (ROOT / 'app/src/main/AndroidManifest.xml').read_text()
         self.assertNotIn('RECORD_AUDIO', manifest)
+        # The 0.12.7 trial switch that needed this permission and Android's effect is gone (0.12.8).
         self.assertNotIn('MODIFY_AUDIO_SETTINGS', manifest)
+        for source in (ROOT / 'app/src/main/java/dev/dmgaudio/fix').glob('*.java'):
+            self.assertNotIn('audiofx', source.read_text(), source.name)
         script = (ROOT / 'app/src/main/assets/payload/dmgaudio.sh').read_text()
         self.assertNotIn('spectrum-grant', script)
         self.assertNotIn('RECORD_AUDIO', script)
@@ -176,7 +179,9 @@ class OverlayRoundTests(unittest.TestCase):
     def test_overlay_follows_delay_eq_writes(self):
         panel = (JAVA / 'OverlayEq.java').read_text()
         self.assertNotIn('queue(EqPrefs.DEFAULT_WRITE_DELAY_MS)', panel)
-        self.assertEqual(panel.count('queue(writeDelay());'), 2)
+        # CHANGED in 0.12.11: four, not two. The manual level's slider in the "Preamp" window follows the same
+        # delay as a fader, in the same two places (while moved, and when let go).
+        self.assertEqual(panel.count('queue(writeDelay());'), 4)
         self.assertIn('return EqPrefs.writeDelayMs(EqPrefs.writeDelaySeconds(preferences));', panel)
 
     def test_controller_in_the_panel_is_a_setting_off_by_default(self):
@@ -433,7 +438,8 @@ app_process() {{ printf 'FORBIDDEN app_process\\n' >&2; exit 99; }}
         # The app only reads the volume; it never sets it, and asks no permission for it.
         for forbidden in ('setStreamVolume', 'adjustStreamVolume', 'adjustVolume', 'registerReceiver'):
             self.assertNotIn(forbidden, spectrum)
-        self.assertIn('while ((line = lines.readLine()) != null) added = parseAdd(line, added);', helper)
+        # Each input line still moves the lift; since the visualiser trial the same loop also reads "pcm 1" / "pcm 0".
+        self.assertIn('while ((line = lines.readLine()) != null) {\n                    added = parseAdd(line, added);', helper)
         self.assertIn('write(out, line(levels, offset + added));', helper)
         self.assertIn('input.setDaemon(true);', helper)
 

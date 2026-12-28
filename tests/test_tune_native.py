@@ -89,7 +89,9 @@ class TuneNativeTests(unittest.TestCase):
     def test_the_built_apk_carries_the_library(self):
         with zipfile.ZipFile(APK) as apk:
             libraries = [name for name in apk.namelist() if name.startswith('lib/')]
-            self.assertEqual(libraries, ['lib/arm64-v8a/libayatune.so'])
+            # Beside it only the visualiser's two, which tests/test_visualiser.py checks.
+            self.assertEqual(libraries, ['lib/arm64-v8a/libayatune.so', 'lib/arm64-v8a/libayavis.so',
+                                         'lib/arm64-v8a/libprojectM-4.so'])
             self.assertEqual(apk.read(libraries[0]), LIBRARY.read_bytes())
 
 

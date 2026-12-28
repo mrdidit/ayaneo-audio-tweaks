@@ -414,6 +414,20 @@ eq_spawn_worker() {
     nohup /system/bin/sh "$EQ_RUNTIME/system_eq.sh" worker "$EQ_BOOT" "$EQ_TOKEN" </dev/null >/dev/null 2>&1 9>&- &
 }
 
+eq_keep_stop() {
+    # Why the worker gave up, for a later look: the reason and the helper's last
+    # answer, 4 KiB at most. Best effort only: it never fails the worker, changes
+    # no setting and is read by nothing. It lies beside the runtime folder, not in
+    # it: every build's runtime check refuses a file it does not know, and an
+    # older build installed again must still find its folder as it expects it.
+    [ ! -L "$BASE/speaker-eq-last-stop.new" ] && [ ! -L "$BASE/speaker-eq-last-stop.txt" ] || return 0
+    { printf 'time=%s\nreason=%s\nmisses=%s\nexit=%s\n' "$(date +%s)" "$1" "${EQ_WORKER_MISSES:-0}" "${eq_native_rc:-}"
+      printf '%s\n' "${EQ_NATIVE_OUTPUT:-}"; } 2>/dev/null | head -c 4096 > "$BASE/speaker-eq-last-stop.new" 2>/dev/null &&
+        chmod 600 "$BASE/speaker-eq-last-stop.new" 2>/dev/null &&
+        mv -f "$BASE/speaker-eq-last-stop.new" "$BASE/speaker-eq-last-stop.txt" 2>/dev/null
+    return 0
+}
+
 eq_worker_tick() {
     # Return 2 only for lock contention, 1 to stop, 0 to continue.
     try_operation_lock || return 2
@@ -421,6 +435,7 @@ eq_worker_tick() {
     eq_read_config
     if { [ "$EQ_ENABLED" != 1 ] && [ "$EQ_PENDING" != 1 ]; } || [ "$EQ_BOOT" != "$EQ_WORKER_BOOT" ] || [ "$EQ_TOKEN" != "$EQ_WORKER_TOKEN" ] || [ "$(boot_id)" != "$EQ_WORKER_BOOT" ]; then release_lock; return 1; fi
     if ! eq_supported || { [ "$EQ_ENABLED" = 1 ] && ! eq_aya_off; }; then
+        EQ_NATIVE_OUTPUT=; eq_native_rc=; eq_keep_stop support_or_ayaneo_eq
         EQ_ENABLED=0; EQ_PENDING=0; EQ_RESTORE=1; eq_save_config; release_lock; return 1
     fi
     eq_tick_ok=0
@@ -432,6 +447,7 @@ eq_worker_tick() {
         EQ_WORKER_MISSES=$((${EQ_WORKER_MISSES:-0} + 1)); release_lock; return 0
     fi
     if [ "$eq_tick_ok" != 1 ]; then
+        eq_keep_stop helper
         EQ_ENABLED=0; EQ_PENDING=0; EQ_RESTORE=1
         [ "$EQ_NATIVE_UNTOUCHED" != 1 ] || EQ_RESTORE=0
         eq_save_config; release_lock; return 1

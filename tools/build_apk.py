@@ -146,6 +146,8 @@ def main():
     android, bt = sdk_tools(args.sdk.resolve())
     # Rebuild the helper from the reviewed sources before hashing APK assets.
     run(sys.executable, ROOT / 'tools/build_system_eq.py')
+    # The headphone EQ over USB helper (Pocket DMG 0708 trial).
+    run(sys.executable, ROOT / 'tools/build_usb_eq.py')
     # The sample music's low-latency player: built again where there is an NDK, checked where there is none.
     run(sys.executable, ROOT / 'tools/build_tune_native.py')
     build = WORK / 'apk'

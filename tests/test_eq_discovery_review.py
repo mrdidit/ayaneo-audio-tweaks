@@ -145,6 +145,17 @@ int main(void){
    for(u32 i=0;i<sizeof(data)/sizeof(data[0]);i++){reset();put32(device+0xb4,data[i]);CHECK(discover(&snap) && !snap.count && snap.unknown_speakers==1 && snap.rejected[0].reasons==EQ_REJECT_DEVICE_MEDIA && snap.rejected[0].device_media[3]==data[i]);} }
  reset();put32(sess+0x14,0);CHECK(discover(&snap) && !snap.count && !snap.unknown_speakers);
  reset();memcpy(aif2,aif,sizeof(aif));p64(aif,0x26000);p64(aif2+8,0x23000);p64(sess+0x50,0x26000);CHECK(discover(&snap) && !snap.count && snap.unknown_speakers==1);
+ /* 0.12.14 (his word 2026-12-27): an output the stream has left stays listed, closed (state 0), after Android
+  * moved the stream. It is not counted, whichever place it has in the list. Every other state still is. */
+ reset();memcpy(aif2,aif,sizeof(aif));p64(aif,0x26000);p64(aif2+8,0x23000);p64(sess+0x50,0x26000);put32(aif2+0x20,0);
+ CHECK(discover(&snap) && snap.count==1 && !snap.unknown_speakers && snap.routes[0].aif==0x23000);
+ reset();memcpy(aif2,aif,sizeof(aif));p64(aif,0x26000);p64(aif2+8,0x23000);p64(sess+0x50,0x26000);put32(aif+0x20,0);
+ CHECK(discover(&snap) && snap.count==1 && !snap.unknown_speakers && snap.routes[0].aif==0x26000);
+ for(u32 state=1;state<=6;state++){reset();memcpy(aif2,aif,sizeof(aif));p64(aif,0x26000);p64(aif2+8,0x23000);p64(sess+0x50,0x26000);put32(aif2+0x20,state);
+  CHECK(discover(&snap) && !snap.count && snap.unknown_speakers==1 && (snap.rejected[0].reasons&EQ_REJECT_TOPOLOGY));}
+ reset();memcpy(aif2,aif,sizeof(aif));p64(aif,0x26000);p64(aif2+8,0x23000);p64(sess+0x50,0x26000);put32(aif2+0x20,7);CHECK(!discover(&snap));
+ /* Only closed outputs listed: nothing is playing through the stream, as before. */
+ reset();put32(aif+0x20,0);CHECK(discover(&snap) && !snap.count);
  reset();memcpy(sess2,sess,sizeof(sess));p64(sess,0x27000);p64(sess2+8,0x21000);p64(pool+8,0x27000);CHECK(!discover(&snap)); /* duplicate sessionID */
  reset();p64(aif+0x28,2);p64(aif+0x30,0x25000);CHECK(discover(&snap) && !snap.count && snap.unknown_speakers==1); /* ULL disallows AIFkeys */
  reset();fault=21;CHECK(!discover(&snap));

@@ -1,0 +1,3 @@
+projectM, the open MilkDrop engine: https://github.com/projectM-visualizer/projectm
+Version 4.1.8, commit 4967dc003e5206d7df3ff447287f7609c47d2343, built unchanged by tools/build_visualiser.py
+into its own library file, lib/arm64-v8a/libprojectM-4.so. Licence: LGPL 2.1, in projectM-LGPL-2.1.txt.

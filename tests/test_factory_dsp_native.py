@@ -44,7 +44,10 @@ int main(void){
   * stage without its unkeyed rows); the flags of such an image are those of mask - 32. */
  /* The S2 Pro's 64 images are refused on these identities as well; the S2 Pro accepts them on its
   * own model and firmware only (test_system_eq_s2pro_native.py). */
- CHECK(accepted==192 && rejected==224);test_build="01.00_20250708_private_user";
+ /* 0.12.8: the DMG 0708's 64 images with the USB headphone filter stage (mask bit 64) are accepted
+  * too, with the flags of mask & 24: the speaker graphs and their calibration are unchanged in them
+  * (tools/patch_usb_stage.py proves that for each). */
+ CHECK(accepted==256 && rejected==224);test_build="01.00_20250708_private_user";
  eq_device=EQ_DEVICE_UNSELECTED;test_model="Pocket EVO";test_type="AR07";
  test_hashes[4]=dmg_eq_supported_acdb_sha256[0];CHECK(support_guard());
  for(u32 i=0;i<DMG_EQ_ACDB_HASH_COUNT;i++){test_hashes[4]=dmg_eq_supported_acdb_sha256[i];CHECK(support_guard() && !eq_factory_flags);}

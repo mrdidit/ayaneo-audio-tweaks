@@ -17,6 +17,8 @@ public final class RouteOverlayStatus {
     public final int eqPath;
     /** One bit for each Speaker EQ path with a supported route open on it (1 Primary, 2 ULL, 4 Media). */
     public final int eqPaths;
+    /** The answer is about USB headphones and the Headphone EQ, not about the speakers. */
+    public final boolean headphones;
 
     private RouteOverlayStatus(State state, String title, String detail) { this(state, title, detail, -1, 0); }
 
@@ -26,6 +28,125 @@ public final class RouteOverlayStatus {
         this.detail = detail;
         this.eqPath = eqPath;
         this.eqPaths = eqPaths;
+        this.headphones = false;
+    }
+
+    private RouteOverlayStatus(State state, String title, String detail, boolean headphones) {
+        this.state = state;
+        this.title = title;
+        this.detail = detail;
+        this.eqPath = -1;
+        this.eqPaths = 0;
+        this.headphones = headphones;
+    }
+
+    private RouteOverlayStatus(State state, String detail) {
+        this.state = state;
+        this.title = USB_TITLE;
+        this.detail = detail;
+        this.eqPath = -1;
+        this.eqPaths = 0;
+        this.headphones = true;
+    }
+
+    static final String USB_TITLE = "USB headphones";
+
+    /**
+     * The headphone backend itself says the Headphone EQ is not there (the option was switched off,
+     * or its files are not the loaded ones). Never a look that was busy, timed out or got no answer:
+     * those say nothing about it. The tile and the panel then show the Speaker EQ as always.
+     */
+    public static boolean usbRefused(String output, boolean timedOut) {
+        if (timedOut || output == null || output.length() > 128 * 1024) return false;
+        String supported = null;
+        for (String line : output.split("\\r?\\n")) {
+            if (line.equals("operation_busy=1")) return false;
+            if (line.startsWith("usb_eq_supported=")) supported = line.substring("usb_eq_supported=".length());
+        }
+        return "0".equals(supported);
+    }
+
+    /**
+     * The tile's two lines while USB headphones are plugged in, from the headphone EQ backend's
+     * read-only answer: what the USB output plays at, and whether the Headphone EQ is heard.
+     * Plain Java, like {@link #parse}.
+     */
+    public static RouteOverlayStatus usb(int exitCode, String output, boolean timedOut) {
+        if (timedOut) return new RouteOverlayStatus(State.STALE, "The audio service did not answer in time");
+        if (output == null || output.length() > 128 * 1024) return new RouteOverlayStatus(State.ERROR, "Could not be read");
+        Map<String, String> fields = new HashMap<>();
+        for (String line : output.split("\\r?\\n")) {
+            int equals = line.indexOf('=');
+            if (equals > 0) fields.put(line.substring(0, equals), line.substring(equals + 1));
+        }
+        if ("1".equals(fields.get("operation_busy"))) return new RouteOverlayStatus(State.BUSY, "Another audio check is running; trying again");
+        if (rootDenied(exitCode, output, fields.get("error"))) return new RouteOverlayStatus(State.ERROR, "Grant root access to check the USB output");
+        if (!"1".equals(fields.get("usb_eq_supported"))) {
+            String error = fields.get("error");
+            return new RouteOverlayStatus(State.UNSUPPORTED, "Headphone EQ not available"
+                    + (error == null || error.isEmpty() || "none".equals(error) ? "" : ":\n" + error));
+        }
+        boolean on = "1".equals(fields.get("usb_eq_enabled"));
+        String status = fields.get("usb_eq_status");
+        if (status == null) status = "";
+        String shape = "";
+        try {
+            int rate = Integer.parseInt(fields.getOrDefault("usb_rate", "0")), format = Integer.parseInt(fields.getOrDefault("usb_format", "0"));
+            if (rate > 0) shape = frequency(rate) + " " + sampleSize(format) + "\n";
+        } catch (NumberFormatException unread) {
+            shape = "";
+        }
+        String eq = on ? "Headphone EQ on" : "Headphone EQ off";
+        switch (status) {
+            case "on": return new RouteOverlayStatus(on ? State.SUPPORTED : State.IDLE, shape + eq);
+            case "off": return new RouteOverlayStatus(State.IDLE, shape + (on ? usbNothing(fields) ? eq + " · flat curve" : eq + " · follows in a moment" : eq));
+            case "idle":
+            case "never_used": return new RouteOverlayStatus(State.IDLE, "Nothing playing\n" + eq);
+            case "waiting_for_stable_route": return new RouteOverlayStatus(State.CHECKING, "The sound is just starting\n" + eq);
+            case "unsupported_bit_width": return new RouteOverlayStatus(State.UNSUPPORTED, shape + "Headphone EQ not heard at 32 bit: restart the device");
+            case "unsupported_rate": return new RouteOverlayStatus(State.UNSUPPORTED, shape + "Headphone EQ not heard at this sample rate");
+            case "stage_missing":
+            case "unsupported_route": return new RouteOverlayStatus(State.UNSUPPORTED, shape + "Headphone EQ not heard on this USB output");
+            default: return new RouteOverlayStatus(State.ERROR, "Could not be read");
+        }
+    }
+
+    /**
+     * The same answer for the panel's "i", with the path of what is playing joined to the title:
+     * "USB headphones · ULL". The tile keeps the plain title (his word, 2026-12-26). The helper names
+     * every stream on the USB end; more than one kind is listed in the order Primary, ULL, Media.
+     */
+    public static RouteOverlayStatus usbForInfo(int exitCode, String output, boolean timedOut) {
+        RouteOverlayStatus plain = usb(exitCode, output, timedOut);
+        String paths = timedOut ? "" : usbPaths(output);
+        if (paths.isEmpty() || plain.state == State.ERROR || plain.state == State.BUSY || plain.state == State.STALE) return plain;
+        return new RouteOverlayStatus(plain.state, USB_TITLE + " · " + paths, plain.detail, true);
+    }
+
+    /** "ULL", "Primary + Media", … from the helper's stream lines; empty when it names none it knows. */
+    static String usbPaths(String output) {
+        if (output == null || output.length() > 128 * 1024) return "";
+        boolean[] seen = new boolean[PATH_NAMES.length];
+        for (String line : output.split("\\r?\\n")) {
+            if (!line.startsWith("usb_route_") || !line.contains("_stream=")) continue;
+            String index = line.substring("usb_route_".length(), line.indexOf("_stream="));
+            if (index.isEmpty() || index.length() > 2 || !index.chars().allMatch(Character::isDigit)) continue;
+            switch (line.substring(line.indexOf('=') + 1)) {
+                case "low_latency": seen[0] = true; break;
+                case "ultra_low_latency": seen[1] = true; break;
+                case "deep_buffer": case "direct_pcm": case "compressed_offload": case "spatial": seen[2] = true; break;
+                default: break;
+            }
+        }
+        StringBuilder said = new StringBuilder();
+        for (int i = 0; i < seen.length; i++) if (seen[i]) said.append(said.length() == 0 ? "" : " + ").append(PATH_NAMES[i]);
+        return said.toString();
+    }
+
+    /** The saved setting changes nothing: every band flat and no manual level reduction. */
+    private static boolean usbNothing(Map<String, String> fields) {
+        return "0,0,0,0,0,0,0,0,0,0".equals(fields.get("usb_eq_gains"))
+                && (!"manual".equals(fields.get("usb_eq_mode")) || "0".equals(fields.get("usb_eq_level")));
     }
 
     /**
@@ -63,6 +184,23 @@ public final class RouteOverlayStatus {
 
     /** As the panel names its paths; kept here so this class stands alone. */
     private static final String[] PATH_NAMES = {"Primary", "ULL", "Media"};
+    /** Under the panel's state line while the look at opening still runs. */
+    static final String CHECKING_NOTE = "Checking what is playing…";
+
+    /** A look that says what is playing, or that nothing is: not one that found the lock taken, was out of date or failed. */
+    static boolean answered(RouteOverlayStatus status) {
+        return status != null && (status.state == State.SUPPORTED || status.state == State.UNSUPPORTED
+                || status.state == State.MIXED || status.state == State.IDLE);
+    }
+
+    /**
+     * A look worth taking again shortly: the audio lock was taken, or playback was just starting or
+     * stopping. Never one that cannot heal by waiting: refused root, a fault, a look that timed out.
+     */
+    static boolean worthAgain(RouteOverlayStatus status) {
+        return status != null && (status.state == State.BUSY || status.state == State.CHECKING);
+    }
+
     static final String COULD_NOT_READ = "What is playing could not be read; path used last shown.";
 
     public static RouteOverlayStatus checking() {

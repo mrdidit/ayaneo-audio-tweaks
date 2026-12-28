@@ -248,12 +248,14 @@ class FitEliteClientTests(unittest.TestCase):
         self.assertIn('dirty[0] = dirty[1] = dirty[2] = true;', edited)
         self.assertNotIn('specs[path]', panel)
         self.assertIn('A change made here sets all three paths.', panel)
-        self.assertIn('allWarning.setVisibility(path == ALL && !linked ? View.VISIBLE : View.GONE);', panel)
+        # Since 0.12.10 the panel also has a headphone mode, which has no paths and so never shows the warning.
+        self.assertIn('allWarning.setVisibility(!headphones && path == ALL && !linked ? View.VISIBLE : View.GONE);', panel)
         self.assertIn('static final float COVER_DIM = 0.35f;', panel)
         self.assertIn('static final float PANEL_OPACITY = 0.9f;', panel)
         # Only the Equalizer page's own write and read commands; nothing else reaches root.
         calls = set(re.findall(r'root\.(\w+)\(', panel))
-        self.assertEqual(calls, {'inspectSystemEq', 'setSystemEqV2', 'setSystemEqV3'})
+        # Since 0.12.10 the panel's headphone mode adds the headphone EQ's own two calls, and nothing else.
+        self.assertEqual(calls, {'inspectSystemEq', 'setSystemEqV2', 'setSystemEqV3', 'inspectUsbEq', 'setUsbEq'})
         # It reads before its first write, and again after any write it has not seen.
         self.assertIn('private long seenWrites = -1;', panel)
         self.assertIn('final boolean stale = seenWrites != SystemEqPanel.WRITES.get();', panel)

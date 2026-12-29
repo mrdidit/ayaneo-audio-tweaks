@@ -120,6 +120,16 @@ static int stream_calibration_supported(const struct eq_keys *k,u32 stream){
  if(k->n==1 && k->key[0]==0xa4000000U)return 1;
  return k->n==0 && (stream==0xa100000fU || stream==0xa100000aU || stream==0xa1000011U);
 }
+/* An Ultra low latency stream opened on the speakers has no keys of its own at its output interface.
+ * Pocket FIT Elite only (0.13.5, read on the device 2026-12-29): a running stream that Android moved
+ * to the headphones and back carries the speaker's own device key there a second time and nothing
+ * else; it is the same graph (the key is in the device's keys already). Every other device and every
+ * other content is refused as before. */
+static int ull_interface_keys_supported(const struct eq_keys *graph,const struct eq_keys *calibration){
+ if(calibration->n)return 0;
+ if(!graph->n)return 1;
+ return eq_device==EQ_DEVICE_FITELITE0409 && graph->n==1 && graph->key[0]==0xa2000000U && graph->value[0]==0xa2000001U;
+}
 static const char *stream_name(u32 stream){
  switch(stream){case 0xa1000001U:return "deep_buffer";case 0xa100000fU:return "direct_pcm";case 0xa100000aU:return "compressed_offload";
   case 0xa100000eU:return "low_latency";case 0xa1000011U:return "ultra_low_latency";case 0xa1000018U:return "spatial";case 0:return "none";default:return "other";}
@@ -161,7 +171,7 @@ static int discover(struct eq_snapshot *out){
     }ap=aa;aa=pointer64(aif);
    }if(ap!=atail)goto done;
    if(speaker){if(!stream_calibration_supported(&r.sckv,stream_key(&r.sgkv)) || (r.ackv.n && (r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000)))reasons|=EQ_REJECT_CALIBRATION;
-    if(eq_profile_is_ull(r.profile)){if(r.agkv.n || r.ackv.n)reasons|=EQ_REJECT_AIF_KEYS;}else if(r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000 || r.agkv.n!=2 || !key_equals(&r.agkv,0xa2000000,0xa2000001) || !key_equals(&r.agkv,0xac000000,0xac000002))reasons|=EQ_REJECT_AIF_KEYS;
+    if(eq_profile_is_ull(r.profile)){if(!ull_interface_keys_supported(&r.agkv,&r.ackv))reasons|=EQ_REJECT_AIF_KEYS;}else if(r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000 || r.agkv.n!=2 || !key_equals(&r.agkv,0xa2000000,0xa2000001) || !key_equals(&r.agkv,0xac000000,0xac000002))reasons|=EQ_REJECT_AIF_KEYS;
     if(live!=1 || active!=1)reasons|=EQ_REJECT_TOPOLOGY;
     if(r.mode)reasons|=EQ_REJECT_MODE;
     /* Hi-res and mono only on a recognised Media profile of a stream type that opens in its own shape. */

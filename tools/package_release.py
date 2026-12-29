@@ -47,8 +47,102 @@ Formerly DMG Audio Fix. Same app, package, signing key and Magisk module: it
 installs over any earlier release and keeps your saved selections.
 
 New in this release
-In short: two new things for the Pocket DMG, and a Speaker EQ fix for every
-device.
+In short: a new device, the Pocket DS, and a much lighter Speaker EQ on
+every device.
+- New device, Pocket DS (testing): type AR11 on firmware
+  01.00_20261226_private_user (1226). It gets the Tweaks, the Speaker EQ on
+  Primary, ULL and Media, the themed volume bar and the spectrum bars. Other
+  firmware builds of the DS are refused.
+- Pocket DS, what is different there: the bass cut exists on the ULL path
+  only, so Disable ULL bass cut changes ULL and nothing else. Remove Media
+  volume reduction takes away −5.5 dB. Games that ask for the fastest output
+  play on Primary unless Game audio path is set to Ultra low latency.
+- Pocket DS, Ayaneo Equalizer: the DS has Ayaneo's equaliser under
+  AYASettings / Device / Equalizer. Disable AYA EQ switches it off and reads
+  that back. Use AYA Settings leaves it alone. The Speaker EQ asks for it to
+  be off, as on every device.
+- Pocket DS, themed volume bar: it shows on the top screen and follows the
+  volume keys. The touch bar on the bottom screen still sets the volume but
+  does not move the bar, as with the stock one. With Ayaneo's per-screen
+  volume switched on, the app's bar steps aside.
+- Pocket DS, not there: Headphone EQ over USB and the visualiser stay on the
+  Pocket DMG.
+- Changed, all devices, a much lighter Speaker EQ. While the Speaker EQ is
+  on, a small background worker looks every three seconds whether new
+  playback needs the curve. Until now every one of those looks also ran the
+  complete safety check of the device and its audio files. That started
+  about 50 small programs a second, all day, on whichever core was free, and
+  it kept waking the fastest core. On the Pocket DS that showed as a warmer
+  device and a higher battery drain at rest.
+- What the worker does now: the complete safety check runs when the EQ is
+  switched on, after every change of the settings, and about once a minute.
+  The looks in between are short. The helper also checks its files itself
+  instead of starting other programs for it, and it never writes to the DSP
+  without that check.
+- Moved to the slow cores: the worker and everything it starts now stay on
+  the slowest cores of each device, so the fast cores can sleep. On the
+  Pocket DS these are cores 0 to 2, on the Pocket S2 Pro cores 0 and 1, on
+  the Pocket FIT Elite cores 0 to 5.
+- Measured: on the Pocket DS the worker went from about 50 new programs a
+  second to about 6, and at rest the fastest core now sits at its lowest
+  clock 97 % of the time. The S2 Pro and the FIT Elite also measure about 6
+  a second. The curve still comes back within about three seconds after a
+  switch between speakers and headphones.
+- Fixed, Pocket FIT Elite, Speaker EQ switching itself off after headphones:
+  with a game on Ultra low latency, plugging headphones in and out made the
+  Speaker EQ switch itself off and ask for a restore. It now carries on.
+  Checked with 3.5 mm and with USB headphones.
+- Info page: the Audio module line adds \"same as this version\" when the
+  installed module needs no update, so an older number there is not taken
+  for a failed update.
+- Not new, only made clear: your own presets bring their Preamp with them.
+  Picking one sets Auto, Curve peak or Manual as it was when the preset was
+  saved. The built-in presets do not touch the Preamp.
+- After the update: the app offers Apply and restart once on every device.
+- Keep Ayaneo's equaliser off while you use the Speaker EQ. Highly
+  recommended. The Speaker EQ only switches on with Ayaneo's equaliser off,
+  and Disable AYA EQ on the Tweaks page keeps it that way. Why:
+  - Two equalisers on the same speakers add up. The curve you hear is no
+    longer the one you set, and the Preamp no longer protects the level, so
+    it can distort.
+  - Ayaneo's equaliser does not reach games on the Ultra low latency path,
+    so it changes music and games differently.
+  - If it is switched on while the Speaker EQ runs, the Speaker EQ switches
+    itself off and asks for Restore. The worker now notices that at its next
+    complete check, so both can work together for up to about a minute
+    first. It was three seconds before.
+- Checked on test build 0.13.5, which has the same code: Pocket DS, Pocket
+  S2 Pro, Pocket FIT Elite, Pocket ACE, Pocket EVO and the Pocket DMG on
+  firmware 0708 and 0303.
+- Not checked on this version: the Pocket S mini. The Speaker EQ part
+  changed on every device, so a report from it is welcome.
+
+Current limitations
+- After headphones are pulled, the Equalizer page and the panel can still
+  read \"Waiting for supported speaker playback\" although the curve is back
+  on the speakers. Refresh EQ or any tap there reads it again. Every device
+  except the Pocket DMG (0708) with Headphone EQ over USB on. A fix comes
+  with the next version.
+- The Headphone EQ over USB is on the Pocket DMG (0708) only. The other
+  devices do not detect USB headphones and show no hint about it; the
+  Speaker EQ is not affected by plugging them in or out.
+- One curve serves all USB headphones. Bluetooth and 3.5 mm headphones have
+  no EQ.
+- The visualiser is on the Pocket DMG only.
+- Pocket DMG: with a music player on Media, pulling USB headphones can still
+  make the Speaker EQ ask for a restore. Restore on the Equalizer page
+  brings it back. Seen once, on 26 December.
+- Pocket DMG: after long use with several plug cycles, a game over USB
+  headphones can land on Primary instead of ULL until the device is
+  restarted. The panel's i shows the path. Seen on one day, cause not found.
+
+The visualiser is drawn by projectM 4.1.8 (commit 4967dc0,
+https://github.com/projectM-visualizer/projectm), an unchanged copy under
+the GNU LGPL 2.1, shipped as its own library file. Its source is attached to
+this release as projectM-4.1.8-source.tar.gz. The app's own code stays under
+the MIT licence.
+
+From 0.13.0
 - New, Pocket DMG (0708), Headphone EQ over USB: a ten-band equaliser for
   USB headphones and USB adapters. It works in games and players alike, on
   Primary, ULL and Media. Marked as a trial.
@@ -83,31 +177,6 @@ device.
 - Changed, all devices, the Equalizer panel from the volume bar: it opens at
   once and fills in what is playing a moment later, instead of waiting. A
   Preamp button sits before the presets.
-- After the update: the app offers Apply and restart once on every device.
-- Not checked on this build: the Pocket DMG on firmware 0303, the Pocket EVO
-  and the Pocket S mini. The Speaker EQ part changed on every device, so a
-  report from those is welcome. Checked: Pocket DMG (0708), Pocket ACE,
-  Pocket S2 Pro and Pocket FIT Elite.
-
-Current limitations
-- The Headphone EQ over USB is on the Pocket DMG (0708) only. The other
-  devices do not detect USB headphones and show no hint about it; the
-  Speaker EQ is not affected by plugging them in or out.
-- One curve serves all USB headphones. Bluetooth and 3.5 mm headphones have
-  no EQ.
-- The visualiser is on the Pocket DMG only.
-- Pocket DMG: with a music player on Media, pulling USB headphones can still
-  make the Speaker EQ ask for a restore. Restore on the Equalizer page
-  brings it back. Seen once, on 26 December.
-- Pocket DMG: after long use with several plug cycles, a game over USB
-  headphones can land on Primary instead of ULL until the device is
-  restarted. The panel's i shows the path. Seen on one day, cause not found.
-
-The visualiser is drawn by projectM 4.1.8 (commit 4967dc0,
-https://github.com/projectM-visualizer/projectm), an unchanged copy under
-the GNU LGPL 2.1, shipped as its own library file. Its source is attached to
-this release as projectM-4.1.8-source.tar.gz. The app's own code stays under
-the MIT licence.
 
 From 0.12.0
 - New, seasonal themes: eight Christmas themes join the eight you know.
@@ -710,6 +779,8 @@ Supported device profiles (exact model, type and firmware required):
 - Pocket FIT Elite: 01.00_20260409_private_user (0409, Testing)
 - Pocket ACE / AR06: 01.00_20250728_private_user (0728, Testing)
 - Pocket S2 Pro: 01.00_20251126_private_user (1126, Testing)
+- Pocket DS / AR11: 01.00_20261226_private_user (1226, Testing; GameWindow 1.5.15 and
+  the Ayaneo home app 1.0.125)
 The app verifies each profile's own audio files and the inspected AYA GameWindow
 APK before applying fixes. Files mixed between devices or builds are rejected.
 

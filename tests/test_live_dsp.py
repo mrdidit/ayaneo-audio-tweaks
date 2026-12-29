@@ -200,6 +200,31 @@ public final class LiveDspHarness {
         later = answer(device='smini0123', flags=24, active=0)
         self.assertIn('Media expander: off, read from DSP', self.read(first, later)[1])
 
+    def test_pocket_ds_reads_bass_on_ull_only_and_media_level_on_the_gain_block(self):
+        def factory(session, path, expander, gain=-1):
+            return (f'json={{"op":"factory","session":{session},"path":"{path}","expander":{expander},'
+                    f'"gain_q13":{gain}}}\n')
+        # Its game (Primary) stage is off at the factory and no switch changes it: a game on the
+        # Primary path reads nothing about the bass switch, only its expander.
+        game = get(125, 'primary') + state(125, 'primary') + factory(125, 'primary', 1)
+        reading, summary = self.read(answer(game, device='ds1226', flags=24))
+        self.assertEqual(reading[0], 'NOT_READ')
+        self.assertIn('ULL bass cut: not read, no ULL playback', summary)
+        for path in ('ull1', 'ull2'):
+            ull = get(5, path) + state(5, path) + factory(5, path, 1)
+            self.assertEqual(self.read(answer(ull, device='ds1226', flags=8))[0][0], 'ACTIVE', path)
+            self.assertEqual(self.read(answer(ull, device='ds1226', flags=0))[0][0], 'FACTORY', path)
+        # Media level: the one Gain block, 0 dB or the factory -5.5 dB (4349 in Q13). No pregain part.
+        media = get(126, 'media_shared') + state(126, 'media_shared') + factory(126, 'media_shared', 1, 8192)
+        reading, summary = self.read(answer(media, device='ds1226', flags=16))
+        self.assertEqual(reading[2], 'ACTIVE')
+        self.assertIn('Media gain: 0 dB, read from DSP', summary)
+        self.assertNotIn('part read', summary)
+        stock = get(126, 'media_shared') + state(126, 'media_shared') + factory(126, 'media_shared', 0, 4349)
+        self.assertEqual(self.read(answer(stock, device='ds1226', flags=0))[0][2], 'FACTORY')
+        # An unknown device name stays refused.
+        self.assertEqual(self.read(answer(media, device='ds0822', flags=16))[0][2], 'NOT_READ')
+
     def test_s2pro_cut_switch_is_read_on_games_and_on_the_media_tuning_filter(self):
         def factory(session, path, expander, gain=-1, tuning=None):
             extra = '' if tuning is None else f',"tuning":{tuning}'

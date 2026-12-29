@@ -188,7 +188,7 @@ final class LiveDsp {
         if (!"1".equals(fields.get("eq_supported")) || device == null
                 || !("evo0708".equals(device) || "dmg0708".equals(device) || "dmg0303".equals(device)
                 || "smini0123".equals(device) || "fitelite0409".equals(device) || "ace0728".equals(device)
-                || "s2pro1126".equals(device))) {
+                || "s2pro1126".equals(device) || "ds1226".equals(device))) {
             return failed("0".equals(fields.get("eq_supported")) ? Why.UNSUPPORTED : Why.FAILED);
         }
         int flags;

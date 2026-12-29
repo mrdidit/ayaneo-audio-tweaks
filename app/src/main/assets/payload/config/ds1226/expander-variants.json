@@ -1,0 +1,2689 @@
+{
+  "schema_version": 1,
+  "source": {
+    "firmware": "01.00_20261226_private_user",
+    "model": "Pocket DS",
+    "device_type": "AR11",
+    "sha256": "2f48d328b301c5edd329168411915e9e5c05d2ec6cc5e26856ca49f3568def9f",
+    "size": 2666082
+  },
+  "canonical_vendor_path": "/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb",
+  "ll_only_sha256": "1b6b420cedcbceb889a8376e8684da03b5cc6df040ba53c3d1955cb22a45a712",
+  "mask_bits": {
+    "ll": 1,
+    "ull": 2,
+    "media": 4
+  },
+  "group_scope": {
+    "ll": "Low-latency instances1/2 and spatial instance1",
+    "ull": "Ultra-low-latency instances1/2",
+    "media": "Shared deep-buffer instances1/2, compressed instance1 and directPCM instance1"
+  },
+  "variants": {
+    "0": {
+      "asset": null,
+      "mask": 0,
+      "selected_groups": [],
+      "sha256": "2f48d328b301c5edd329168411915e9e5c05d2ec6cc5e26856ca49f3568def9f",
+      "size": 2666082,
+      "target_config_rows": 0,
+      "configuration_changes": [],
+      "default_clone_bytes": 0,
+      "redirected_CDDO_slots": {},
+      "original_file_byte_changes": [],
+      "audit": {
+        "calibration_references": 11967,
+        "graph_rows": 694,
+        "all_original_pool_offset_occurrences_accounted_for": true,
+        "all_unselected_calibration_payloads_identical": true,
+        "secondary_channels_limiter_compressor_makeup_minimum_crossover_preserved": true,
+        "graph_module_connection_definitions_unchanged": true,
+        "original_shared_default_and_non_target_owner_preserved": true,
+        "following_chunks_identical": true
+      }
+    },
+    "1": {
+      "asset": "QRD_DVT_acdb_cal.expander_1.acdb",
+      "mask": 1,
+      "selected_groups": [
+        "ll"
+      ],
+      "sha256": "1b6b420cedcbceb889a8376e8684da03b5cc6df040ba53c3d1955cb22a45a712",
+      "size": 2666214,
+      "target_config_rows": 17,
+      "configuration_changes": [
+        {
+          "source_pool_offset": "0xfd7b4",
+          "output_pool_offset": "0x227904",
+          "payload_bytes": 128,
+          "calibration_rows": 1,
+          "cloned": true,
+          "first_channel_mask": [
+            "0xffffffff",
+            "0xffff0007"
+          ],
+          "scope": "Wildcard default record within selected subgraphs",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -102
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            80,
+            81
+          ],
+          "source_sha256": "0287a037c92c3e8714af880d3393ed5fb16eac6063c40c75bf3abce6537c4770",
+          "output_sha256": "ea20af657af86bdae42d0cb549be632f97ff5dbba476b0fe7e99617f3ac95be5"
+        },
+        {
+          "source_pool_offset": "0x222b64",
+          "output_pool_offset": "0x222b64",
+          "payload_bytes": 128,
+          "calibration_rows": 1,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -256
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            81
+          ],
+          "source_sha256": "f79c8c7c89df84df03573d6d51caa696e54963ad0b04bd2678085e3aa1ba2845",
+          "output_sha256": "246a665e81edd42175842682e41294d8c2a79d79cf1e649762dcf6f11944300f"
+        },
+        {
+          "source_pool_offset": "0x222be8",
+          "output_pool_offset": "0x222be8",
+          "payload_bytes": 232,
+          "calibration_rows": 15,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -256
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            81
+          ],
+          "source_sha256": "6eb19c12c4b3cfedf78197f967b9f3bbe96184735e31734a541b458c7d4b1fe8",
+          "output_sha256": "7871002b6af713a9b55baed08ff7ef75e6da9416c9a67dc4d380b0a6e9171c91"
+        }
+      ],
+      "default_clone_bytes": 132,
+      "redirected_CDDO_slots": {
+        "0x1a406": "0x227904"
+      },
+      "original_file_byte_changes": [
+        {
+          "offset": "0x8",
+          "old": 86,
+          "new": 218
+        },
+        {
+          "offset": "0x1a406",
+          "old": 180,
+          "new": 4
+        },
+        {
+          "offset": "0x1a407",
+          "old": 215,
+          "new": 121
+        },
+        {
+          "offset": "0x1a408",
+          "old": 15,
+          "new": 34
+        },
+        {
+          "offset": "0x33eaa",
+          "old": 4,
+          "new": 136
+        },
+        {
+          "offset": "0x256a67",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x256aeb",
+          "old": 255,
+          "new": 0
+        }
+      ],
+      "audit": {
+        "calibration_references": 11967,
+        "graph_rows": 694,
+        "all_original_pool_offset_occurrences_accounted_for": true,
+        "all_unselected_calibration_payloads_identical": true,
+        "secondary_channels_limiter_compressor_makeup_minimum_crossover_preserved": true,
+        "graph_module_connection_definitions_unchanged": true,
+        "original_shared_default_and_non_target_owner_preserved": true,
+        "following_chunks_identical": true
+      }
+    },
+    "2": {
+      "asset": "QRD_DVT_acdb_cal.expander_2.acdb",
+      "mask": 2,
+      "selected_groups": [
+        "ull"
+      ],
+      "sha256": "156d992a52f1f3a65ccd8cf40b4eeef0a421ff60a7b3212fe093a8b023272626",
+      "size": 2666082,
+      "target_config_rows": 2,
+      "configuration_changes": [
+        {
+          "source_pool_offset": "0x226a24",
+          "output_pool_offset": "0x226a24",
+          "payload_bytes": 1136,
+          "calibration_rows": 2,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "7a5b6a67055ef918d6d2a62496d8b6f9020bcad24b00c5144a884d98352f0b9d",
+          "output_sha256": "74ae95d7de52f5e38b98b3e633a1025211ab1aa67e04e7d7748823742e222612"
+        }
+      ],
+      "default_clone_bytes": 0,
+      "redirected_CDDO_slots": {},
+      "original_file_byte_changes": [
+        {
+          "offset": "0x25a94b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a983",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9bb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9f2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9f3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa2a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa2b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa62",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa63",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa9a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa9b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aad2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aad3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab0a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab0b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab42",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab43",
+          "old": 255,
+          "new": 0
+        }
+      ],
+      "audit": {
+        "calibration_references": 11967,
+        "graph_rows": 694,
+        "all_original_pool_offset_occurrences_accounted_for": true,
+        "all_unselected_calibration_payloads_identical": true,
+        "secondary_channels_limiter_compressor_makeup_minimum_crossover_preserved": true,
+        "graph_module_connection_definitions_unchanged": true,
+        "original_shared_default_and_non_target_owner_preserved": true,
+        "following_chunks_identical": true
+      }
+    },
+    "3": {
+      "asset": "QRD_DVT_acdb_cal.expander_3.acdb",
+      "mask": 3,
+      "selected_groups": [
+        "ll",
+        "ull"
+      ],
+      "sha256": "8e33cde170be3c6eb73692606f1cf47d05b484a4594db07d9c955b8da1d939d8",
+      "size": 2666214,
+      "target_config_rows": 19,
+      "configuration_changes": [
+        {
+          "source_pool_offset": "0xfd7b4",
+          "output_pool_offset": "0x227904",
+          "payload_bytes": 128,
+          "calibration_rows": 1,
+          "cloned": true,
+          "first_channel_mask": [
+            "0xffffffff",
+            "0xffff0007"
+          ],
+          "scope": "Wildcard default record within selected subgraphs",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -102
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            80,
+            81
+          ],
+          "source_sha256": "0287a037c92c3e8714af880d3393ed5fb16eac6063c40c75bf3abce6537c4770",
+          "output_sha256": "ea20af657af86bdae42d0cb549be632f97ff5dbba476b0fe7e99617f3ac95be5"
+        },
+        {
+          "source_pool_offset": "0x222b64",
+          "output_pool_offset": "0x222b64",
+          "payload_bytes": 128,
+          "calibration_rows": 1,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -256
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            81
+          ],
+          "source_sha256": "f79c8c7c89df84df03573d6d51caa696e54963ad0b04bd2678085e3aa1ba2845",
+          "output_sha256": "246a665e81edd42175842682e41294d8c2a79d79cf1e649762dcf6f11944300f"
+        },
+        {
+          "source_pool_offset": "0x222be8",
+          "output_pool_offset": "0x222be8",
+          "payload_bytes": 232,
+          "calibration_rows": 15,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -256
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            81
+          ],
+          "source_sha256": "6eb19c12c4b3cfedf78197f967b9f3bbe96184735e31734a541b458c7d4b1fe8",
+          "output_sha256": "7871002b6af713a9b55baed08ff7ef75e6da9416c9a67dc4d380b0a6e9171c91"
+        },
+        {
+          "source_pool_offset": "0x226a24",
+          "output_pool_offset": "0x226a24",
+          "payload_bytes": 1136,
+          "calibration_rows": 2,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "7a5b6a67055ef918d6d2a62496d8b6f9020bcad24b00c5144a884d98352f0b9d",
+          "output_sha256": "74ae95d7de52f5e38b98b3e633a1025211ab1aa67e04e7d7748823742e222612"
+        }
+      ],
+      "default_clone_bytes": 132,
+      "redirected_CDDO_slots": {
+        "0x1a406": "0x227904"
+      },
+      "original_file_byte_changes": [
+        {
+          "offset": "0x8",
+          "old": 86,
+          "new": 218
+        },
+        {
+          "offset": "0x1a406",
+          "old": 180,
+          "new": 4
+        },
+        {
+          "offset": "0x1a407",
+          "old": 215,
+          "new": 121
+        },
+        {
+          "offset": "0x1a408",
+          "old": 15,
+          "new": 34
+        },
+        {
+          "offset": "0x33eaa",
+          "old": 4,
+          "new": 136
+        },
+        {
+          "offset": "0x256a67",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x256aeb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a94b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a983",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9bb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9f2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9f3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa2a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa2b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa62",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa63",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa9a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa9b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aad2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aad3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab0a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab0b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab42",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab43",
+          "old": 255,
+          "new": 0
+        }
+      ],
+      "audit": {
+        "calibration_references": 11967,
+        "graph_rows": 694,
+        "all_original_pool_offset_occurrences_accounted_for": true,
+        "all_unselected_calibration_payloads_identical": true,
+        "secondary_channels_limiter_compressor_makeup_minimum_crossover_preserved": true,
+        "graph_module_connection_definitions_unchanged": true,
+        "original_shared_default_and_non_target_owner_preserved": true,
+        "following_chunks_identical": true
+      }
+    },
+    "4": {
+      "asset": "QRD_DVT_acdb_cal.expander_4.acdb",
+      "mask": 4,
+      "selected_groups": [
+        "media"
+      ],
+      "sha256": "4c8019ce785772dfcf9b1450f16604a00f02d390f9a20b2c2541fa86110339d5",
+      "size": 2666214,
+      "target_config_rows": 17,
+      "configuration_changes": [
+        {
+          "source_pool_offset": "0xfd7b4",
+          "output_pool_offset": "0x227904",
+          "payload_bytes": 128,
+          "calibration_rows": 1,
+          "cloned": true,
+          "first_channel_mask": [
+            "0xffffffff",
+            "0xffff0007"
+          ],
+          "scope": "Wildcard default record within selected subgraphs",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -102
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            80,
+            81
+          ],
+          "source_sha256": "0287a037c92c3e8714af880d3393ed5fb16eac6063c40c75bf3abce6537c4770",
+          "output_sha256": "ea20af657af86bdae42d0cb549be632f97ff5dbba476b0fe7e99617f3ac95be5"
+        },
+        {
+          "source_pool_offset": "0x2252f0",
+          "output_pool_offset": "0x2252f0",
+          "payload_bytes": 1136,
+          "calibration_rows": 1,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "d4e81b151cd893d3bdeff13bcc710c2dcbd28048857274a7d4c20e7be488dac5",
+          "output_sha256": "c27afc6f16f965b306ea9a54e5ee9d0301be9f230046d5e892dee16517a4f4af"
+        },
+        {
+          "source_pool_offset": "0x225764",
+          "output_pool_offset": "0x225764",
+          "payload_bytes": 2212,
+          "calibration_rows": 15,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "4d381bc17a1b3df8e4e68faf83ceeaa3babddebe3a546a3c0bae5100199d824e",
+          "output_sha256": "2a3b62a8cfafcc033f6facd14cdf12eda6560e432bd4d3a9d73d8a298133e90d"
+        }
+      ],
+      "default_clone_bytes": 132,
+      "redirected_CDDO_slots": {
+        "0x196ba": "0x227904"
+      },
+      "original_file_byte_changes": [
+        {
+          "offset": "0x8",
+          "old": 86,
+          "new": 218
+        },
+        {
+          "offset": "0x196ba",
+          "old": 180,
+          "new": 4
+        },
+        {
+          "offset": "0x196bb",
+          "old": 215,
+          "new": 121
+        },
+        {
+          "offset": "0x196bc",
+          "old": 15,
+          "new": 34
+        },
+        {
+          "offset": "0x33eaa",
+          "old": 4,
+          "new": 136
+        },
+        {
+          "offset": "0x259217",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25924f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259287",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2592be",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2592bf",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2592f6",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2592f7",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25932e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25932f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259366",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259367",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25939e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25939f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2593d6",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2593d7",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25940e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25940f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25968b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2596c3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2596fb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259732",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259733",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25976a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25976b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2597a2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2597a3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2597da",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2597db",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259812",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259813",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25984a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25984b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259882",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259883",
+          "old": 255,
+          "new": 0
+        }
+      ],
+      "audit": {
+        "calibration_references": 11967,
+        "graph_rows": 694,
+        "all_original_pool_offset_occurrences_accounted_for": true,
+        "all_unselected_calibration_payloads_identical": true,
+        "secondary_channels_limiter_compressor_makeup_minimum_crossover_preserved": true,
+        "graph_module_connection_definitions_unchanged": true,
+        "original_shared_default_and_non_target_owner_preserved": true,
+        "following_chunks_identical": true
+      }
+    },
+    "5": {
+      "asset": "QRD_DVT_acdb_cal.expander_5.acdb",
+      "mask": 5,
+      "selected_groups": [
+        "ll",
+        "media"
+      ],
+      "sha256": "78c6115a06b3a5b480a98be504c64efd609790aaa85c0cb29e15114c8821ea3e",
+      "size": 2666214,
+      "target_config_rows": 34,
+      "configuration_changes": [
+        {
+          "source_pool_offset": "0xfd7b4",
+          "output_pool_offset": "0x227904",
+          "payload_bytes": 128,
+          "calibration_rows": 2,
+          "cloned": true,
+          "first_channel_mask": [
+            "0xffffffff",
+            "0xffff0007"
+          ],
+          "scope": "Wildcard default record within selected subgraphs",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -102
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            80,
+            81
+          ],
+          "source_sha256": "0287a037c92c3e8714af880d3393ed5fb16eac6063c40c75bf3abce6537c4770",
+          "output_sha256": "ea20af657af86bdae42d0cb549be632f97ff5dbba476b0fe7e99617f3ac95be5"
+        },
+        {
+          "source_pool_offset": "0x222b64",
+          "output_pool_offset": "0x222b64",
+          "payload_bytes": 128,
+          "calibration_rows": 1,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -256
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            81
+          ],
+          "source_sha256": "f79c8c7c89df84df03573d6d51caa696e54963ad0b04bd2678085e3aa1ba2845",
+          "output_sha256": "246a665e81edd42175842682e41294d8c2a79d79cf1e649762dcf6f11944300f"
+        },
+        {
+          "source_pool_offset": "0x222be8",
+          "output_pool_offset": "0x222be8",
+          "payload_bytes": 232,
+          "calibration_rows": 15,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -256
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            81
+          ],
+          "source_sha256": "6eb19c12c4b3cfedf78197f967b9f3bbe96184735e31734a541b458c7d4b1fe8",
+          "output_sha256": "7871002b6af713a9b55baed08ff7ef75e6da9416c9a67dc4d380b0a6e9171c91"
+        },
+        {
+          "source_pool_offset": "0x2252f0",
+          "output_pool_offset": "0x2252f0",
+          "payload_bytes": 1136,
+          "calibration_rows": 1,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "d4e81b151cd893d3bdeff13bcc710c2dcbd28048857274a7d4c20e7be488dac5",
+          "output_sha256": "c27afc6f16f965b306ea9a54e5ee9d0301be9f230046d5e892dee16517a4f4af"
+        },
+        {
+          "source_pool_offset": "0x225764",
+          "output_pool_offset": "0x225764",
+          "payload_bytes": 2212,
+          "calibration_rows": 15,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "4d381bc17a1b3df8e4e68faf83ceeaa3babddebe3a546a3c0bae5100199d824e",
+          "output_sha256": "2a3b62a8cfafcc033f6facd14cdf12eda6560e432bd4d3a9d73d8a298133e90d"
+        }
+      ],
+      "default_clone_bytes": 132,
+      "redirected_CDDO_slots": {
+        "0x196ba": "0x227904",
+        "0x1a406": "0x227904"
+      },
+      "original_file_byte_changes": [
+        {
+          "offset": "0x8",
+          "old": 86,
+          "new": 218
+        },
+        {
+          "offset": "0x196ba",
+          "old": 180,
+          "new": 4
+        },
+        {
+          "offset": "0x196bb",
+          "old": 215,
+          "new": 121
+        },
+        {
+          "offset": "0x196bc",
+          "old": 15,
+          "new": 34
+        },
+        {
+          "offset": "0x1a406",
+          "old": 180,
+          "new": 4
+        },
+        {
+          "offset": "0x1a407",
+          "old": 215,
+          "new": 121
+        },
+        {
+          "offset": "0x1a408",
+          "old": 15,
+          "new": 34
+        },
+        {
+          "offset": "0x33eaa",
+          "old": 4,
+          "new": 136
+        },
+        {
+          "offset": "0x256a67",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x256aeb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259217",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25924f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259287",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2592be",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2592bf",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2592f6",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2592f7",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25932e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25932f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259366",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259367",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25939e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25939f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2593d6",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2593d7",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25940e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25940f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25968b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2596c3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2596fb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259732",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259733",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25976a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25976b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2597a2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2597a3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2597da",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2597db",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259812",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259813",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25984a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25984b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259882",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259883",
+          "old": 255,
+          "new": 0
+        }
+      ],
+      "audit": {
+        "calibration_references": 11967,
+        "graph_rows": 694,
+        "all_original_pool_offset_occurrences_accounted_for": true,
+        "all_unselected_calibration_payloads_identical": true,
+        "secondary_channels_limiter_compressor_makeup_minimum_crossover_preserved": true,
+        "graph_module_connection_definitions_unchanged": true,
+        "original_shared_default_and_non_target_owner_preserved": true,
+        "following_chunks_identical": true
+      }
+    },
+    "6": {
+      "asset": "QRD_DVT_acdb_cal.expander_6.acdb",
+      "mask": 6,
+      "selected_groups": [
+        "ull",
+        "media"
+      ],
+      "sha256": "f730d494f0ee04b8b008b098b24e7a15a89b36288fcc27a1b31f95cdd3049d82",
+      "size": 2666214,
+      "target_config_rows": 19,
+      "configuration_changes": [
+        {
+          "source_pool_offset": "0xfd7b4",
+          "output_pool_offset": "0x227904",
+          "payload_bytes": 128,
+          "calibration_rows": 1,
+          "cloned": true,
+          "first_channel_mask": [
+            "0xffffffff",
+            "0xffff0007"
+          ],
+          "scope": "Wildcard default record within selected subgraphs",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -102
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            80,
+            81
+          ],
+          "source_sha256": "0287a037c92c3e8714af880d3393ed5fb16eac6063c40c75bf3abce6537c4770",
+          "output_sha256": "ea20af657af86bdae42d0cb549be632f97ff5dbba476b0fe7e99617f3ac95be5"
+        },
+        {
+          "source_pool_offset": "0x2252f0",
+          "output_pool_offset": "0x2252f0",
+          "payload_bytes": 1136,
+          "calibration_rows": 1,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "d4e81b151cd893d3bdeff13bcc710c2dcbd28048857274a7d4c20e7be488dac5",
+          "output_sha256": "c27afc6f16f965b306ea9a54e5ee9d0301be9f230046d5e892dee16517a4f4af"
+        },
+        {
+          "source_pool_offset": "0x225764",
+          "output_pool_offset": "0x225764",
+          "payload_bytes": 2212,
+          "calibration_rows": 15,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "4d381bc17a1b3df8e4e68faf83ceeaa3babddebe3a546a3c0bae5100199d824e",
+          "output_sha256": "2a3b62a8cfafcc033f6facd14cdf12eda6560e432bd4d3a9d73d8a298133e90d"
+        },
+        {
+          "source_pool_offset": "0x226a24",
+          "output_pool_offset": "0x226a24",
+          "payload_bytes": 1136,
+          "calibration_rows": 2,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "7a5b6a67055ef918d6d2a62496d8b6f9020bcad24b00c5144a884d98352f0b9d",
+          "output_sha256": "74ae95d7de52f5e38b98b3e633a1025211ab1aa67e04e7d7748823742e222612"
+        }
+      ],
+      "default_clone_bytes": 132,
+      "redirected_CDDO_slots": {
+        "0x196ba": "0x227904"
+      },
+      "original_file_byte_changes": [
+        {
+          "offset": "0x8",
+          "old": 86,
+          "new": 218
+        },
+        {
+          "offset": "0x196ba",
+          "old": 180,
+          "new": 4
+        },
+        {
+          "offset": "0x196bb",
+          "old": 215,
+          "new": 121
+        },
+        {
+          "offset": "0x196bc",
+          "old": 15,
+          "new": 34
+        },
+        {
+          "offset": "0x33eaa",
+          "old": 4,
+          "new": 136
+        },
+        {
+          "offset": "0x259217",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25924f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259287",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2592be",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2592bf",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2592f6",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2592f7",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25932e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25932f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259366",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259367",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25939e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25939f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2593d6",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2593d7",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25940e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25940f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25968b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2596c3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2596fb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259732",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259733",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25976a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25976b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2597a2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2597a3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2597da",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2597db",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259812",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259813",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25984a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25984b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259882",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259883",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a94b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a983",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9bb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9f2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9f3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa2a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa2b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa62",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa63",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa9a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa9b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aad2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aad3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab0a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab0b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab42",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab43",
+          "old": 255,
+          "new": 0
+        }
+      ],
+      "audit": {
+        "calibration_references": 11967,
+        "graph_rows": 694,
+        "all_original_pool_offset_occurrences_accounted_for": true,
+        "all_unselected_calibration_payloads_identical": true,
+        "secondary_channels_limiter_compressor_makeup_minimum_crossover_preserved": true,
+        "graph_module_connection_definitions_unchanged": true,
+        "original_shared_default_and_non_target_owner_preserved": true,
+        "following_chunks_identical": true
+      }
+    },
+    "7": {
+      "asset": "QRD_DVT_acdb_cal.expander_7.acdb",
+      "mask": 7,
+      "selected_groups": [
+        "ll",
+        "ull",
+        "media"
+      ],
+      "sha256": "578a2749e09d10f66e732e380e52316882d5b7fe7e2a5df475dab4ee74aea073",
+      "size": 2666214,
+      "target_config_rows": 36,
+      "configuration_changes": [
+        {
+          "source_pool_offset": "0xfd7b4",
+          "output_pool_offset": "0x227904",
+          "payload_bytes": 128,
+          "calibration_rows": 2,
+          "cloned": true,
+          "first_channel_mask": [
+            "0xffffffff",
+            "0xffff0007"
+          ],
+          "scope": "Wildcard default record within selected subgraphs",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -102
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            80,
+            81
+          ],
+          "source_sha256": "0287a037c92c3e8714af880d3393ed5fb16eac6063c40c75bf3abce6537c4770",
+          "output_sha256": "ea20af657af86bdae42d0cb549be632f97ff5dbba476b0fe7e99617f3ac95be5"
+        },
+        {
+          "source_pool_offset": "0x222b64",
+          "output_pool_offset": "0x222b64",
+          "payload_bytes": 128,
+          "calibration_rows": 1,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -256
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            81
+          ],
+          "source_sha256": "f79c8c7c89df84df03573d6d51caa696e54963ad0b04bd2678085e3aa1ba2845",
+          "output_sha256": "246a665e81edd42175842682e41294d8c2a79d79cf1e649762dcf6f11944300f"
+        },
+        {
+          "source_pool_offset": "0x222be8",
+          "output_pool_offset": "0x222be8",
+          "payload_bytes": 232,
+          "calibration_rows": 15,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            80
+          ],
+          "old_slopes_q8": [
+            -256
+          ],
+          "new_slopes_q8": [
+            0
+          ],
+          "changed_byte_offsets": [
+            81
+          ],
+          "source_sha256": "6eb19c12c4b3cfedf78197f967b9f3bbe96184735e31734a541b458c7d4b1fe8",
+          "output_sha256": "7871002b6af713a9b55baed08ff7ef75e6da9416c9a67dc4d380b0a6e9171c91"
+        },
+        {
+          "source_pool_offset": "0x2252f0",
+          "output_pool_offset": "0x2252f0",
+          "payload_bytes": 1136,
+          "calibration_rows": 1,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "d4e81b151cd893d3bdeff13bcc710c2dcbd28048857274a7d4c20e7be488dac5",
+          "output_sha256": "c27afc6f16f965b306ea9a54e5ee9d0301be9f230046d5e892dee16517a4f4af"
+        },
+        {
+          "source_pool_offset": "0x225764",
+          "output_pool_offset": "0x225764",
+          "payload_bytes": 2212,
+          "calibration_rows": 15,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "4d381bc17a1b3df8e4e68faf83ceeaa3babddebe3a546a3c0bae5100199d824e",
+          "output_sha256": "2a3b62a8cfafcc033f6facd14cdf12eda6560e432bd4d3a9d73d8a298133e90d"
+        },
+        {
+          "source_pool_offset": "0x226a24",
+          "output_pool_offset": "0x226a24",
+          "payload_bytes": 1136,
+          "calibration_rows": 2,
+          "cloned": false,
+          "first_channel_mask": [
+            "0x6",
+            "0x0"
+          ],
+          "scope": "First explicit L/R record only; center/secondary records untouched",
+          "slope_offsets": [
+            116,
+            172,
+            228,
+            284,
+            340,
+            396,
+            452,
+            508,
+            564,
+            620
+          ],
+          "old_slopes_q8": [
+            -256,
+            -256,
+            -256,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102,
+            -102
+          ],
+          "new_slopes_q8": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed_byte_offsets": [
+            117,
+            173,
+            229,
+            284,
+            285,
+            340,
+            341,
+            396,
+            397,
+            452,
+            453,
+            508,
+            509,
+            564,
+            565,
+            620,
+            621
+          ],
+          "source_sha256": "7a5b6a67055ef918d6d2a62496d8b6f9020bcad24b00c5144a884d98352f0b9d",
+          "output_sha256": "74ae95d7de52f5e38b98b3e633a1025211ab1aa67e04e7d7748823742e222612"
+        }
+      ],
+      "default_clone_bytes": 132,
+      "redirected_CDDO_slots": {
+        "0x196ba": "0x227904",
+        "0x1a406": "0x227904"
+      },
+      "original_file_byte_changes": [
+        {
+          "offset": "0x8",
+          "old": 86,
+          "new": 218
+        },
+        {
+          "offset": "0x196ba",
+          "old": 180,
+          "new": 4
+        },
+        {
+          "offset": "0x196bb",
+          "old": 215,
+          "new": 121
+        },
+        {
+          "offset": "0x196bc",
+          "old": 15,
+          "new": 34
+        },
+        {
+          "offset": "0x1a406",
+          "old": 180,
+          "new": 4
+        },
+        {
+          "offset": "0x1a407",
+          "old": 215,
+          "new": 121
+        },
+        {
+          "offset": "0x1a408",
+          "old": 15,
+          "new": 34
+        },
+        {
+          "offset": "0x33eaa",
+          "old": 4,
+          "new": 136
+        },
+        {
+          "offset": "0x256a67",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x256aeb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259217",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25924f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259287",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2592be",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2592bf",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2592f6",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2592f7",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25932e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25932f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259366",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259367",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25939e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25939f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2593d6",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2593d7",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25940e",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25940f",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25968b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2596c3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2596fb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259732",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259733",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25976a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25976b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2597a2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2597a3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x2597da",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x2597db",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259812",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259813",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25984a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25984b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x259882",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x259883",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a94b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a983",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9bb",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9f2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25a9f3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa2a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa2b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa62",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa63",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa9a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aa9b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25aad2",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25aad3",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab0a",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab0b",
+          "old": 255,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab42",
+          "old": 154,
+          "new": 0
+        },
+        {
+          "offset": "0x25ab43",
+          "old": 255,
+          "new": 0
+        }
+      ],
+      "audit": {
+        "calibration_references": 11967,
+        "graph_rows": 694,
+        "all_original_pool_offset_occurrences_accounted_for": true,
+        "all_unselected_calibration_payloads_identical": true,
+        "secondary_channels_limiter_compressor_makeup_minimum_crossover_preserved": true,
+        "graph_module_connection_definitions_unchanged": true,
+        "original_shared_default_and_non_target_owner_preserved": true,
+        "following_chunks_identical": true
+      }
+    }
+  },
+  "status": "Pocket DS calibration candidates validated offline; boot loading and per-group listening verification pending.",
+  "factory_state": "LL, Media and ULL MBDRC are on at the factory, LL and Media for every gain step.",
+  "channel_scope": "Only first channel slopes. GAIN profiles use L/R. Shared fallback default uses its original wildcard mask within selected subgraphs. Secondary/center records are preserved.",
+  "limits": "No per-app control, graph cloning, other output-route change or blanket gate bypass. File presence/hash is not proof of DSP receipt."
+}

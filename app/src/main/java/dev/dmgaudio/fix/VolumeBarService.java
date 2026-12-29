@@ -52,6 +52,8 @@ public final class VolumeBarService extends AccessibilityService {
 
     // The Pocket DMG: a dial instead of volume keys. The bar then follows the media volume itself.
     private boolean dial;
+    // The Pocket DS: the keys are left to Ayaneo while its per-screen volume is on.
+    private boolean twoScreens;
     private android.content.BroadcastReceiver volumeChanged;
 
     /** The bar's thickness: wider on the dial device, where it covers GameWindow's own indicator. */
@@ -237,6 +239,7 @@ public final class VolumeBarService extends AccessibilityService {
         windows = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         running = this;
         dial = getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE).getBoolean(VolumeBar.DIAL, false);
+        twoScreens = getSharedPreferences(VolumeBar.PREFS, MODE_PRIVATE).getBoolean(VolumeBar.TWO_SCREENS, false);
         followVolume();
     }
 
@@ -258,6 +261,7 @@ public final class VolumeBarService extends AccessibilityService {
         int key = event.getKeyCode();
         boolean up = key == KeyEvent.KEYCODE_VOLUME_UP;
         watchShortcut(event, key);
+        if (twoScreens && screenVolumeOn()) return aside(key);
         boolean taken = up ? upTaken : key == KeyEvent.KEYCODE_VOLUME_DOWN && downTaken;
         boolean media = audio.getMode() == AudioManager.MODE_NORMAL;
         int action = VolumeBar.action(key, event.getAction(), event.getRepeatCount(), media, taken);
@@ -288,6 +292,29 @@ public final class VolumeBarService extends AccessibilityService {
         handler.removeCallbacks(repeat);
         handler.postDelayed(repeat, VolumeBar.REPEAT_FIRST_MS);
         return true;
+    }
+
+    /** Read at every volume key, so Ayaneo's switch counts from the next press on. Nothing is written. */
+    private boolean screenVolumeOn() {
+        String setting;
+        try {
+            setting = Settings.System.getString(getContentResolver(), VolumeBar.SCREEN_VOLUME_SETTING);
+        } catch (RuntimeException unreadable) {
+            setting = null;
+        }
+        return VolumeBar.screenVolumeOn(setting);
+    }
+
+    /** The keys are Ayaneo's: no step, no bar, and a press this service had taken is let go. */
+    private boolean aside(int key) {
+        if (key != KeyEvent.KEYCODE_VOLUME_UP && key != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
+        if (upTaken || downTaken || held != VolumeBar.IGNORE) {
+            stopRepeat();
+            upTaken = false;
+            downTaken = false;
+        }
+        if (bar != null) hideBar();
+        return false;
     }
 
     private final java.util.Set<Integer> padHeld = new java.util.HashSet<>();

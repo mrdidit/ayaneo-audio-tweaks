@@ -1,0 +1,14 @@
+# Excerpt of the Pocket FIT Elite's own audio log, 2026-12-29: the session-interface metadata of the game's
+# Ultra low latency stream (session 126) at the speaker interface (aif 16), when it left the speakers
+# and when it came back. Only these lines are kept; the full log stays out of the sources.
+12-29 09:35:20.972  1652  1652 I AGM: session: session_obj_set_sess_aif_metadata: 1871 Setting metadata for sess_id 126, aif id 16
+12-29 09:35:20.972  1652  1652 D AGM: metadata: metadata_print: 79 *************************Metadata*************************
+12-29 09:35:20.972  1652  1652 D AGM: metadata: metadata_print: 80 GKV size:0
+12-29 09:35:20.972  1652  1652 D AGM: metadata: metadata_print: 87 
+12-29 09:35:20.972  1652  1652 D AGM: metadata: CKV count:0
+--
+12-29 09:35:28.320  1652  1652 I AGM: session: session_obj_set_sess_aif_metadata: 1871 Setting metadata for sess_id 126, aif id 16
+12-29 09:35:28.320  1652  1652 D AGM: metadata: metadata_print: 79 *************************Metadata*************************
+12-29 09:35:28.320  1652  1652 D AGM: metadata: metadata_print: 80 GKV size:1
+12-29 09:35:28.320  1652  1652 D AGM: metadata: metadata_print: 83 key:0xa2000000, value:0xa2000001 
+12-29 09:35:28.320  1652  1652 D AGM: metadata: metadata_print: 87 

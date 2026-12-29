@@ -47,7 +47,9 @@ int main(void){
  /* 0.12.8: the DMG 0708's 64 images with the USB headphone filter stage (mask bit 64) are accepted
   * too, with the flags of mask & 24: the speaker graphs and their calibration are unchanged in them
   * (tools/patch_usb_stage.py proves that for each). */
- CHECK(accepted==256 && rejected==224);test_build="01.00_20250708_private_user";
+ /* The Pocket DS's 64 images are refused on these identities as well; the Pocket DS accepts them
+  * on its own model, type and firmware only (test_system_eq_ds_native.py). */
+ CHECK(accepted==256 && rejected==288);test_build="01.00_20250708_private_user";
  eq_device=EQ_DEVICE_UNSELECTED;test_model="Pocket EVO";test_type="AR07";
  test_hashes[4]=dmg_eq_supported_acdb_sha256[0];CHECK(support_guard());
  for(u32 i=0;i<DMG_EQ_ACDB_HASH_COUNT;i++){test_hashes[4]=dmg_eq_supported_acdb_sha256[i];CHECK(support_guard() && !eq_factory_flags);}
@@ -57,7 +59,7 @@ int main(void){
  manual.headroom_mode=1;manual.preamp_half_db=-7;
  struct eq_state original,baseline,expected;u32 remaining;
  for(u32 profile=0;profile<EQ_PROFILE_COUNT;profile++){
-  eq_device=profile<EQ_DMG_PROFILE_BASE?EQ_DEVICE_EVO0708:profile<EQ_SMINI_PROFILE_BASE?EQ_DEVICE_DMG0708:profile<EQ_FITELITE_PROFILE_BASE?EQ_DEVICE_SMINI0123:profile<EQ_ACE_PROFILE_BASE?EQ_DEVICE_FITELITE0409:profile<EQ_S2PRO_PROFILE_BASE?EQ_DEVICE_ACE0728:EQ_DEVICE_S2PRO1126;
+  eq_device=profile<EQ_DMG_PROFILE_BASE?EQ_DEVICE_EVO0708:profile<EQ_SMINI_PROFILE_BASE?EQ_DEVICE_DMG0708:profile<EQ_FITELITE_PROFILE_BASE?EQ_DEVICE_SMINI0123:profile<EQ_ACE_PROFILE_BASE?EQ_DEVICE_FITELITE0409:profile<EQ_S2PRO_PROFILE_BASE?EQ_DEVICE_ACE0728:profile<EQ_DS_PROFILE_BASE?EQ_DEVICE_S2PRO1126:EQ_DEVICE_DS1226;
   eq_factory_flags=0;CHECK(build_state(profile,&flat,&original));
   for(u32 flags=0;flags<=24;flags+=8){
    eq_factory_flags=flags;reset(profile);baseline=actual;

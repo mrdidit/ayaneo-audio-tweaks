@@ -30,7 +30,7 @@ static FILE *fit_popen(const char *command,const char *mode){
 MAIN = r'''
 static int keys_for(const struct dmg_eq_graph_pattern *p,struct eq_keys *keys){memset(keys,0,sizeof(*keys));keys->n=p->keycount;for(u32 k=0;k<keys->n;k++){keys->key[k]=p->key[k];keys->value[k]=p->value[k];}return 1;}
 int main(void){
- CHECK(EQ_FITELITE_PROFILE_BASE==14 && EQ_FITELITE_ULL1_PROFILE==14 && EQ_FITELITE_ULL2_PROFILE==15 && EQ_FITELITE_MEDIA_PROFILE==16 && EQ_FITELITE_PRIMARY_PROFILE==17 && EQ_ACE_PROFILE_BASE==18 && EQ_S2PRO_PROFILE_BASE==24 && EQ_PROFILE_COUNT==28);
+ CHECK(EQ_FITELITE_PROFILE_BASE==14 && EQ_FITELITE_ULL1_PROFILE==14 && EQ_FITELITE_ULL2_PROFILE==15 && EQ_FITELITE_MEDIA_PROFILE==16 && EQ_FITELITE_PRIMARY_PROFILE==17 && EQ_ACE_PROFILE_BASE==18 && EQ_S2PRO_PROFILE_BASE==24 && EQ_PROFILE_COUNT==32);
  CHECK(sizeof(struct eq_journal)==118288 && sizeof(struct eq_journal_v1)==114704);
  /* Guard: only the FIT Elite firmware, model, empty device type, its five libraries and its calibrations. */
  fit_mode=1;test_model="Pocket FIT Elite";test_type="";test_build="01.00_20260409_private_user";u32 files=0;
@@ -103,6 +103,23 @@ int main(void){
   sets=0;CHECK(run(2,&flat) && sets==1 && state_equal(&actual,&baseline));
   reset(17);actual.param[3].data[20]^=1;CHECK(!run(1,&ten) && !sets);
  }
+ /* 0.13.5: an Ultra low latency stream moved to the headphones and back carries the speaker's own key at
+  * its output interface (read on the FIT Elite 2026-12-29, session 126). Accepted on the FIT Elite only,
+  * and only as exactly that one key; no keys there is accepted on every device, as before. */
+ {u32 kept=eq_device;struct eq_keys none,speaker,headphones,other,two,three,calibration;memset(&none,0,sizeof(none));
+  speaker=none;speaker.n=1;speaker.key[0]=0xa2000000;speaker.value[0]=0xa2000001;
+  headphones=speaker;headphones.value[0]=0xa2000002;other=speaker;other.key[0]=0xac000000;other.value[0]=0xac000002;
+  two=speaker;two.n=2;two.key[1]=0xac000000;two.value[1]=0xac000002;three=two;three.n=3;three.key[2]=0xa1000000;three.value[2]=0xa1000011;
+  calibration=none;calibration.n=1;calibration.key[0]=0xd2000000;
+  for(u32 device=EQ_DEVICE_UNSELECTED;device<=EQ_DEVICE_DS1226;device++){eq_device=device;int fit=device==EQ_DEVICE_FITELITE0409;
+   CHECK(ull_interface_keys_supported(&none,&none));
+   CHECK(ull_interface_keys_supported(&speaker,&none)==fit);
+   CHECK(!ull_interface_keys_supported(&headphones,&none) && !ull_interface_keys_supported(&other,&none));
+   CHECK(!ull_interface_keys_supported(&two,&none) && !ull_interface_keys_supported(&three,&none));
+   CHECK(!ull_interface_keys_supported(&none,&calibration) && !ull_interface_keys_supported(&speaker,&calibration));
+  }
+  CHECK(EQ_DEVICE_DS1226==8 && EQ_DEVICE_FITELITE0409==5);eq_device=kept;
+ }
  puts("FITELITE_NATIVE_CHECKS_PASSED");return 0;
 }
 '''
@@ -146,9 +163,35 @@ class FitEliteNativeTests(unittest.TestCase):
         self.assertIn("= '01.00_20260409_private_user:Pocket FIT Elite:' ]; then", rule)
         self.assertIn("printf '%s' /system/lib64:/vendor/lib64", rule)
         self.assertIn("else printf '%s' /vendor/lib64:/apex/com.android.vndk.v33/lib64:/system/lib64; fi", rule)
-        # Both the EQ helper and the route monitor use it.
-        self.assertEqual(source.count('LD_LIBRARY_PATH=$(eq_library_path) '), 2)
+        # Both the EQ helper and the route monitor use it. Since 2026-12-29 the worker hands the
+        # helper the value its last full round took from this same rule; every command of the app
+        # has no such value and asks the rule (test_system_eq_worker pins the path of every round).
+        self.assertEqual(source.count('LD_LIBRARY_PATH=$(eq_library_path) '), 1)
+        self.assertEqual(source.count('LD_LIBRARY_PATH=${EQ_WORKER_LIBRARY_PATH:-$(eq_library_path)} '), 1)
+        self.assertEqual(source.count('EQ_WORKER_LIBRARY_PATH=$(eq_library_path)\n'), 1)
+        self.assertEqual(source.count('LD_LIBRARY_PATH='), 2)
         self.assertNotIn('LD_LIBRARY_PATH=/vendor', source)
+
+    def test_moved_ull_stream_rule_is_the_only_change_to_the_route_check(self):
+        source = (ROOT / 'tools/native/eq_discovery.h').read_text()
+        # The Ultra low latency branch asks the one function; the other paths' rule is as it was.
+        self.assertIn('    if(eq_profile_is_ull(r.profile)){if(!ull_interface_keys_supported(&r.agkv,&r.ackv))reasons|=EQ_REJECT_AIF_KEYS;}'
+                      'else if(r.ackv.n!=1 || r.ackv.key[0]!=0xd2000000 || r.agkv.n!=2 || !key_equals(&r.agkv,0xa2000000,0xa2000001) || '
+                      '!key_equals(&r.agkv,0xac000000,0xac000002))reasons|=EQ_REJECT_AIF_KEYS;\n', source)
+        self.assertEqual(source.count('ull_interface_keys_supported('), 2)
+        rule = source.split('static int ull_interface_keys_supported(', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn(' if(calibration->n)return 0;\n if(!graph->n)return 1;\n'
+                      ' return eq_device==EQ_DEVICE_FITELITE0409 && graph->n==1 && graph->key[0]==0xa2000000U && graph->value[0]==0xa2000001U;', rule)
+        # What was read on the device is kept with the fix.
+        note = (ROOT / 'diagnostics/fit-elite-unplug-20261229/findings.txt').read_text()
+        self.assertIn('reason_flags=8 (EQ_REJECT_AIF_KEYS)', note)
+        # The two moments of the device's audio log that show it (an excerpt; the full log is not kept in the sources).
+        log = (ROOT / 'diagnostics/fit-elite-unplug-20261229/session-126-keys.txt').read_text()
+        moved = log.split('Setting metadata for sess_id 126, aif id 16')
+        self.assertEqual(len(moved), 3)  # once when it left the speakers, once when it came back
+        self.assertIn('GKV size:0', moved[1][:400])
+        self.assertIn('GKV size:1', moved[2][:400])
+        self.assertIn('key:0xa2000000, value:0xa2000001', moved[2][:400])
 
     def test_library_path_by_device(self):
         source = (ROOT / 'app/src/main/assets/payload/system_eq.sh').read_text()

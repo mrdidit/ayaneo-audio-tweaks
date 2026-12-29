@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Pocket DMG / EVO / S mini / FIT Elite audio controller. Run in Magisk's mount-master namespace (su -mm).
+# Pocket DMG / EVO / S mini / FIT Elite / ACE / S2 Pro / DS audio controller. Run in Magisk's mount-master namespace (su -mm).
 # Only the explicit apply/restore/reboot/daemon commands modify device state.
 set -u
 umask 077
@@ -158,6 +158,12 @@ FACTORY_GAME_PATH=ull
 PRIMARY_ALT=$PRIMARY_0303
 PRIMARY_PCM24_ALT=$PRIMARY_PCM24_0303
 ALT_POLICY_SUFFIX=/0303
+# 0 only on the Pocket DS, whose GameWindow has no equaliser: there the Ayaneo home app runs it
+# through a system-wide equaliser of the firmware's audio service. It reads the share key it
+# observes at start (no start-up defect, no sentinel key) and shows no audio effect, so on or off
+# is the share key alone. AYA_HOME_HASH pins that home app next to GameWindow; empty elsewhere.
+AYA_EQ_PRESENT=1
+AYA_HOME_HASH=
 
 select_firmware_profile() {
     # Reset every profile-dependent value on each call, including unknown builds.
@@ -172,6 +178,8 @@ select_firmware_profile() {
     GAMEWINDOW_HASH=$GAMEWINDOW_HASH_DMG
     GAMEWINDOW_HASH_ALT=$GAMEWINDOW_HASH_DMG_1110
     GAMEWINDOW_HASH_ALT2=
+    AYA_EQ_PRESENT=1
+    AYA_HOME_HASH=
     TABLE_ORIGINAL=$TABLE_0708
     PRIMARY_ORIGINAL=$PRIMARY_0708
     PRIMARY_PCM24=$PRIMARY_PCM24_0708
@@ -325,6 +333,48 @@ select_firmware_profile() {
             ACDB_MASK_5=96b9e0b3c952c03bf40d3d5f855512b9193cbb6ddfcce4d201ae15763f749456
             ACDB_MASK_6=3785f50f1ccc65944ffc0782ba2af8dcd26b54ffc4716b94eff6be92ed676842
             ACDB_MASK_7=d8093d3e0b9eac20bc992d8da86e19daf95ddc817db7d6233e3b16877f614da4
+            ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
+        # Pocket DS: same platform and speaker amplifiers. Its mixer is the S mini's
+        # file; its primary output policy and its volume table are the DMG 0303's;
+        # its volume policy and resource manager are the DMG's stock files. Its
+        # ACDB is its own, laid out like the S mini's (tools/patch_mbdrc_expander_ds.py).
+        # The firmware's own speaker curve is kept: the volume fix is not applied;
+        # custom curves work as on 0303. Read on the device on 2026-12-28.
+        '01.00_20261226_private_user:Pocket DS:AR11')
+            FIRMWARE_PROFILE=ds1226
+            DEVICE_PROFILE=ds
+            DEVICE_LABEL='Pocket DS'
+            FIRMWARE_TESTING=1
+            PROFILE_SUFFIX=/ds1226
+            MIXER_PROFILE_SUFFIX=/ds1226
+            VOLUME_BUILTIN_PROFILE=1
+            TABLE_ORIGINAL=700b3e3979801bc09875e948bfae489d4c488e8b17911e8dcc2eebbfd17bb4ec
+            PRIMARY_ORIGINAL=1831b7a1fd5327c348902e3791f4f418d05ce742058d85d6fed96517701d4aef
+            PRIMARY_PCM24=18c86b5fd0d255bcad59730052ebba36e1fa04af33ae81b2a81c1fdd42ed6b7e
+            FACTORY_GAME_PATH=primary
+            PRIMARY_ALT=$PRIMARY_0708
+            PRIMARY_PCM24_ALT=$PRIMARY_PCM24_0708
+            ALT_POLICY_SUFFIX=
+            MIXER_ORIGINAL=883018c133186660d7dd06a97a65052c992e6b8444e325f12eff468a452720c6
+            MIXER_FIXED=a99e97bdf23e06cafd1d693aa820f25a11c96bbc87efe69697d9b3432ffe8129
+            MIXER_ORIGINAL_QUIET=b65dbb76b88d1d79339b84048c18ea5d402d70d5bbc374cee4a604d54da6eb19
+            MIXER_FIXED_QUIET=5a854620413416e4690427ede1c9d88fed327858285d3466fa23af7a4892dfaa
+            # GameWindow 1.5.15 (code 134), read off the device on 2026-12-28: it has no
+            # equaliser at all. The Ayaneo home app 1.0.125 runs it instead, through the
+            # firmware's system-wide equaliser (diagnostics/pocket-ds-20261228/
+            # gamewindow-findings.txt). Only these two files are accepted, both together.
+            GAMEWINDOW_HASH=cb15f0f2ae1038883024508a40df55f90c035d7d49335b16d9abae72f89b7ffd
+            GAMEWINDOW_HASH_ALT=
+            AYA_HOME_HASH=36aa05b47045cf8a5907e3a562a9171125163558cb54036519b65a458cc65759
+            AYA_EQ_PRESENT=0
+            ACDB_ORIGINAL=2f48d328b301c5edd329168411915e9e5c05d2ec6cc5e26856ca49f3568def9f
+            ACDB_MASK_1=1b6b420cedcbceb889a8376e8684da03b5cc6df040ba53c3d1955cb22a45a712
+            ACDB_MASK_2=156d992a52f1f3a65ccd8cf40b4eeef0a421ff60a7b3212fe093a8b023272626
+            ACDB_MASK_3=8e33cde170be3c6eb73692606f1cf47d05b484a4594db07d9c955b8da1d939d8
+            ACDB_MASK_4=4c8019ce785772dfcf9b1450f16604a00f02d390f9a20b2c2541fa86110339d5
+            ACDB_MASK_5=78c6115a06b3a5b480a98be504c64efd609790aaa85c0cb29e15114c8821ea3e
+            ACDB_MASK_6=f730d494f0ee04b8b008b098b24e7a15a89b36288fcc27a1b31f95cdd3049d82
+            ACDB_MASK_7=578a2749e09d10f66e732e380e52316882d5b7fe7e2a5df475dab4ee74aea073
             ACDB_EXPANDER_OFF=$ACDB_MASK_1;;
         # Pocket FIT Elite: SM8750 (sun), Android 16, AIDL audio HAL. The speakers
         # are two AW88261 amplifiers on I2S, not the WSA codec, so the mixer options
@@ -672,11 +722,12 @@ load_factory_dsp_profiles() {
 # block (-3 dB), its Media filter stage being off at the factory; on the FIT
 # Elite its one Media Gain block (-3.5 dB) and the active Primary pregain; on
 # the ACE its three Media Gain blocks (-1 dB each); on the S2 Pro its one Media
-# Gain block (-4.5 dB).
+# Gain block (-4.5 dB); on the Pocket DS its one Media Gain block (-5.5 dB).
 media_gain_unity_supported() {
     [ "$DEVICE_PROFILE" = evo ] || [ "$FIRMWARE_PROFILE" = 0708 ] || [ "$FIRMWARE_PROFILE" = 0303 ] ||
         [ "$FIRMWARE_PROFILE" = smini0123 ] || [ "$FIRMWARE_PROFILE" = fitelite0409 ] ||
-        [ "$FIRMWARE_PROFILE" = ace0728 ] || [ "$FIRMWARE_PROFILE" = s2pro1126 ]
+        [ "$FIRMWARE_PROFILE" = ace0728 ] || [ "$FIRMWARE_PROFILE" = s2pro1126 ] ||
+        [ "$FIRMWARE_PROFILE" = ds1226 ]
 }
 exact_volume_choice() {
     case "$1" in exact_volume_music|exact_volume_ull) choice=$(cfg "$1");; *) return 1;; esac
@@ -909,7 +960,16 @@ gamewindow_compatible() {
     fi
     [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH" ] ||
         { [ -n "${GAMEWINDOW_HASH_ALT:-}" ] && [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH_ALT" ]; } ||
-        { [ -n "${GAMEWINDOW_HASH_ALT2:-}" ] && [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH_ALT2" ]; }
+        { [ -n "${GAMEWINDOW_HASH_ALT2:-}" ] && [ "$CHECKED_APK_HASH" = "$GAMEWINDOW_HASH_ALT2" ]; } || return 1
+    # Pocket DS: the home app that runs the equaliser must be the inspected file as well.
+    [ -n "${AYA_HOME_HASH:-}" ] || return 0
+    home_path=$(pm path com.ayaneo.home 2>/dev/null | sed -n '1s/^package://p')
+    [ -n "$home_path" ] || return 1
+    if [ "$home_path" != "${CHECKED_HOME_PATH:-}" ]; then
+        CHECKED_HOME_HASH=$(file_sha256 "$home_path")
+        CHECKED_HOME_PATH=$home_path
+    fi
+    [ "$CHECKED_HOME_HASH" = "$AYA_HOME_HASH" ]
 }
 
 # yes: this is the DMG and GameWindow is a file the strip's pictures were drawn for.
@@ -1330,6 +1390,15 @@ eq_presence() {
 enforce_eq() {
     eq_selection=$1
     gamewindow_compatible || return 1
+    # Pocket DS: no start-up defect and no sentinel key. "Use AYA Settings" writes nothing;
+    # "Disable AYA EQ" sets the Ayaneo switch to off and reads it back.
+    if [ "$AYA_EQ_PRESENT" != 1 ]; then
+        [ "$eq_selection" = off ] || return 0
+        [ "$(setting "$SHARE")" = 0 ] && return 0
+        put_setting "$SHARE" 0 || return 1
+        [ "$(setting "$SHARE")" = 0 ]
+        return
+    fi
     [ "$(setting "$SENTINEL")" = 0 ] || put_setting "$SENTINEL" 0 || return 1
     share_value=$(setting "$SHARE") || return 1
     # AYA mode preserves the actual user-controlled enable choice.
@@ -1906,6 +1975,10 @@ report() {
         case "$PRECISION_RUNTIME" in verified_pcm24|format_mismatch) PRECISION_STATUS=$PRECISION_RUNTIME;; esac
     fi
     EQ_STATUS=$(eq_presence)
+    # Pocket DS: no audio effect to look for; the Ayaneo switch itself says on or off.
+    if [ "$AYA_EQ_PRESENT" != 1 ]; then
+        case "$(setting "$SHARE")" in 0) EQ_STATUS=off;; 1) EQ_STATUS=on;; *) EQ_STATUS=unknown;; esac
+    fi
     EQ_MODE=unmanaged
     [ "$enabled" != 1 ] || EQ_MODE=$requested_eq
     kv root "$ROOT_STATUS"; kv supported "$SUPPORTED"; kv firmware "$FIRMWARE"; kv magisk "$MAGISK_STATUS"
@@ -2092,7 +2165,7 @@ case "$command" in
             select_firmware_profile "$(getprop ro.build.display.id)" "$(getprop ro.product.model)" "$(getprop ro.product.device.type)" ||
                 fail 'The themed volume bar is only offered on a supported device'
             case "$DEVICE_PROFILE:$FIRMWARE_PROFILE" in
-                s2pro:s2pro1126|smini:smini0123|ace:ace0728|dmg:0708|dmg:0303|evo:evo0708|fitelite:fitelite0409) ;;
+                s2pro:s2pro1126|smini:smini0123|ace:ace0728|dmg:0708|dmg:0303|evo:evo0708|fitelite:fitelite0409|ds:ds1226) ;;
                 *) fail 'The themed volume bar is not offered on this device yet';;
             esac
         fi
@@ -2184,6 +2257,10 @@ case "$command" in
                 # Measured 2026-12-14: music on the Media path at steps 2 and 8 of a custom curve
                 # (-33 and -10.75 dB); the level is within about 2 dB of the FIT Elite's.
                 s2pro:s2pro1126) SPECTRUM_TAP_GAIN=12;;
+                # Measured 2026-12-28: music at steps 2 and 8 of its firmware curve (25.3 dB apart, the
+                # curve says 25.6). Music only, no game measured. The DMG 0303's level: the same volume
+                # table, and the one piece of music read about there.
+                ds:ds1226) SPECTRUM_TAP_GAIN=20;;
             esac
             [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != ace:ace0728 ] || SPECTRUM_VOLUME_REFERENCE=-9
             [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != fitelite:fitelite0409 ] || SPECTRUM_VOLUME_REFERENCE=-8
@@ -2201,6 +2278,8 @@ case "$command" in
             # Measured 2026-12-14 (its firmware curve as a custom one, the app's Media sample, steps
             # 3, 8 and 12 within 0.4 dB). The same sample reads about 6.5 dB lower than on the EVO.
             [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != smini:smini0123 ] || SPECTRUM_VOLUME_REFERENCE=-15
+            # Measured 2026-12-28 (its firmware curve, music, steps 2 and 8 within 0.3 dB). The DMG 0303's value.
+            [ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != ds:ds1226 ] || SPECTRUM_VOLUME_REFERENCE=-14
         fi
         if [ -z "$SPECTRUM_TAP_GAIN" ]; then kv spectrum_tap 0; kv success 1; exit 0; fi
         if [ "$2" = check ]; then

@@ -127,6 +127,8 @@ public final class MainActivity extends Activity implements Help.Shower {
     private TextView expanderUllDescription;
     private TextView expanderMediaDescription;
     private TextView eqModeDescription;
+    /** Pocket DS: its Ayaneo equaliser has no startup fault, so the texts do not promise a repair. */
+    private boolean eqPlainSwitch;
     private TextView tilesHint;
     private TextView routeTitle;
     private TextView routeDetail;
@@ -986,6 +988,21 @@ public final class MainActivity extends Activity implements Help.Shower {
     }
 
     /** Both of the option's files are loaded: the headphone EQ can be used. */
+    private String eqModeText(int position) {
+        if (position == 0) return "Recommended · Disable when applied and once per boot. Needed for Speaker EQ.";
+        return eqPlainSwitch ? "Let AYA Settings control EQ." : "Fix startup behavior and let AYA Settings control EQ.";
+    }
+
+    private String eqModeHelp() {
+        if (eqPlainSwitch) return "Disable AYA EQ turns AYANEO's own equaliser off when you apply and once at every "
+                + "start; the app's Speaker EQ needs that. Use AYA Settings leaves the choice to AYANEO's settings. "
+                + "Works as soon as you apply, without a restart.";
+        return "AYANEO's own equaliser can switch itself on at startup whatever "
+                + "you chose. Disable AYA EQ turns it off when you apply and once at every start; the app's Speaker "
+                + "EQ needs that. Use AYA Settings repairs the startup behaviour and leaves the choice to AYANEO's "
+                + "settings. Works as soon as you apply, without a restart.";
+    }
+
     static boolean usbEqConfigured(Map<String, String> status) { return "configured".equals(status.get("usb_eq_state")); }
 
     /** The note under the option's switch: a selection waiting for Apply, or a restart that is still due. */
@@ -1351,16 +1368,11 @@ public final class MainActivity extends Activity implements Help.Shower {
         modeParams.topMargin = dp(8);
         modeParams.setMarginStart(dp(4));
         aya.addView(eqModeDescription, modeParams);
-        eqModeControl.setListener(position -> eqModeDescription.setText(position == 0
-                ? "Recommended · Disable when applied and once per boot. Needed for Speaker EQ."
-                : "Fix startup behavior and let AYA Settings control EQ."));
+        eqModeControl.setListener(position -> eqModeDescription.setText(eqModeText(position)));
         Ui.addDivider(aya, 10);
         eqPeriodicSwitch = option(aya, "Check EQ periodically",
                 Ui.label(this, "Optional · Recheck your choice every 15 seconds.", 13, Ui.MUTED), 0);
-        Help.set(eqModeControl, "Ayaneo Equalizer", "AYANEO's own equaliser can switch itself on at startup whatever "
-                + "you chose. Disable AYA EQ turns it off when you apply and once at every start; the app's Speaker "
-                + "EQ needs that. Use AYA Settings repairs the startup behaviour and leaves the choice to AYANEO's "
-                + "settings. Works as soon as you apply, without a restart.");
+        Help.set(eqModeControl, "Ayaneo Equalizer", eqModeHelp());
         Help.set(eqPeriodicSwitch, "Check EQ periodically", "Looks every 15 seconds whether the Ayaneo Equalizer "
                 + "still matches your choice and corrects it. Only needed if something keeps changing it.");
 
@@ -2045,7 +2057,10 @@ public final class MainActivity extends Activity implements Help.Shower {
                 known && !"1".equals(status.get("root")) ? Ui.ACCENT : Ui.TEXT);
         fact("Magisk", !known ? "Not checked" : "1".equals(status.get("magisk")) ? "Found" : "Not found",
                 known && !"1".equals(status.get("magisk")) ? Ui.ACCENT : Ui.TEXT);
-        fact("Audio module", readable(status.get("module")), Ui.TEXT);
+        // The module is only written again when one of its scripts changed, so its own version label in
+        // Magisk can be older than the app. Say here that it is the one this version would write.
+        fact("Audio module", readable(status.get("module"))
+                + ("1".equals(status.get("module_current")) ? " \u00b7 same as this version" : ""), Ui.TEXT);
         fact("Restart needed", !known ? "Not checked" : savedNotLoaded(status) ? "Apply selections first"
                 : "1".equals(status.get("reboot_required")) ? "Yes" : "No",
                 "1".equals(status.get("reboot_required")) ? Ui.ACCENT : Ui.TEXT);
@@ -3564,7 +3579,7 @@ public final class MainActivity extends Activity implements Help.Shower {
     /** The devices the app has calibration files for. */
     static boolean knownDevice(String device) {
         return "evo".equals(device) || "dmg".equals(device) || "smini".equals(device) || "fitelite".equals(device)
-                || "ace".equals(device) || "s2pro".equals(device);
+                || "ace".equals(device) || "s2pro".equals(device) || "ds".equals(device);
     }
 
     /** On the S mini the bass switch also takes the factory bass cut off the game (Primary) path. */
@@ -3638,6 +3653,7 @@ public final class MainActivity extends Activity implements Help.Shower {
         }
         if ("ace".equals(device)) return "Removes the factory −1 dB reduction of the Media paths.";
         if ("s2pro".equals(device)) return "Removes the factory −4.5 dB reduction of the Media path.";
+        if ("ds".equals(device)) return "Removes the factory −5.5 dB reduction of the Media path.";
         return "smini".equals(device)
                 ? "Removes the factory −3 dB reduction of the Media path and −6 dB of the game path."
                 : mediaGainSummary("dmg".equals(device));
@@ -3658,6 +3674,12 @@ public final class MainActivity extends Activity implements Help.Shower {
         }
         if ("s2pro".equals(device)) {
             return "The factory tuning plays the Media path, which music and video players use, through a −4.5 dB "
+                    + "gain block. On sets it to 0 dB, so music is louder at the same volume step. Games are not "
+                    + "changed. Experimental: it is there to be listened to, at high volume as well. Needs Apply "
+                    + "and a restart, also to switch it off again.";
+        }
+        if ("ds".equals(device)) {
+            return "The factory tuning plays the Media path, which music and video players use, through a −5.5 dB "
                     + "gain block. On sets it to 0 dB, so music is louder at the same volume step. Games are not "
                     + "changed. Experimental: it is there to be listened to, at high volume as well. Needs Apply "
                     + "and a restart, also to switch it off again.";
@@ -3812,6 +3834,13 @@ public final class MainActivity extends Activity implements Help.Shower {
         boolean evo = "evo".equals(status.get("device_profile"));
         boolean smini = "smini".equals(status.get("device_profile"));
         boolean fit = "fitelite".equals(status.get("device_profile"));
+        // Pocket DS: games play on the Primary path at the factory, as on the DMG 0303 and the S mini.
+        boolean ds = "ds".equals(status.get("device_profile"));
+        if (eqPlainSwitch != ds) {
+            eqPlainSwitch = ds;
+            eqModeDescription.setText(eqModeText(eqModeControl.getSelectedItemPosition()));
+            Help.set(eqModeControl, "Ayaneo Equalizer", eqModeHelp());
+        }
         // S2 Pro: games open the ultra-low-latency path at the factory, as on the FIT Elite.
         boolean ullGames = fit || "s2pro".equals(status.get("device_profile"));
         if (customCurve && customVolumeCurve.isEmpty() && knownDevice(status.get("device_profile"))) {
@@ -3843,7 +3872,7 @@ public final class MainActivity extends Activity implements Help.Shower {
                 : "Recommended · Native Android games, RetroArch.");
         expanderUllDescription.setText(ullGames
                 ? "Recommended · Native Android games, GameNative, RetroArch."
-                : "0303".equals(status.get("firmware_profile")) || smini
+                : "0303".equals(status.get("firmware_profile")) || smini || ds
                 ? "For apps using ultra-low-latency output."
                 : evo ? "GameNative. Paths depend on app audio settings."
                 : "Recommended · GameNative.");
@@ -3924,6 +3953,8 @@ public final class MainActivity extends Activity implements Help.Shower {
             // The Pocket DMG's dial: the service follows the volume there and keeps the bar on the right.
             boolean dial = device && VolumeBar.dial(status.get("device_profile"));
             if (bar.getBoolean(VolumeBar.DIAL, false) != dial) bar.edit().putBoolean(VolumeBar.DIAL, dial).apply();
+            boolean twoScreens = device && VolumeBar.twoScreens(status.get("device_profile"));
+            if (bar.getBoolean(VolumeBar.TWO_SCREENS, false) != twoScreens) bar.edit().putBoolean(VolumeBar.TWO_SCREENS, twoScreens).apply();
             volumeBarDial = dial;
             showVolumeBarPosition();
             if (dial) wheelStripTheme();

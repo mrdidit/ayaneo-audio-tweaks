@@ -52,6 +52,8 @@ final class VolumeBar {
     static final String OFFERED = "offered";
     /** Stored by the app beside OFFERED: the device changes its volume with a dial, not with volume keys. */
     static final String DIAL = "dial";
+    /** Whether this is the two-screen device, kept for the service like DIAL. */
+    static final String TWO_SCREENS = "two_screens";
 
     /**
      * The Pocket DMG has no volume keys: its dial is GameWindow's, which sets the media volume
@@ -140,11 +142,31 @@ final class VolumeBar {
      * same, each with its one firmware. The Pocket ACE since 2026-12-20: Android 13 and the same
      * key handling as the S mini. The Pocket DMG on both its firmwares since 2026-12-20; its 0303
      * had GameWindow 1.5.66 then, whose key service leaves the volume keys alone. The Pocket EVO and
-     * the Pocket FIT Elite (Android 16) since 2026-12-20 too: every supported device.
+     * the Pocket FIT Elite (Android 16) since 2026-12-20 too. The Pocket DS since 2026-12-28: its
+     * keys and its bottom-screen touch bar were watched stepping the media volume.
      */
     static boolean offeredOn(String deviceProfile) {
         return "s2pro".equals(deviceProfile) || "smini".equals(deviceProfile) || "ace".equals(deviceProfile)
-                || "dmg".equals(deviceProfile) || "evo".equals(deviceProfile) || "fitelite".equals(deviceProfile);
+                || "dmg".equals(deviceProfile) || "evo".equals(deviceProfile) || "fitelite".equals(deviceProfile)
+                || "ds".equals(deviceProfile);
+    }
+
+    /**
+     * The Pocket DS has two screens, and its Ayaneo home app can give each its own volume: its key
+     * service then takes the volume keys and steps that screen's volume, not the media volume
+     * (home app 1.0.125, read on 2026-12-28). The bar is drawn on the top screen, Android's default
+     * display, and steps the media volume, so it steps aside while that option is on.
+     */
+    static boolean twoScreens(String deviceProfile) {
+        return "ds".equals(deviceProfile);
+    }
+
+    /** Ayaneo's switch for it, a system setting. The home app reads a missing value as on. */
+    static final String SCREEN_VOLUME_SETTING = "ayaneo/share/dual_screen_volume_control";
+
+    /** Whether the keys are Ayaneo's: anything but a plain "0" (missing and unreadable included). */
+    static boolean screenVolumeOn(String setting) {
+        return !"0".equals(setting);
     }
 
     static final String PREFS = "volume_bar", POSITION = "position", WANTED = "wanted";

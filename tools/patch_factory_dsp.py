@@ -23,6 +23,7 @@ import patch_mbdrc_expander_evo as evo0708
 import patch_mbdrc_expander_smini as smini0123
 import patch_mbdrc_expander_ace as ace0728
 import patch_mbdrc_expander_s2pro as s2pro1126
+import patch_mbdrc_expander_ds as ds1226
 import patch_ull_open_level as ull_open
 import patch_usb_stage as usb_stage
 
@@ -166,6 +167,20 @@ PROFILES = {
         # Media tuning filter stage: instance, CONFIG slot, CONFIG POOL offset.
         'media_shelf': (0x434f, 0x1aa0a, 0x24c5a0),
     },
+    # Pocket DS: the S mini's graph with its own tuning. Both ULL filter stages hold the DMG's
+    # payload (STOCK_ULL) through one CDDO slot, as on the S mini.
+    'ds1226': {
+        'legacy': ds1226, 'max_mask': 31, 'asset_dir': PAYLOAD / 'config/ds1226',
+        'source': ROOT / 'diagnostics/pocket-ds-20261228/vendor/QRD_DVT_acdb_cal.acdb',
+        'ull': ((0xb000004c, 0x42f6, 0x1b036), (0xb000004d, 0x42f9, 0x1b036)),
+        'ull_pool': 0x226024,
+        # One Media Gain block (-5.5 dB) on every speaker Media graph; the Media filter stage
+        # (MSIIR 0x40e5) is switched off at the factory, as on the S mini.
+        'media_gain_only': (0x42e6, 0x1971e, 0x2278e4, 0x10fd),
+        # Primary filter stage: switched off at the factory, so there is no Primary bass cut
+        # and its -6 dB pregain is not in the signal path. Nothing of it is changed.
+        'primary_stage_off': 0x40e6,
+    },
 }
 MEDIA_GAINS = (
     # name, subgraph, instance, CDDO slot, POOL offset, exact Q13 stock value
@@ -294,6 +309,16 @@ def validate_source(source, profile):
                     for stream, inst in PRIMARY_STREAMS}
         require({tuple(sorted(keys)) for keys, sgs in graphs if sg in sgs} == expected,
                 'Unexpected S mini Primary graph scope')
+    if 'primary_stage_off' in spec:
+        sg = PRIMARY_SUBGRAPH
+        instance = spec['primary_stage_off']
+        require([m for m in inventory if (m[0], m[3]) == (sg, instance)] ==
+                [(sg, 2, 0x07001014, instance)], 'Unexpected Pocket DS Primary MSIIR module identity')
+        rows = [r for r in refs if (r.subgraph, r.instance) == (sg, instance)]
+        require(len(rows) == 4 and all(r.keys == () for r in rows) and
+                {r.parameter: r.payload for r in rows if r.parameter in (GLOBAL_ENABLE, PREGAIN)} == {
+                    GLOBAL_ENABLE: struct.pack('<I', 0), PREGAIN: STOCK_MEDIA_PREGAIN},
+                'Unexpected Pocket DS Primary filter stage state')
     if 'gain_block' in spec:
         sg = MEDIA_SUBGRAPH
         instance, slot, pool, gain = spec['gain_block']

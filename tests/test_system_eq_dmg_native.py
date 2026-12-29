@@ -34,11 +34,18 @@ static FILE *test_popen(const char *command,const char *mode){
 #define getuid test_getuid
 #define popen test_popen
 #define pclose fclose
+/* Since 2026-12-29 the Speaker EQ helper fingerprints its guarded files in its own process
+ * (tests/test_system_eq_guard.py runs that code on real files). In these tests the fingerprint of
+ * a path still comes from the table above, through the same stand-in as before; every file has
+ * the identity test_file_identity. */
+static unsigned long long test_file_identity=1;static int test_fingerprints,test_identities;
+#define EQ_GUARD_FINGERPRINT(path,out,id) (test_fingerprints++,memset((id),0,sizeof(*(id))),(id)->v[0]=test_file_identity,file_hash((path),(out)))
+#define EQ_GUARD_IDENTITY(path,id) (test_identities++,memset((id),0,sizeof(*(id))),(id)->v[0]=test_file_identity,1)
 '''
 
 DMG_MAIN = r'''
 int main(void){
- CHECK(EQ_DMG_PROFILE_BASE==6 && EQ_SMINI_PROFILE_BASE==10 && EQ_FITELITE_PROFILE_BASE==14 && EQ_ACE_PROFILE_BASE==18 && EQ_S2PRO_PROFILE_BASE==24 && EQ_PROFILE_COUNT==28);
+ CHECK(EQ_DMG_PROFILE_BASE==6 && EQ_SMINI_PROFILE_BASE==10 && EQ_FITELITE_PROFILE_BASE==14 && EQ_ACE_PROFILE_BASE==18 && EQ_S2PRO_PROFILE_BASE==24 && EQ_PROFILE_COUNT==32);
  CHECK(sizeof(struct eq_journal)==118288 && sizeof(struct eq_journal_v1)==114704);
  test_hashes[0]="211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb";
  test_hashes[1]="e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374";
@@ -177,8 +184,11 @@ class DmgNativeTests(unittest.TestCase):
         pinned=record['libraries_pinned_by_the_helper']
         self.assertEqual(len(pinned),4)
         for path,digest in pinned.items():
-            self.assertIn('"/system/bin/sha256sum '+path+'"',source)
+            self.assertIn('"'+path+'"',source)
             self.assertIn('"'+digest+'"',source)
+        # The helper computes these fingerprints itself (2026-12-29); it starts no program for them.
+        self.assertNotIn('sha256sum',source)
+        self.assertNotIn('popen',source)
         accepted=(ROOT/'tools/native/eq_factory_dsp_profiles.h').read_text()
         self.assertIn('{"0303", "%s", 7u}'%record['mounted_calibration']['sha256'],accepted)
         output=record['helper']['output']

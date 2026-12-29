@@ -51,6 +51,20 @@ class ModuleCurrentTests(unittest.TestCase):
         shutil.rmtree(module)
         self.assertEqual(self.check().stdout.strip(), '')
 
+    def test_info_screen_says_when_the_module_is_the_one_this_version_would_write(self):
+        # The module's own version label (module.prop, shown by Magisk) is not among the compared
+        # files: a build that changes none of the module's scripts leaves the module, and with it
+        # that label, as it is. The Info screen then says the module is the same as this version.
+        self.assertNotIn('module.prop', ' '.join(FILES))
+        backend = (PAYLOAD / 'dmgaudio.sh').read_text().split('module_current_state() {', 1)[1].split('\n}\n', 1)[0]
+        self.assertNotIn('module.prop', backend)
+        java = (ROOT / 'app/src/main/java/dev/dmgaudio/fix/MainActivity.java').read_text()
+        self.assertIn('fact("Audio module", readable(status.get("module"))\n'
+                      '                + ("1".equals(status.get("module_current")) ? " \\u00b7 same as this version" : ""), Ui.TEXT);', java)
+        # Said only for the report "1": not when the module is older (the app then offers "Apply and
+        # restart") and not when nothing is applied (no report at all, see the test above).
+        self.assertEqual(java.count('same as this version'), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

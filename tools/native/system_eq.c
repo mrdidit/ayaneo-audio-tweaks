@@ -1,4 +1,4 @@
-/* Experimental root-only speaker EQ for EVO 0708, DMG 0708/0303, S mini 0123, FIT Elite 0409, ACE 0728 and S2 Pro 1126. No route ownership or playback API.
+/* Experimental root-only speaker EQ for EVO 0708, DMG 0708/0303, S mini 0123, FIT Elite 0409, ACE 0728, S2 Pro 1126 and DS 1226. No route ownership or playback API.
  * Only recognized active stereo speaker graphs on the 48 kHz speaker device
  * (48 or 44.1 kHz PCM or music-codec streams, plus hi-res and mono on direct
  * PCM and compressed offload; see eq_discovery.h), exact
@@ -9,32 +9,89 @@
 #include "eq_engine.h"
 static const char *eq_error="none";
 static u32 active_count,changed_count,unknown_count,modified_count,pilot_active,failed_count,paths_mask,restore_pending_count;
+/* The guard: the audio libraries this helper loads and the calibration file must be the pinned ones.
+ * Their fingerprints are computed in this process, before and after every request.
+ * A running worker (system_eq.sh) may ask, through the environment only:
+ *  EQ_GUARD=record  its full round: after the first guard passed, print eq_guard=<record>, one entry
+ *                   per guarded file: device, inode, size, mtime and ctime (with nanoseconds) of the
+ *                   file as it was fingerprinted, and that fingerprint.
+ *  EQ_GUARD=<record> its light rounds: for a file whose identity is still exactly the entry's, the
+ *                   entry's fingerprint is taken instead of computing it again. Any other file is
+ *                   computed. Either way the fingerprint must equal a pinned one.
+ * Nothing is kept on disk: the record lives in the worker's memory and ends with it. */
+#ifndef EQ_GUARD_FINGERPRINT
+#define EQ_GUARD_FINGERPRINT file_sha256
+#endif
+#ifndef EQ_GUARD_IDENTITY
+#define EQ_GUARD_IDENTITY file_identity_at
+#endif
+#define EQ_GUARD_FILES 6
+#define EQ_GUARD_ENTRY_TEXT 176
+struct eq_guard_entry {struct eq_file_id id;char hash[65];};
+static struct eq_guard_entry guard_now[EQ_GUARD_FILES],guard_given[EQ_GUARD_FILES];
+static u32 guard_now_count,guard_given_count;
+static int guard_record;
+static int guard_digit(char c){return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;}
+/* Exactly: one to six entries of 176 lower-case hex digits, joined by ':'. Anything else is no record. */
+static void guard_parse(const char *text){
+ struct eq_guard_entry parsed[EQ_GUARD_FILES];u32 count=0;memset(parsed,0,sizeof(parsed));
+ for(;;){
+  if(count==EQ_GUARD_FILES)return;
+  for(u32 i=0;i<EQ_GUARD_ENTRY_TEXT;i++)if(guard_digit(text[i])<0)return;
+  for(u32 field=0;field<7;field++){u64 value=0;for(u32 i=0;i<16;i++)value=value<<4|(u64)guard_digit(text[field*16+i]);parsed[count].id.v[field]=value;}
+  memcpy(parsed[count].hash,text+112,64);parsed[count].hash[64]=0;count++;text+=EQ_GUARD_ENTRY_TEXT;
+  if(!*text)break;if(*text!=':')return;text++;
+ }
+ memcpy(guard_given,parsed,sizeof(parsed));guard_given_count=count;
+}
+static void guard_text(char text[EQ_GUARD_FILES*(EQ_GUARD_ENTRY_TEXT+1)+1]){
+ static const char digits[]="0123456789abcdef";size_t used=0;
+ for(u32 f=0;f<guard_now_count;f++){
+  if(f)text[used++]=':';
+  for(u32 field=0;field<7;field++)for(u32 i=0;i<16;i++)text[used++]=digits[guard_now[f].id.v[field]>>(60-4*i)&15];
+  memcpy(text+used,guard_now[f].hash,64);used+=64;
+ }
+ text[used]=0;
+}
+static int guard_hash(u32 index,const char *path,char out[65]){
+ if(index>=EQ_GUARD_FILES)return 0;
+ struct eq_guard_entry *now=&guard_now[index];memset(now,0,sizeof(*now));
+ if(index<guard_given_count){
+  struct eq_file_id id;memset(&id,0,sizeof(id));
+  if(EQ_GUARD_IDENTITY(path,&id) && !memcmp(&id,&guard_given[index].id,sizeof(id))){*now=guard_given[index];memcpy(out,now->hash,65);return 1;}
+ }
+ if(!EQ_GUARD_FINGERPRINT(path,out,&now->id))return 0;
+ memcpy(now->hash,out,65);return 1;
+}
+static int guard_files(const char *const *paths,const char *const *hashes,u32 libraries,const char *calibration){
+ char actual[65];guard_now_count=0;
+ for(u32 i=0;i<libraries;i++)if(!guard_hash(i,paths[i],actual) || strcmp(actual,hashes[i]))return 0;
+ if(!guard_hash(libraries,calibration,actual) || !select_eq_factory_hash(actual))return 0;
+ guard_now_count=libraries+1;return 1;
+}
 static int support_guard(void){
- int fw0708=property_is("ro.build.display.id","01.00_20250708_private_user"),fw0303=property_is("ro.build.display.id","01.00_20260303_private_user"),fwsmini=property_is("ro.build.display.id","01.00_20260123_private_user"),fwfit=property_is("ro.build.display.id","01.00_20260409_private_user"),fwace=property_is("ro.build.display.id","01.00_20250728_private_user"),fws2pro=property_is("ro.build.display.id","01.00_20251126_private_user");
- if(getuid()!=0 || (!fw0708 && !fw0303 && !fwsmini && !fwfit && !fwace && !fws2pro))return 0;
+ int fw0708=property_is("ro.build.display.id","01.00_20250708_private_user"),fw0303=property_is("ro.build.display.id","01.00_20260303_private_user"),fwsmini=property_is("ro.build.display.id","01.00_20260123_private_user"),fwfit=property_is("ro.build.display.id","01.00_20260409_private_user"),fwace=property_is("ro.build.display.id","01.00_20250728_private_user"),fws2pro=property_is("ro.build.display.id","01.00_20251126_private_user"),fwds=property_is("ro.build.display.id","01.00_20261226_private_user");
+ if(getuid()!=0 || (!fw0708 && !fw0303 && !fwsmini && !fwfit && !fwace && !fws2pro && !fwds))return 0;
  /* Pocket FIT Elite 0409: its own platform, libraries and calibration path; nothing below is shared with the kalama devices. */
  if(fwfit){
   if(!property_is("ro.product.model","Pocket FIT Elite") || !property_is("ro.product.device.type","") || !select_eq_device(EQ_DEVICE_FITELITE0409))return 0;
-  static const char *fit_commands[]={"/system/bin/sha256sum /vendor/lib64/libagmclient.so","/system/bin/sha256sum /vendor/lib64/libagm.so","/system/bin/sha256sum /vendor/lib64/libar-gsl.so","/system/bin/sha256sum /vendor/lib64/libagmipcservice.so","/system/bin/sha256sum /vendor/lib64/vendor.qti.hardware.agm-V1-ndk.so"};
-  static const char *fit_hashes[]={"a1b7e7e9045be9c3d9999c150997f3e695d221921b830f24ae7d003b830c0d37","33606803f91c30485919b2684cd593c60d2bbbb919480702db1f9be08fa7befa","4da4f07af25431624ab7a7fedf34a7158a969ce2714de6d5e38e958b742f9050","c9a82064597778882ae4af970be97e3d792cbdc16693234fd2326965bd749051","4ba5c9d0216f89de7e68f8b9e1625037b5ea172c96deda2ab36aae864350ff46"};char fit_actual[65];
-  for(int i=0;i<5;i++)if(!file_hash(fit_commands[i],fit_actual) || strcmp(fit_actual,fit_hashes[i]))return 0;
-  if(!file_hash("/system/bin/sha256sum /vendor/etc/acdbdata/sun_qrd_sku2/QRD_sun_sku2_acdb_cal.acdb",fit_actual))return 0;return select_eq_factory_hash(fit_actual);
+  static const char *const fit_paths[]={"/vendor/lib64/libagmclient.so","/vendor/lib64/libagm.so","/vendor/lib64/libar-gsl.so","/vendor/lib64/libagmipcservice.so","/vendor/lib64/vendor.qti.hardware.agm-V1-ndk.so"};
+  static const char *const fit_hashes[]={"a1b7e7e9045be9c3d9999c150997f3e695d221921b830f24ae7d003b830c0d37","33606803f91c30485919b2684cd593c60d2bbbb919480702db1f9be08fa7befa","4da4f07af25431624ab7a7fedf34a7158a969ce2714de6d5e38e958b742f9050","c9a82064597778882ae4af970be97e3d792cbdc16693234fd2326965bd749051","4ba5c9d0216f89de7e68f8b9e1625037b5ea172c96deda2ab36aae864350ff46"};
+  return guard_files(fit_paths,fit_hashes,5,"/vendor/etc/acdbdata/sun_qrd_sku2/QRD_sun_sku2_acdb_cal.acdb");
  }
  /* Pocket S2 Pro 1126: its own platform, libraries and calibration path; nothing below is shared with the kalama devices. */
  if(fws2pro){
   if(!property_is("ro.product.model","Pocket S2 Pro") || !property_is("ro.product.device.type","") || !select_eq_device(EQ_DEVICE_S2PRO1126))return 0;
-  static const char *s2pro_commands[]={"/system/bin/sha256sum /vendor/lib64/libagmclient.so","/system/bin/sha256sum /vendor/lib64/libagm.so","/system/bin/sha256sum /vendor/lib64/libar-gsl.so","/system/bin/sha256sum /vendor/lib64/vendor.qti.hardware.AGMIPC@1.0-impl.so"};
-  static const char *s2pro_hashes[]={"b64bcb27fc26d8c5f4688ce00ae0850fde59019f697882013527b7155071d9d6","6dcbe98d127d22dc1b94d74656ecb6adea10e81f4667eb6640b29b08989beefd","ac1c76711622b9388b72e50d19731e3f4edbddfec8b10eca160772121af8aee1","e40e31fc1f2432dbf9be42472b8fbad49af84ed2d7c4520baa48f820c0b1b391"};char s2pro_actual[65];
-  for(int i=0;i<4;i++)if(!file_hash(s2pro_commands[i],s2pro_actual) || strcmp(s2pro_actual,s2pro_hashes[i]))return 0;
-  if(!file_hash("/system/bin/sha256sum /vendor/etc/acdbdata/pineapple_qrd/QRD_acdb_cal.acdb",s2pro_actual))return 0;return select_eq_factory_hash(s2pro_actual);
+  static const char *const s2pro_paths[]={"/vendor/lib64/libagmclient.so","/vendor/lib64/libagm.so","/vendor/lib64/libar-gsl.so","/vendor/lib64/vendor.qti.hardware.AGMIPC@1.0-impl.so"};
+  static const char *const s2pro_hashes[]={"b64bcb27fc26d8c5f4688ce00ae0850fde59019f697882013527b7155071d9d6","6dcbe98d127d22dc1b94d74656ecb6adea10e81f4667eb6640b29b08989beefd","ac1c76711622b9388b72e50d19731e3f4edbddfec8b10eca160772121af8aee1","e40e31fc1f2432dbf9be42472b8fbad49af84ed2d7c4520baa48f820c0b1b391"};
+  return guard_files(s2pro_paths,s2pro_hashes,4,"/vendor/etc/acdbdata/pineapple_qrd/QRD_acdb_cal.acdb");
  }
- /* The libraries below are the same files on DMG 0303, S mini 0123 and ACE 0728 as on 0708; EVO has 0708 only. */
- u32 candidate=property_is("ro.product.model","Pocket EVO") && property_is("ro.product.device.type","AR07")?(fw0708?EQ_DEVICE_EVO0708:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket DMG") && property_is("ro.product.device.type","AR02")?(fw0708?EQ_DEVICE_DMG0708:fw0303?EQ_DEVICE_DMG0303:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket S mini") && property_is("ro.product.device.type","AR16") && fwsmini?EQ_DEVICE_SMINI0123:property_is("ro.product.model","Pocket ACE") && property_is("ro.product.device.type","AR06") && fwace?EQ_DEVICE_ACE0728:EQ_DEVICE_UNSELECTED;
+ /* The libraries below are the same files on DMG 0303, S mini 0123, ACE 0728 and Pocket DS 1226 as on 0708; EVO has 0708 only. */
+ u32 candidate=property_is("ro.product.model","Pocket EVO") && property_is("ro.product.device.type","AR07")?(fw0708?EQ_DEVICE_EVO0708:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket DMG") && property_is("ro.product.device.type","AR02")?(fw0708?EQ_DEVICE_DMG0708:fw0303?EQ_DEVICE_DMG0303:EQ_DEVICE_UNSELECTED):property_is("ro.product.model","Pocket S mini") && property_is("ro.product.device.type","AR16") && fwsmini?EQ_DEVICE_SMINI0123:property_is("ro.product.model","Pocket ACE") && property_is("ro.product.device.type","AR06") && fwace?EQ_DEVICE_ACE0728:property_is("ro.product.model","Pocket DS") && property_is("ro.product.device.type","AR11") && fwds?EQ_DEVICE_DS1226:EQ_DEVICE_UNSELECTED;
  if(!select_eq_device(candidate))return 0;
- static const char *commands[]={"/system/bin/sha256sum /vendor/lib64/libagmclient.so","/system/bin/sha256sum /vendor/lib64/libagm.so","/system/bin/sha256sum /vendor/lib64/libar-gsl.so","/system/bin/sha256sum /vendor/lib64/vendor.qti.hardware.AGMIPC@1.0-impl.so"};
- static const char *hashes[]={"211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb","e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374","04ff78634b6c8b20a1284265638d046a03935fb7e63fa882370634f7ce686611","00fd59b33a3027e6be2752df3cab4acea3d3df112e5e0dfed4e618cacdf88cba"};char actual[65];
- for(int i=0;i<4;i++)if(!file_hash(commands[i],actual) || strcmp(actual,hashes[i]))return 0;
- if(!file_hash("/system/bin/sha256sum /vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb",actual))return 0;return select_eq_factory_hash(actual);
+ static const char *const paths[]={"/vendor/lib64/libagmclient.so","/vendor/lib64/libagm.so","/vendor/lib64/libar-gsl.so","/vendor/lib64/vendor.qti.hardware.AGMIPC@1.0-impl.so"};
+ static const char *const hashes[]={"211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb","e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374","04ff78634b6c8b20a1284265638d046a03935fb7e63fa882370634f7ce686611","00fd59b33a3027e6be2752df3cab4acea3d3df112e5e0dfed4e618cacdf88cba"};
+ return guard_files(paths,hashes,4,"/vendor/etc/acdbdata/kalama_qrd_dvt/QRD_DVT_acdb_cal.acdb");
 }
 static int spec_equal(const struct eq_spec *a,const struct eq_spec *b){return !memcmp(a,b,sizeof(*a));}
 /* Metadata-only monitoring deliberately has no journal/DSP API dependency.
@@ -168,12 +225,15 @@ static const char *request_status(int mode,int any_setting){
  return failed_count?"partial_or_blocked":unknown_count?"unsupported_active_route":mode && !any_setting && restore_pending_count?"restore_pending":!active_count?"waiting":mode==0?"checked":any_setting?"applied":"restored";
 }
 static int eq_main(int argc,char **argv,char **envp){
- (void)envp;int mode=0;struct eq_spec desired[EQ_GROUP_COUNT];
+ int mode=0;struct eq_spec desired[EQ_GROUP_COUNT];
  if(argc==2 && !strcmp(argv[1],"--routes"))return monitor_routes();
+ /* Only an apply or restore request of a running worker asks for a guard record or brings one. */
+ for(char **e=envp;e && *e;e++){static const char name[]="EQ_GUARD=";u32 i=0;while(name[i] && (*e)[i]==name[i])i++;if(name[i])continue;if(!strcmp(*e+i,"record"))guard_record=1;else guard_parse(*e+i);}
  if(!parse_request(argc,argv,&mode,desired)){print_result(0,0,"invalid_arguments");return 2;}
  /* "Applied" means at least one path group has a setting; with none, the request restores. */
  int any_setting=0;for(u32 group=0;group<EQ_GROUP_COUNT;group++)any_setting|=desired[group].kind!=0;
  alarm(45);if(!support_guard()){eq_error="unsupported_profile_or_libraries";print_result(0,0,"unsupported");return 3;}
+ if(guard_record){char text[EQ_GUARD_FILES*(EQ_GUARD_ENTRY_TEXT+1)+1];guard_text(text);printf("eq_guard=%s\n",text);}
  if(!journal_open(mode!=0)){eq_error="journal_or_lock_unavailable";print_result(1,0,"blocked");if(eq_directory>=0)close(eq_directory);return 4;}
  struct eq_snapshot snapshot;if(!discover(&snapshot)){eq_error=eq_discovery_error;print_result(1,0,"waiting_for_stable_route");close(eq_directory);return 5;}active_count=snapshot.count;unknown_count=snapshot.unknown_speakers;print_rejected_routes(&snapshot);
  if(!journal_lifecycle(&snapshot,mode!=0,&restore_pending_count)){eq_error=eq_journal_factory_mismatch?"factory_profile_changed_reboot_required":"journal_lifecycle_failed";print_result(1,0,"blocked");close(eq_directory);return 4;}

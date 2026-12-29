@@ -464,7 +464,8 @@ esac
                      dict(device='ace', profile='smini0123'), dict(device='smini', profile='ace0728'),
                      dict(device='evo', profile='smini0123'), dict(device='s2pro', profile='0708'),
                      dict(device='smini', profile='s2pro1126'), dict(device='s2pro', profile='smini0123'),
-                     dict(device='smini', profile='0708'), dict(known=0)]
+                     dict(device='smini', profile='0708'), dict(device='ds', profile='smini0123'),
+                     dict(device='smini', profile='ds1226'), dict(known=0)]
 
     def test_on_works_on_the_s_mini_as_on_the_s2_pro(self):
         # Opened for the Pocket S mini on 2026-12-15, with its one firmware only.
@@ -474,17 +475,19 @@ esac
                        # Opened for the Pocket DMG on 2026-12-20, on each of its two firmwares.
                        dict(device='dmg', profile='0708'), dict(device='dmg', profile='0303'),
                        # The Pocket EVO and the Pocket FIT Elite (Android 16) on 2026-12-20.
-                       dict(device='evo', profile='evo0708'), dict(device='fitelite', profile='fitelite0409')):
+                       dict(device='evo', profile='evo0708'), dict(device='fitelite', profile='fitelite0409'),
+                       # The Pocket DS on 2026-12-28, with its one firmware only.
+                       dict(device='ds', profile='ds1226')):
             with self.subTest(device=device):
                 result, after, writes = self.run_command('on', GAMEWINDOW, **device)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(after, f'{GAMEWINDOW}:{OURS}')
         backend = BACKEND.read_text()
         gate = backend.split("fail 'The themed volume bar is only offered on a supported device'", 1)[1].split('esac', 1)[0]
-        self.assertIn('s2pro:s2pro1126|smini:smini0123|ace:ace0728|dmg:0708|dmg:0303|evo:evo0708|fitelite:fitelite0409) ;;', gate)
+        self.assertIn('s2pro:s2pro1126|smini:smini0123|ace:ace0728|dmg:0708|dmg:0303|evo:evo0708|fitelite:fitelite0409|ds:ds1226) ;;', gate)
         self.assertEqual(gate.count(') ;;'), 1)
         offered = (JAVA / 'VolumeBar.java').read_text().split('static boolean offeredOn(String deviceProfile) {', 1)[1].split('}', 1)[0]
-        self.assertEqual(' '.join(offered.split()), 'return "s2pro".equals(deviceProfile) || "smini".equals(deviceProfile) || "ace".equals(deviceProfile) || "dmg".equals(deviceProfile) || "evo".equals(deviceProfile) || "fitelite".equals(deviceProfile);')
+        self.assertEqual(' '.join(offered.split()), 'return "s2pro".equals(deviceProfile) || "smini".equals(deviceProfile) || "ace".equals(deviceProfile) || "dmg".equals(deviceProfile) || "evo".equals(deviceProfile) || "fitelite".equals(deviceProfile) || "ds".equals(deviceProfile);')
 
     def test_on_is_refused_off_the_s2_pro_without_root_and_on_bad_input(self):
         for refusal in self.OTHER_DEVICES + [dict(root=0)]:

@@ -1,0 +1,29 @@
+FIT Elite, 0.13.4 (83), read-only 2026-12-29 09:36 UTC. Read: the stored state and stop note, the helper's --routes
+(reading only) and the device's audio log (saved, not cleared; the excerpt is session-126-keys.txt).
+
+What was done: game on the speakers (Ultra low latency stream, session 126), 3.5 mm headphones in at 09:35:20,
+out at 09:35:27. "Speaker EQ" switched itself off at 09:35:29.
+
+Stop note: reason=helper misses=0 exit=7, op=unsupported_route session 126 reason_flags=8 (EQ_REJECT_AIF_KEYS),
+eq_status=unsupported_active_route, eq_unknown_count=1, eq_restore_pending_count=1. config enabled=0
+restore_required=1. No worker running. service.log empty. --routes now: route_0 ull1, supported=0, flags 8.
+
+Cause (from the audio log):
+- 09:35:15 the stream is OPENED on the speakers: device metadata for MI2S-LPAIF-RX-SECONDARY has
+  0xa2000000=0xa2000001; NO session-interface metadata is set for session 126. EQ applied (two helper runs).
+- 09:35:20 pal_stream_set_device to the headphones: "Setting metadata for sess_id 126, aif id 0" with
+  0xa2000000=0xa2000002.
+- 09:35:28 pal_stream_set_device back: "Setting metadata for sess_id 126, aif id 16" with
+  0xa2000000=0xa2000001, graph alias StreamRX_PCM_ULL_Playback_DeviceRX_Speaker (the same graph as before).
+So a MOVED Ultra low latency stream carries the speaker's own device key a second time at the session-interface
+level. eq_discovery.h line 164 refuses an Ultra low latency route with any session-interface key
+(r.agkv.n || r.ackv.n -> EQ_REJECT_AIF_KEYS). An unknown active speaker route is not a clean miss: stop at once.
+
+Not from 0.13.3/0.13.4: that rule is unchanged since before 0.12.14, and the guard, the record and the pinning
+play no part (the helper passed its guard and answered). The 28 Dec check on the Elite was most likely without a
+game on the Ultra low latency path. Third member of the "moved stream" family (26 Dec Media unknown state,
+27 Dec left-behind interface fixed in 0.12.14).
+
+Fix (0.13.5, FIT Elite only): for an Ultra low latency route the session-interface keys are accepted when
+there are none (as before) or exactly the one graph key 0xa2000000=0xa2000001 and no calibration key.
+Checked on the device on 2026-12-29 with 3.5 mm and with USB headphones.

@@ -45,7 +45,7 @@ class UsbStageFileTests(unittest.TestCase):
         self.assertEqual(sorted(map(int, stage['variants'])), list(range(64, 128)))
         self.assertEqual(len(set(stage['variants'].values())), 64)
         self.assertEqual(sha((PAYLOAD / 'config/usb-stage.pool').read_bytes()), stage['asset_sha256'])
-        for other in ('0303', 'evo0708', 'smini0123', 'ace0728', 's2pro1126', 'fitelite0409'):
+        for other in ('0303', 'evo0708', 'smini0123', 'ace0728', 's2pro1126', 'ds1226', 'fitelite0409'):
             manifest = json.loads((PAYLOAD / 'config' / other / 'factory-dsp-variants.json').read_text())
             self.assertNotIn('usb_stage', manifest, other)
             self.assertFalse((PAYLOAD / 'config' / other / 'usb-stage.pool').exists(), other)
@@ -178,7 +178,7 @@ class UsbStageBackendTests(unittest.TestCase):
 
     def test_a_wrong_byte_in_the_new_records_is_never_mounted(self):
         copy = self.directory / 'payload'
-        shutil.copytree(PAYLOAD / 'config', copy / 'config', ignore=shutil.ignore_patterns('0303', 'evo0708', 'smini0123', 'ace0728', 's2pro1126', 'fitelite0409'))
+        shutil.copytree(PAYLOAD / 'config', copy / 'config', ignore=shutil.ignore_patterns('0303', 'evo0708', 'smini0123', 'ace0728', 's2pro1126', 'ds1226', 'fitelite0409'))
         shutil.copy2(PAYLOAD / 'factory_dsp_profiles.sh', copy / 'factory_dsp_profiles.sh')
         records = copy / 'config/usb-stage.pool'
         data = bytearray(records.read_bytes())

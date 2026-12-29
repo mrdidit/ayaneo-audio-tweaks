@@ -30,6 +30,18 @@ EQ_NATIVE_OUTPUT=
 EQ_NATIVE_OK=0
 EQ_NATIVE_PENDING_COUNT=0
 EQ_NATIVE_UNTOUCHED=0
+# The worker only (see eq_worker_tick). Empty and 0 everywhere else, so every command the app
+# sends runs exactly as before: full checks, full report.
+EQ_WORKER_QUIET=0
+EQ_WORKER_LIBRARY_PATH=
+EQ_WORKER_RAW=
+EQ_WORKER_LIGHT_LEFT=0
+# Light rounds between two full safety rounds: 19, so a full round about once a minute.
+EQ_WORKER_LIGHT_ROUNDS=19
+# What the helper is told about its own guard (EQ_GUARD in its environment): nothing for the app's
+# commands, "record" in a worker's full round, and in its light rounds the record that round got.
+EQ_WORKER_GUARD=
+EQ_WORKER_GUARD_RECORD=
 
 eq_root_file() {
     [ ! -L "$1" ] && [ -f "$1" ] && [ "$(stat -c %u "$1" 2>/dev/null)" = 0 ] || return 1
@@ -161,10 +173,16 @@ eq_monitor() {
 eq_validate_runtime_assets() {
     eq_check_runtime
     eq_root_file "$EQ_RUNTIME/files.sha256" || fail 'Speaker EQ asset manifest is missing'
-    for eq_name in system_eq.sh dmgaudio.sh factory_dsp_profiles.sh system-eq-native audio_policy_volumes.original.xml; do
-        eq_expected=$(eq_manifest_hash "$EQ_RUNTIME/files.sha256" "$eq_name") || fail 'Invalid speaker EQ asset manifest'
-        [ "$(file_sha256 "$EQ_RUNTIME/$eq_name")" = "$eq_expected" ] || fail 'Speaker EQ runtime asset verification failed'
-    done
+    # The five fingerprints the manifest must name, each exactly once and well formed (the rule of
+    # eq_manifest_hash), as the lines one sha256sum call over the five files has to print.
+    eq_expected=$(awk -v dir="$EQ_RUNTIME" 'BEGIN { count = split("system_eq.sh dmgaudio.sh factory_dsp_profiles.sh system-eq-native audio_policy_volumes.original.xml", names, " ") }
+        NF == 2 { value[$2] = $1; seen[$2]++ }
+        END { for (i = 1; i <= count; i++) { name = names[i]
+            if (seen[name] != 1 || length(value[name]) != 64 || value[name] ~ /[^0-9a-f]/) exit 1
+            print value[name] "  " dir "/" name } }' "$EQ_RUNTIME/files.sha256") || fail 'Invalid speaker EQ asset manifest'
+    [ -n "$eq_expected" ] && [ "$(sha256sum "$EQ_RUNTIME/system_eq.sh" "$EQ_RUNTIME/dmgaudio.sh" "$EQ_RUNTIME/factory_dsp_profiles.sh" \
+        "$EQ_RUNTIME/system-eq-native" "$EQ_RUNTIME/audio_policy_volumes.original.xml" 2>/dev/null)" = "$eq_expected" ] ||
+        fail 'Speaker EQ runtime asset verification failed'
 }
 
 eq_stage() {
@@ -216,6 +234,24 @@ eq_config_text() {
     printf 'token=%s\nrestore_required=%s\nrestore_pending=%s\n' "$EQ_TOKEN" "$EQ_RESTORE" "$EQ_PENDING"
 }
 
+# A small text file into EQ_TEXT with the shell alone, as $(cat FILE) gives it: line breaks at
+# the end dropped. Refused when longer than 512 characters, every line counted with its line
+# break, like the size check it replaces (a last line without one counts as if it had it).
+eq_read_small() {
+    EQ_TEXT=; eq_small_size=0; eq_small_first=1
+    while IFS= read -r eq_small_line || [ -n "$eq_small_line" ]; do
+        [ "${#eq_small_line}" -le 512 ] || return 1
+        eq_small_size=$((eq_small_size + ${#eq_small_line} + 1))
+        [ "$eq_small_size" -le 512 ] || return 1
+        if [ "$eq_small_first" = 1 ]; then EQ_TEXT=$eq_small_line; eq_small_first=0
+        else EQ_TEXT="$EQ_TEXT
+$eq_small_line"; fi
+    done < "$1" || return 1
+    while :; do case "$EQ_TEXT" in *"
+") EQ_TEXT=${EQ_TEXT%"
+"};; *) break;; esac; done
+}
+
 eq_read_config() {
     EQ_ENABLED=0; EQ_VERSION=2; EQ_GAINS='0 0 0 0 0 0 0 0 0 0'; EQ_HEADROOM_MODE=auto; EQ_PREAMP_HALF_DB=0
     EQ_GAINS_ULL=$EQ_GAINS; EQ_HEADROOM_MODE_ULL=auto; EQ_PREAMP_HALF_DB_ULL=0
@@ -223,30 +259,30 @@ eq_read_config() {
     EQ_BOOT=; EQ_TOKEN=none; EQ_RESTORE=0; EQ_PENDING=0
     [ -f "$EQ_RUNTIME/config" ] || return 0
     eq_root_file "$EQ_RUNTIME/config" || fail 'Speaker EQ settings are not protected'
-    [ "$(wc -c < "$EQ_RUNTIME/config")" -le 512 ] || fail 'Invalid speaker EQ settings'
-    eq_raw=$(cat "$EQ_RUNTIME/config")
-    EQ_VERSION=$(printf '%s\n' "$eq_raw" | sed -n 's/^version=//p')
-    EQ_ENABLED=$(printf '%s\n' "$eq_raw" | sed -n 's/^enabled=//p')
-    EQ_BOOT=$(printf '%s\n' "$eq_raw" | sed -n 's/^boot=//p')
-    EQ_GAINS=$(printf '%s\n' "$eq_raw" | sed -n 's/^gains=//p')
-    EQ_TOKEN=$(printf '%s\n' "$eq_raw" | sed -n 's/^token=//p')
-    EQ_RESTORE=$(printf '%s\n' "$eq_raw" | sed -n 's/^restore_required=//p')
-    EQ_PENDING=$(printf '%s\n' "$eq_raw" | sed -n 's/^restore_pending=//p')
+    eq_read_small "$EQ_RUNTIME/config" || fail 'Invalid speaker EQ settings'
+    eq_raw=$EQ_TEXT
+    eq_text_field "$eq_raw" version; EQ_VERSION=$EQ_FIELD
+    eq_text_field "$eq_raw" enabled; EQ_ENABLED=$EQ_FIELD
+    eq_text_field "$eq_raw" boot; EQ_BOOT=$EQ_FIELD
+    eq_text_field "$eq_raw" gains; EQ_GAINS=$EQ_FIELD
+    eq_text_field "$eq_raw" token; EQ_TOKEN=$EQ_FIELD
+    eq_text_field "$eq_raw" restore_required; EQ_RESTORE=$EQ_FIELD
+    eq_text_field "$eq_raw" restore_pending; EQ_PENDING=$EQ_FIELD
     case "$EQ_VERSION" in
         1) :;;
         2)
-            EQ_HEADROOM_MODE=$(printf '%s\n' "$eq_raw" | sed -n 's/^headroom_mode=//p')
-            EQ_PREAMP_HALF_DB=$(printf '%s\n' "$eq_raw" | sed -n 's/^preamp_half_db=//p')
+            eq_text_field "$eq_raw" headroom_mode; EQ_HEADROOM_MODE=$EQ_FIELD
+            eq_text_field "$eq_raw" preamp_half_db; EQ_PREAMP_HALF_DB=$EQ_FIELD
             eq_validate_headroom "$EQ_HEADROOM_MODE" "$EQ_PREAMP_HALF_DB" || fail 'Invalid speaker EQ preamp';;
         3)
-            EQ_HEADROOM_MODE=$(printf '%s\n' "$eq_raw" | sed -n 's/^headroom_mode=//p')
-            EQ_PREAMP_HALF_DB=$(printf '%s\n' "$eq_raw" | sed -n 's/^preamp_half_db=//p')
-            EQ_GAINS_ULL=$(printf '%s\n' "$eq_raw" | sed -n 's/^gains_ull=//p')
-            EQ_HEADROOM_MODE_ULL=$(printf '%s\n' "$eq_raw" | sed -n 's/^headroom_mode_ull=//p')
-            EQ_PREAMP_HALF_DB_ULL=$(printf '%s\n' "$eq_raw" | sed -n 's/^preamp_half_db_ull=//p')
-            EQ_GAINS_MEDIA=$(printf '%s\n' "$eq_raw" | sed -n 's/^gains_media=//p')
-            EQ_HEADROOM_MODE_MEDIA=$(printf '%s\n' "$eq_raw" | sed -n 's/^headroom_mode_media=//p')
-            EQ_PREAMP_HALF_DB_MEDIA=$(printf '%s\n' "$eq_raw" | sed -n 's/^preamp_half_db_media=//p')
+            eq_text_field "$eq_raw" headroom_mode; EQ_HEADROOM_MODE=$EQ_FIELD
+            eq_text_field "$eq_raw" preamp_half_db; EQ_PREAMP_HALF_DB=$EQ_FIELD
+            eq_text_field "$eq_raw" gains_ull; EQ_GAINS_ULL=$EQ_FIELD
+            eq_text_field "$eq_raw" headroom_mode_ull; EQ_HEADROOM_MODE_ULL=$EQ_FIELD
+            eq_text_field "$eq_raw" preamp_half_db_ull; EQ_PREAMP_HALF_DB_ULL=$EQ_FIELD
+            eq_text_field "$eq_raw" gains_media; EQ_GAINS_MEDIA=$EQ_FIELD
+            eq_text_field "$eq_raw" headroom_mode_media; EQ_HEADROOM_MODE_MEDIA=$EQ_FIELD
+            eq_text_field "$eq_raw" preamp_half_db_media; EQ_PREAMP_HALF_DB_MEDIA=$EQ_FIELD
             eq_validate_headroom "$EQ_HEADROOM_MODE" "$EQ_PREAMP_HALF_DB" &&
                 eq_validate_headroom "$EQ_HEADROOM_MODE_ULL" "$EQ_PREAMP_HALF_DB_ULL" &&
                 eq_validate_headroom "$EQ_HEADROOM_MODE_MEDIA" "$EQ_PREAMP_HALF_DB_MEDIA" || fail 'Invalid speaker EQ preamp'
@@ -287,11 +323,17 @@ eq_supported() {
         ace0728) return 0;;
         # Testing: both ULL stages, Media and Primary (game), like the S mini.
         s2pro1126) return 0;;
-        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303, Pocket EVO 0708, Pocket S mini 0123, Pocket FIT Elite 0409, Pocket ACE 0728 and Pocket S2 Pro 1126'; return 1;;
+        # Testing: both ULL stages, Media and Primary (game); Media and Primary are off at the factory.
+        ds1226) return 0;;
+        *) SUPPORT_REASON='Experimental speaker EQ currently supports Pocket DMG 0708/0303, Pocket EVO 0708, Pocket S mini 0123, Pocket FIT Elite 0409, Pocket ACE 0728, Pocket S2 Pro 1126 and Pocket DS 1226'; return 1;;
     esac
 }
 
-eq_aya_off() { [ "$(setting "$SHARE")" = 0 ] && [ "$(setting "$SENTINEL")" = 0 ]; }
+# Pocket DS (set by the selected profile): its equaliser has no sentinel key, the switch alone counts.
+eq_aya_off() {
+    [ "$(setting "$SHARE")" = 0 ] || return 1
+    [ "${AYA_EQ_PRESENT:-1}" = 0 ] || [ "$(setting "$SENTINEL")" = 0 ]
+}
 
 eq_native_unsupported_without_changes() {
     # This exact native completion rejects an unsupported-only route before
@@ -308,17 +350,51 @@ eq_native_unsupported_without_changes() {
     done
 }
 
+# One field of the helper's answer, into EQ_FIELD, with the shell's own text handling and no
+# program started (the worker asks twice every three seconds). Like sed -n 's/^name=//p' in a
+# command substitution: the rest of the line after name=, and two or more such lines joined by
+# line breaks, so a doubled field never equals a single value. Stricter in one case only: a
+# doubled field whose last value is empty keeps its line break here and so matches nothing.
+eq_field() { eq_text_field "$EQ_NATIVE_OUTPUT" "$1"; }
+
+# The same for any text: eq_text_field TEXT NAME.
+eq_text_field() {
+    EQ_FIELD=; eq_field_seen=0; eq_field_rest=$1
+    while :; do
+        eq_field_line=${eq_field_rest%%"
+"*}
+        case "$eq_field_line" in "$2="*)
+            if [ "$eq_field_seen" = 0 ]; then EQ_FIELD=${eq_field_line#"$2="}
+            else EQ_FIELD="$EQ_FIELD
+${eq_field_line#"$2="}"; fi
+            eq_field_seen=1;;
+        esac
+        case "$eq_field_rest" in *"
+"*) eq_field_rest=${eq_field_rest#*"
+"};; *) break;; esac
+    done
+}
+
 eq_native() {
     EQ_NATIVE_OK=0
     EQ_NATIVE_UNTOUCHED=0
     # Expose the saved request/recovery state even if the executable terminates
     # before producing its own protocol. This does not alter audio or settings.
-    eq_report_state
+    # Not in the worker: nobody reads its output (it is started with /dev/null).
+    [ "$EQ_WORKER_QUIET" = 1 ] || eq_report_state
     # The root executable lives under /data, so explicitly locate the inspected
     # vendor HIDL client and its Android 13 VNDK dependencies before exec.
-    EQ_NATIVE_OUTPUT=$(LD_LIBRARY_PATH=$(eq_library_path) "$EQ_RUNTIME/system-eq-native" "$@" 2>&1)
+    # The worker takes the path its last full round worked out the same way.
+    EQ_NATIVE_OUTPUT=$(EQ_GUARD=$EQ_WORKER_GUARD LD_LIBRARY_PATH=${EQ_WORKER_LIBRARY_PATH:-$(eq_library_path)} "$EQ_RUNTIME/system-eq-native" "$@" 2>&1)
     eq_native_rc=$?
-    EQ_NATIVE_PENDING_COUNT=$(printf '%s\n' "$EQ_NATIVE_OUTPUT" | sed -n 's/^eq_restore_pending_count=//p')
+    # A worker's full round keeps the helper's guard record for its light rounds: one to six
+    # entries of 176 hex digits joined by colons. The helper checks every entry against the
+    # file itself before it uses it; anything else here is no record.
+    if [ "$EQ_WORKER_GUARD" = record ]; then
+        eq_field eq_guard
+        case "$EQ_FIELD" in ''|*[!0-9a-f:]*) :;; *) [ "${#EQ_FIELD}" -gt 1061 ] || EQ_WORKER_GUARD_RECORD=$EQ_FIELD;; esac
+    fi
+    eq_field eq_restore_pending_count; EQ_NATIVE_PENDING_COUNT=$EQ_FIELD
     # Missing, duplicate, signed or malformed pending counts can never certify
     # an OFF operation complete, even if another line claims success.
     eq_pending_valid=0
@@ -326,7 +402,8 @@ eq_native() {
         0) eq_pending_valid=1;;
         [1-9]*) case "$EQ_NATIVE_PENDING_COUNT" in *[!0-9]*) :;; *) [ "${#EQ_NATIVE_PENDING_COUNT}" -gt 8 ] || eq_pending_valid=1;; esac;;
     esac
-    if [ "$eq_native_rc" = 0 ] && [ "$eq_pending_valid" = 1 ] && [ "$(printf '%s\n' "$EQ_NATIVE_OUTPUT" | sed -n 's/^success=//p')" = 1 ]; then EQ_NATIVE_OK=1; fi
+    eq_field success
+    if [ "$eq_native_rc" = 0 ] && [ "$eq_pending_valid" = 1 ] && [ "$EQ_FIELD" = 1 ]; then EQ_NATIVE_OK=1; fi
     if eq_native_unsupported_without_changes; then EQ_NATIVE_UNTOUCHED=1; fi
     [ "$EQ_NATIVE_OK" = 1 ]
 }
@@ -428,15 +505,47 @@ eq_keep_stop() {
     return 0
 }
 
+# The settings file as it is now, read with the shell alone, against the text the last full
+# round checked. Anything else than the same text (changed, missing, a link, unreadable, too
+# long) answers "changed", and the round is then a full one.
+eq_worker_config_unchanged() {
+    [ -n "$EQ_WORKER_RAW" ] && [ ! -L "$EQ_RUNTIME/config" ] && [ -f "$EQ_RUNTIME/config" ] || return 1
+    eq_now=; eq_now_lines=0
+    while IFS= read -r eq_now_line || [ -n "$eq_now_line" ]; do
+        eq_now_lines=$((eq_now_lines + 1))
+        [ "$eq_now_lines" -le 32 ] || return 1
+        if [ "$eq_now_lines" = 1 ]; then eq_now=$eq_now_line
+        else eq_now="$eq_now
+$eq_now_line"; fi
+    done < "$EQ_RUNTIME/config" || return 1
+    [ "$eq_now" = "$EQ_WORKER_RAW" ]
+}
+
 eq_worker_tick() {
     # Return 2 only for lock contention, 1 to stop, 0 to continue.
     try_operation_lock || return 2
-    eq_validate_runtime_assets
-    eq_read_config
-    if { [ "$EQ_ENABLED" != 1 ] && [ "$EQ_PENDING" != 1 ]; } || [ "$EQ_BOOT" != "$EQ_WORKER_BOOT" ] || [ "$EQ_TOKEN" != "$EQ_WORKER_TOKEN" ] || [ "$(boot_id)" != "$EQ_WORKER_BOOT" ]; then release_lock; return 1; fi
-    if ! eq_supported || { [ "$EQ_ENABLED" = 1 ] && ! eq_aya_off; }; then
-        EQ_NATIVE_OUTPUT=; eq_native_rc=; eq_keep_stop support_or_ayaneo_eq
-        EQ_ENABLED=0; EQ_PENDING=0; EQ_RESTORE=1; eq_save_config; release_lock; return 1
+    # A full safety round first, then about once a minute, and at once when the settings file
+    # is not the text the last full round checked (every request of the app saves a new worker
+    # identity, so every change of the settings is such a round, and it ends this worker). The
+    # light rounds between renew the EQ from the settings that round checked and start only the
+    # helper: no fingerprints, no device and Ayaneo equaliser check, no settings parsing.
+    if [ "$EQ_WORKER_LIGHT_LEFT" -gt 0 ] && eq_worker_config_unchanged; then
+        EQ_WORKER_LIGHT_LEFT=$((EQ_WORKER_LIGHT_LEFT - 1))
+        EQ_WORKER_GUARD=$EQ_WORKER_GUARD_RECORD
+    else
+        EQ_WORKER_LIGHT_LEFT=0; EQ_WORKER_RAW=; EQ_WORKER_LIBRARY_PATH=
+        EQ_WORKER_GUARD=record; EQ_WORKER_GUARD_RECORD=
+        eq_validate_runtime_assets
+        eq_read_config
+        if { [ "$EQ_ENABLED" != 1 ] && [ "$EQ_PENDING" != 1 ]; } || [ "$EQ_BOOT" != "$EQ_WORKER_BOOT" ] || [ "$EQ_TOKEN" != "$EQ_WORKER_TOKEN" ] || [ "$(boot_id)" != "$EQ_WORKER_BOOT" ]; then release_lock; return 1; fi
+        if ! eq_supported || { [ "$EQ_ENABLED" = 1 ] && ! eq_aya_off; }; then
+            EQ_NATIVE_OUTPUT=; eq_native_rc=; eq_keep_stop support_or_ayaneo_eq
+            EQ_ENABLED=0; EQ_PENDING=0; EQ_RESTORE=1; eq_save_config; release_lock; return 1
+        fi
+        # Everything held. eq_read_config left the checked text in eq_raw (the file is there:
+        # without it the round ended above with the EQ neither on nor waiting).
+        EQ_WORKER_LIBRARY_PATH=$(eq_library_path)
+        if [ -f "$EQ_RUNTIME/config" ]; then EQ_WORKER_RAW=$eq_raw; EQ_WORKER_LIGHT_LEFT=$EQ_WORKER_LIGHT_ROUNDS; fi
     fi
     eq_tick_ok=0
     if [ "$EQ_ENABLED" = 1 ]; then eq_apply_requested && eq_tick_ok=1
@@ -463,9 +572,36 @@ eq_worker_tick() {
     return 0
 }
 
+# Keeps the worker, and so the helper and everything else it starts, on the slowest group of
+# cores: the ones with the lowest capacity the kernel reports (cores 0 to 2 on the Pocket DS, the
+# two small ones on the S2 Pro, the six slower ones on the FIT Elite). Reads only, then one
+# taskset for this shell. Where the cores cannot be told apart, a value is missing or odd, or
+# taskset is not there or refuses, nothing is pinned and the worker runs as before.
+eq_worker_pin() {
+    eq_pin_min=; eq_pin_mask=0; eq_pin_all=0
+    for eq_pin_dir in /sys/devices/system/cpu/cpu[0-9]*; do
+        eq_pin_cpu=${eq_pin_dir##*/cpu}
+        case "$eq_pin_cpu" in ''|*[!0-9]*) return 0;; esac
+        [ "${#eq_pin_cpu}" -le 2 ] && [ "$eq_pin_cpu" -le 30 ] || return 0
+        [ ! -L "$eq_pin_dir/cpu_capacity" ] && [ -f "$eq_pin_dir/cpu_capacity" ] || return 0
+        eq_pin_capacity=
+        IFS= read -r eq_pin_capacity < "$eq_pin_dir/cpu_capacity" || [ -n "$eq_pin_capacity" ] || return 0
+        case "$eq_pin_capacity" in ''|*[!0-9]*) return 0;; esac
+        [ "${#eq_pin_capacity}" -le 6 ] || return 0
+        eq_pin_bit=$((1 << eq_pin_cpu)); eq_pin_all=$((eq_pin_all | eq_pin_bit))
+        if [ -z "$eq_pin_min" ] || [ "$eq_pin_capacity" -lt "$eq_pin_min" ]; then eq_pin_min=$eq_pin_capacity; eq_pin_mask=$eq_pin_bit
+        elif [ "$eq_pin_capacity" -eq "$eq_pin_min" ]; then eq_pin_mask=$((eq_pin_mask | eq_pin_bit)); fi
+    done
+    [ "$eq_pin_mask" -gt 0 ] && [ "$eq_pin_mask" -ne "$eq_pin_all" ] || return 0
+    taskset -p "$(printf '%x' "$eq_pin_mask")" "$$" >/dev/null 2>&1 || :
+}
+
 eq_worker() {
     [ "$EQ_SOURCE" = "$EQ_RUNTIME" ] || fail 'Speaker EQ worker must run from its protected runtime'
     EQ_WORKER_BOOT=$1; EQ_WORKER_TOKEN=$2; EQ_WORKER_MISSES=0
+    EQ_WORKER_QUIET=1; EQ_WORKER_LIGHT_LEFT=0; EQ_WORKER_RAW=; EQ_WORKER_LIBRARY_PATH=
+    EQ_WORKER_GUARD=; EQ_WORKER_GUARD_RECORD=
+    eq_worker_pin
     while :; do
         eq_worker_tick; eq_tick_result=$?
         [ "$eq_tick_result" != 1 ] || return 0

@@ -42,7 +42,7 @@ def c_array(name, payloads):
 MAIN = r'''
 static int keys_for(const struct dmg_eq_graph_pattern *p,struct eq_keys *keys){memset(keys,0,sizeof(*keys));keys->n=p->keycount;for(u32 k=0;k<keys->n;k++){keys->key[k]=p->key[k];keys->value[k]=p->value[k];}return 1;}
 int main(void){
- CHECK(EQ_ACE_PROFILE_BASE==18 && EQ_S2PRO_PROFILE_BASE==24 && EQ_S2PRO_ULL1_PROFILE==24 && EQ_S2PRO_ULL2_PROFILE==25 && EQ_S2PRO_MEDIA_PROFILE==26 && EQ_S2PRO_PRIMARY_PROFILE==27 && EQ_PROFILE_COUNT==28);
+ CHECK(EQ_ACE_PROFILE_BASE==18 && EQ_S2PRO_PROFILE_BASE==24 && EQ_S2PRO_ULL1_PROFILE==24 && EQ_S2PRO_ULL2_PROFILE==25 && EQ_S2PRO_MEDIA_PROFILE==26 && EQ_S2PRO_PRIMARY_PROFILE==27 && EQ_PROFILE_COUNT==32);
  /* The S2 Pro's own four libraries (read on the device 2026-12-14). */
  static const char *own[4]={"b64bcb27fc26d8c5f4688ce00ae0850fde59019f697882013527b7155071d9d6","6dcbe98d127d22dc1b94d74656ecb6adea10e81f4667eb6640b29b08989beefd","ac1c76711622b9388b72e50d19731e3f4edbddfec8b10eca160772121af8aee1","e40e31fc1f2432dbf9be42472b8fbad49af84ed2d7c4520baa48f820c0b1b391"};
  static const char *kalama[4]={"211cf2758d648ad2477c3bddc805f89a7e31db9c4c691a60d2cac0bb3bb8d1cb","e66438ef0743582700cf82a6d9feea9b69f715655c672a5b54f069ea89080374","04ff78634b6c8b20a1284265638d046a03935fb7e63fa882370634f7ce686611","00fd59b33a3027e6be2752df3cab4acea3d3df112e5e0dfed4e618cacdf88cba"};
@@ -54,7 +54,7 @@ int main(void){
   if(strcmp(e->profile,"s2pro1126")){CHECK(!support_guard());continue;}
   files++;CHECK(support_guard() && eq_device==EQ_DEVICE_S2PRO1126 && eq_factory_flags==(e->mask&24u));
   CHECK(!strcmp(eq_device_name(),"s2pro1126"));
-  for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_S2PRO_PROFILE_BASE));
+  for(u32 p=0;p<EQ_PROFILE_COUNT;p++)CHECK(eq_profile_allowed(p)==(p>=EQ_S2PRO_PROFILE_BASE && p<EQ_DS_PROFILE_BASE));
   /* Same image, other firmware, model or type: refused. */
   static const char *builds[]={"01.00_20250708_private_user","01.00_20260303_private_user","01.00_20260123_private_user","01.00_20260409_private_user","01.00_20250728_private_user","01.00_20251126_private_user_x"};
   for(u32 b=0;b<6;b++){test_build=builds[b];eq_device=EQ_DEVICE_UNSELECTED;CHECK(!support_guard());}test_build="01.00_20251126_private_user";
@@ -89,10 +89,10 @@ int main(void){
  /* The route read on the device while music played: direct PCM, instance 1, speaker, device-PP. */
  struct eq_keys played={4,{0xa1000000,0xa2000000,0xab000000,0xac000000},{0xa100000f,0xa2000001,1,0xac000002}};CHECK(route_profile(&played)==(int)EQ_S2PRO_MEDIA_PROFILE);
  CHECK(eq_profile_is_ull(24) && eq_profile_is_ull(25) && !eq_profile_is_ull(26) && !eq_profile_is_ull(27));
- CHECK(eq_profile_group(24)==EQ_GROUP_ULL && eq_profile_group(25)==EQ_GROUP_ULL && eq_profile_group(26)==EQ_GROUP_MEDIA && eq_profile_group(27)==EQ_GROUP_PRIMARY && eq_profile_group(28)==EQ_GROUP_COUNT);
+ CHECK(eq_profile_group(24)==EQ_GROUP_ULL && eq_profile_group(25)==EQ_GROUP_ULL && eq_profile_group(26)==EQ_GROUP_MEDIA && eq_profile_group(27)==EQ_GROUP_PRIMARY && eq_profile_group(32)==EQ_GROUP_COUNT);
  CHECK(eq_profile(24)->miid==0x433c && eq_profile(24)->sg==0xb000004c && eq_profile(25)->miid==0x433e && eq_profile(25)->sg==0xb000004d);
  CHECK(eq_profile(26)->miid==0x40e5 && eq_profile(26)->sg==0xb0000008 && eq_profile(26)->expected_enabled==0);
- CHECK(eq_profile(27)->miid==0x433b && eq_profile(27)->sg==0xb0000025 && eq_profile(27)->expected_enabled==1 && !eq_profile(28));
+ CHECK(eq_profile(27)->miid==0x433b && eq_profile(27)->sg==0xb0000025 && eq_profile(27)->expected_enabled==1 && !eq_profile(32));
  /* Read-only factory modules: the expanders the patcher edits and the one Media Gain block. */
  u32 ex,ga;
  eq_factory_modules(24,&ex,&ga);CHECK(ex==0x411d && !ga);eq_factory_modules(25,&ex,&ga);CHECK(ex==0x4343 && !ga);
@@ -107,7 +107,7 @@ int main(void){
  eq_device=EQ_DEVICE_S2PRO1126;
  for(u32 p=0;p<EQ_S2PRO_PROFILE_BASE;p++){reset(p);CHECK(!run(0,&(struct eq_spec){0}) && !gets && !sets);}
  static const u32 devices[]={EQ_DEVICE_EVO0708,EQ_DEVICE_DMG0708,EQ_DEVICE_DMG0303,EQ_DEVICE_SMINI0123,EQ_DEVICE_FITELITE0409,EQ_DEVICE_ACE0728};
- for(u32 d=0;d<6;d++)for(u32 p=EQ_S2PRO_PROFILE_BASE;p<EQ_PROFILE_COUNT;p++){eq_device=EQ_DEVICE_S2PRO1126;reset(p);eq_device=devices[d];CHECK(!run(0,&(struct eq_spec){0}) && !gets && !sets);CHECK(!new_record(&snap.id,&snap.routes[0]));}
+ for(u32 d=0;d<6;d++)for(u32 p=EQ_S2PRO_PROFILE_BASE;p<EQ_DS_PROFILE_BASE;p++){eq_device=EQ_DEVICE_S2PRO1126;reset(p);eq_device=devices[d];CHECK(!run(0,&(struct eq_spec){0}) && !gets && !sets);CHECK(!new_record(&snap.id,&snap.routes[0]));}
  eq_device=EQ_DEVICE_S2PRO1126;
  struct eq_spec flat={0},cut={4,{0},1,-1},bass={4,{12,12,0,0,0,0,0,0,0,0},0,0},ten={4,{12,11,3,-1,-12,0,2,0,-2,1},0,0};
  for(u32 flags=0;flags<=24;flags+=8){

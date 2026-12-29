@@ -326,6 +326,7 @@ class EchoTapTests(unittest.TestCase):
         'ace': ('01.00_20250728_private_user', 'Pocket ACE', 'AR06', True),
         'fit elite': ('01.00_20260409_private_user', 'Pocket FIT Elite', '', True),
         's2 pro': ('01.00_20251126_private_user', 'Pocket S2 Pro', '', True),
+        'ds': ('01.00_20261226_private_user', 'Pocket DS', 'AR11', True),
         'unknown build': ('01.00_20991231_private_user', 'Pocket DMG', 'AR02', False),
         'unknown model': ('01.00_20250708_private_user', 'Other', 'AR99', False),
     }
@@ -626,6 +627,23 @@ if spectrum_mounted_curve; then printf 'named\\n'; else printf 'none\\n'; fi
         self.assertIn('[ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != evo:evo0708 ] || SPECTRUM_VOLUME_REFERENCE=-21\n', block)
         self.assertIn('                evo:*) SPECTRUM_TAP_GAIN=24;;\n', block)
 
+    def test_pocket_ds_bars_follow_its_firmware_curve(self):
+        # Measured 2026-12-28 with music at steps 2 and 8; the DS keeps its firmware's curve.
+        ds = self.DEVICES['ds'][:3]
+        dmg = '-53.263157895 -46.631578947 -40 -36.55 -32.525 -28.5 -25.05 -21.025 -17 -14.45 -11.475 -8.5 -5.95 -2.975 0'
+        result = self.mounted_curve(ds, '$VOLUME_ORIGINAL', '$TABLE_ORIGINAL', None)
+        self.assertEqual(result.stdout, dmg + '\nnamed\n', result.stderr)
+        for name, arguments in {'unknown policy': (ds, 'other', '$TABLE_ORIGINAL', None),
+                                'changed table': (ds, '$VOLUME_ORIGINAL', 'other', None)}.items():
+            with self.subTest(case=name):
+                self.assertEqual(self.mounted_curve(*arguments).stdout, 'none\n')
+        script = (ROOT / 'app/src/main/assets/payload/dmgaudio.sh').read_text()
+        block = script.split('    spectrum-tap)', 1)[1].split(';;\n    verify)', 1)[0]
+        self.assertIn('[ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != ds:ds1226 ] || SPECTRUM_VOLUME_REFERENCE=-14\n', block)
+        self.assertIn('                ds:ds1226) SPECTRUM_TAP_GAIN=20;;\n', block)
+        result = self.check('01.00_20991231_private_user', 'Pocket DS', 'AR11')
+        self.assertIn('spectrum_tap=0\n', result.stdout)
+
     SMINI_BUILT_IN = '-44 -40 -34 -28 -24 -20 -16 -12 -8 -6 -4.8 -3.6 -1.8 -0.8 0'
 
     def test_s_mini_bars_follow_its_firmware_or_custom_curve(self):
@@ -669,14 +687,14 @@ if spectrum_mounted_curve; then printf 'named\\n'; else printf 'none\\n'; fi
             with self.subTest(device=name):
                 result = self.check(build, model, kind)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                if name in ('ace', 'fit elite', 'dmg 0708', 'evo', 's mini', 'dmg 0303', 's2 pro'):
+                if name in ('ace', 'fit elite', 'dmg 0708', 'evo', 's mini', 'dmg 0303', 's2 pro', 'ds'):
                     self.assertIn('spectrum_volume=1\n', result.stdout)
                 else:
                     self.assertNotIn('spectrum_volume=1', result.stdout)
                     self.assertEqual('spectrum_volume=0\n' in result.stdout, runs)
         script = (ROOT / 'app/src/main/assets/payload/dmgaudio.sh').read_text()
         block = script.split('    spectrum-tap)', 1)[1].split(';;\n    verify)', 1)[0]
-        self.assertEqual(block.count('SPECTRUM_VOLUME_REFERENCE='), 8)
+        self.assertEqual(block.count('SPECTRUM_VOLUME_REFERENCE='), 9)
         self.assertIn('[ "$DEVICE_PROFILE:$FIRMWARE_PROFILE" != ace:ace0728 ] || SPECTRUM_VOLUME_REFERENCE=-9\n', block)
         self.assertIn("printf 'curve %s %s\\n' \"$SPECTRUM_VOLUME_REFERENCE\" \"$spectrum_curve\"", block)
         curve = script.split('spectrum_mounted_curve() {', 1)[1].split('\n}\n', 1)[0]

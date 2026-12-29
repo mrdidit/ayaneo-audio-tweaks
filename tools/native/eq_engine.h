@@ -18,9 +18,9 @@ struct eq_apm {u32 miid,pid,size,error;};
 union eq_packet {u64 align;unsigned char data[976];};
 static int eq_io_fatal;
 static int route_profile(const struct eq_keys *keys){
- int evo=eq_device==EQ_DEVICE_EVO0708,smini=eq_device==EQ_DEVICE_SMINI0123,fit=eq_device==EQ_DEVICE_FITELITE0409,ace=eq_device==EQ_DEVICE_ACE0728,s2pro=eq_device==EQ_DEVICE_S2PRO1126;
- const struct dmg_eq_graph_pattern *patterns=s2pro?s2pro1126_eq_graph_patterns:evo?dmg_eq_graph_patterns:ace?ace0728_eq_graph_patterns:smini?smini0123_eq_graph_patterns:fit?fitelite0409_eq_graph_patterns:dmg0708_eq_graph_patterns;
- u32 count=s2pro?S2PRO1126_EQ_GRAPH_PATTERN_COUNT:evo?DMG_EQ_GRAPH_PATTERN_COUNT:ace?ACE0728_EQ_GRAPH_PATTERN_COUNT:smini?SMINI0123_EQ_GRAPH_PATTERN_COUNT:fit?FITELITE0409_EQ_GRAPH_PATTERN_COUNT:DMG0708_EQ_GRAPH_PATTERN_COUNT,base=s2pro?EQ_S2PRO_PROFILE_BASE:evo?0:ace?EQ_ACE_PROFILE_BASE:smini?EQ_SMINI_PROFILE_BASE:fit?EQ_FITELITE_PROFILE_BASE:EQ_DMG_PROFILE_BASE;
+ int evo=eq_device==EQ_DEVICE_EVO0708,smini=eq_device==EQ_DEVICE_SMINI0123,fit=eq_device==EQ_DEVICE_FITELITE0409,ace=eq_device==EQ_DEVICE_ACE0728,s2pro=eq_device==EQ_DEVICE_S2PRO1126,ds=eq_device==EQ_DEVICE_DS1226;
+ const struct dmg_eq_graph_pattern *patterns=ds?ds1226_eq_graph_patterns:s2pro?s2pro1126_eq_graph_patterns:evo?dmg_eq_graph_patterns:ace?ace0728_eq_graph_patterns:smini?smini0123_eq_graph_patterns:fit?fitelite0409_eq_graph_patterns:dmg0708_eq_graph_patterns;
+ u32 count=ds?DS1226_EQ_GRAPH_PATTERN_COUNT:s2pro?S2PRO1126_EQ_GRAPH_PATTERN_COUNT:evo?DMG_EQ_GRAPH_PATTERN_COUNT:ace?ACE0728_EQ_GRAPH_PATTERN_COUNT:smini?SMINI0123_EQ_GRAPH_PATTERN_COUNT:fit?FITELITE0409_EQ_GRAPH_PATTERN_COUNT:DMG0708_EQ_GRAPH_PATTERN_COUNT,base=ds?EQ_DS_PROFILE_BASE:s2pro?EQ_S2PRO_PROFILE_BASE:evo?0:ace?EQ_ACE_PROFILE_BASE:smini?EQ_SMINI_PROFILE_BASE:fit?EQ_FITELITE_PROFILE_BASE:EQ_DMG_PROFILE_BASE;
  int found=-1;for(u32 i=0;i<count;i++){const struct dmg_eq_graph_pattern *p=&patterns[i];u32 profile=base+p->profile;if(!eq_profile_allowed(profile) || keys->n!=p->keycount)continue;int ok=1;for(u32 j=0;j<p->keycount;j++)if(!key_equals(keys,p->key[j],p->value[j]))ok=0;if(ok){if(found>=0 && found!=(int)profile)return -1;found=(int)profile;}}return found;
 }
 static int spec_valid(const struct eq_spec *s){
@@ -85,9 +85,10 @@ static int build_state(u32 profile,const struct eq_spec *spec,struct eq_state *o
   * floor(2^57 / 67243082) fits signed Q30; its exact product with Q27 pregain
   * is <= unity. Flooring again while combining cannot introduce extra gain.
   * The S mini Media stage has the same disabled shape and the same pregain,
-  * and so do the ACE's three Media stages and the S2 Pro Media stage. */
+  * and so do the ACE's three Media stages and the S2 Pro Media stage. On the
+  * Pocket DS both the Media stage and the Primary stage have it. */
  int ace_media=profile>EQ_ACE_ULL2_PROFILE && profile<EQ_S2PRO_PROFILE_BASE;
- if(profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_MEDIA_PROFILE || profile==EQ_FITELITE_MEDIA_PROFILE || ace_media || profile==EQ_S2PRO_MEDIA_PROFILE){
+ if(profile==EQ_DMG_PROFILE_BASE || profile==EQ_SMINI_MEDIA_PROFILE || profile==EQ_FITELITE_MEDIA_PROFILE || ace_media || profile==EQ_S2PRO_MEDIA_PROFILE || profile==EQ_DS_MEDIA_PROFILE || profile==EQ_DS_PRIMARY_PROFILE){
   if(p->baseline_size[2]!=16 || get32(p->baseline[2]+12)!=67243082U)return 0;
   stages[preamp_index].coeff[0]=(int)(((u64)(u32)stages[preamp_index].coeff[0]*2143197244U)>>30);
  }
